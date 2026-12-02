@@ -9,7 +9,7 @@ from tkinter import scrolledtext
 
 from . import __version__, core
 
-STEPS = ("1. On the watch, in JustGoUp: Settings › Save to › GoUp Converter.\n"
+STEPS = ("1. On the watch, in JustGoUp: Settings › Save to › GoUp.\n"
          "2. Climb, and save your sessions as usual.\n"
          "3. Connect the watch by USB and click Import.\n"
          "4. Unplug the watch and sync it: the sessions appear in Garmin Connect,\n"

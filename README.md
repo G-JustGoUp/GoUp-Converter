@@ -3,7 +3,7 @@
 Puts your **JustGoUp** bouldering sessions into Garmin Connect **with one route per boulder**:
 the Routes tab, route count, hardest grade and climbing time, like Garmin's own climbing activity.
 
-Connect IQ apps can't write Garmin's climbing routes. So in GoUp Converter mode the watch keeps the
+Connect IQ apps can't write Garmin's climbing routes. So in GoUp mode the watch keeps the
 session for this app, which builds the complete activity on your computer and copies it back to the
 watch. The watch uploads it to Garmin Connect at its next sync.
 
@@ -19,7 +19,7 @@ Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is 
 
 ## Use it
 
-1. On the watch, in JustGoUp: **Settings › Save to › GoUp Converter**. (The default, *Garmin Connect*,
+1. On the watch, in JustGoUp: **Settings › Save to › GoUp**. (The default, *Garmin Connect*,
    saves sessions as Garmin activities straight away, without routes.)
 2. Climb and save your sessions as usual. The watch keeps about 25 sessions for the converter.
 3. Connect the watch to your computer by USB, open GoUp Converter and click **Import from watch**.
