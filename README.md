@@ -41,7 +41,8 @@ Download the zip for your computer (links above; all versions under **Releases**
 
 ## Watches
 
-The watches JustGoUp supports (fēnix 7 and 8 families, Forerunner 645). Needs JustGoUp 1.0.5 or newer.
+fēnix 6 Pro / 6S Pro / 6X Pro, fēnix 7 and fēnix 8 families, Forerunner 645 Music. (The fēnix 6 / 6S without
+"Pro" and the Forerunner 645 have too little memory for GoUp mode.) Needs JustGoUp 1.0.5 or newer.
 
 ## From source
 
