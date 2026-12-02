@@ -4,6 +4,7 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+from pathlib import Path
 from tkinter import scrolledtext
 
 from . import __version__, core
@@ -22,6 +23,11 @@ class App:
         root.title("GoUp Converter")
         root.minsize(520, 380)
         root.configure(bg=BG)
+        try:   # the climber icon in the title bar / taskbar
+            self.icon = tk.PhotoImage(file=str(Path(__file__).with_name("icon.png")))
+            root.iconphoto(True, self.icon)
+        except tk.TclError:
+            pass
         self.q = queue.Queue()
         tk.Label(root, text="GoUp Converter", font=("Helvetica", 18, "bold"), bg=BG, fg=FG).pack(pady=(14, 2))
         tk.Label(root, text=STEPS, justify="left", bg=BG, fg=FG).pack(padx=16, pady=6, anchor="w")

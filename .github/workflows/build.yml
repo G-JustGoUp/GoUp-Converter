@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
-      - run: pip install fitparse==1.2.0 pyinstaller
+      - run: pip install fitparse==1.2.0 pyinstaller pillow
       - name: USB library (kalam + libusb from OpenMTP's release, MIT / LGPL-2.1)
         run: |
           gh release download -R ganeshrvel/openmtp -p "*mac-${{ matrix.openmtp }}.zip" -D /tmp/openmtp
@@ -47,7 +47,8 @@ jobs:
           lipo -info "$GITHUB_WORKSPACE/lib/kalam.dylib"
       - run: |
           pyinstaller --name "GoUp Converter" --windowed --noconfirm \
-            --add-data "goupconverter/skeleton.fit:goupconverter" \
+            --add-data "goupconverter/skeleton.fit:goupconverter" --add-data "goupconverter/icon.png:goupconverter" \
+            --icon goupconverter/icon.png \
             --add-binary "lib/kalam.dylib:lib" --add-binary "lib/libusb.dylib:lib" \
             --osx-bundle-identifier io.github.g-justgoup.goupconverter run.py
           cp README.md THIRD_PARTY.md dist/
@@ -68,8 +69,8 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
-      - run: pip install fitparse==1.2.0 pywin32 pyinstaller
-      - run: pyinstaller --name "GoUp Converter" --onefile --windowed --noconfirm --add-data "goupconverter/skeleton.fit;goupconverter" run.py
+      - run: pip install fitparse==1.2.0 pywin32 pyinstaller pillow
+      - run: pyinstaller --name "GoUp Converter" --onefile --windowed --noconfirm --icon goupconverter/icon.png --add-data "goupconverter/skeleton.fit;goupconverter" --add-data "goupconverter/icon.png;goupconverter" run.py
       - shell: pwsh
         run: Compress-Archive -Path "dist/GoUp Converter.exe", README.md, THIRD_PARTY.md -DestinationPath dist/GoUp-Converter-windows.zip
       - uses: actions/upload-artifact@v5
