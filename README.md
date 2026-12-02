@@ -7,6 +7,16 @@ Connect IQ apps can't write Garmin's climbing routes. So in GoUp Converter mode 
 session for this app, which builds the complete activity on your computer and copies it back to the
 watch. The watch uploads it to Garmin Connect at its next sync.
 
+## Download
+
+| Computer | Download |
+|---|---|
+| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/GoUp-Converter-mac-arm64.zip) |
+| Mac with Intel | [GoUp-Converter-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/GoUp-Converter-mac-intel.zip) |
+| Windows | [GoUp-Converter-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/GoUp-Converter-windows.zip) |
+
+Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is Apple silicon. Installing: see [Install](#install) below.
+
 ## Use it
 
 1. On the watch, in JustGoUp: **Settings › Save to › GoUp Converter**. (The default, *Garmin Connect*,
@@ -20,13 +30,12 @@ Imported sessions are removed from the watch. A copy of every activity file stay
 
 ## Install
 
-Download the zip for your computer from the latest **Release** on this page.
+Download the zip for your computer (links above; all versions under **Releases**).
 
 - **Mac**: unzip and move *GoUp Converter* to Applications. The app isn't from the App Store, so the first
   time macOS says it can't check it: open **System Settings › Privacy & Security** and click
   **Open Anyway**. When you connect the watch, click **Allow** if macOS asks about the accessory.
   Close OpenMTP and Garmin Express while importing: only one program can use the watch at a time.
-  *Apple silicon* is for M1 and newer Macs, *Intel* for older ones.
 - **Windows**: unzip and run *GoUp Converter.exe*. Windows SmartScreen may warn about an unknown app:
   click **More info › Run anyway**. Windows may ask you to confirm when the app replaces a file on the watch.
 
