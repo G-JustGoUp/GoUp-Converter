@@ -183,6 +183,17 @@ def test_max_g():
     s = mi.parse_line(line)
     assert s["max_g"] == 12.3 and "max 12.3 g" in mi.timeline(s)
 
+
+def test_motion():
+    # same vector as motionPackerFormat in source/tests/ConverterTests.mc
+    m = mi.unpack_motion("7~2l4~41")
+    assert m == [(0.75, 3)] * 3 + [(8.25, 3)] + [(0.75, 0)] * 5 + [(0.0, 1)]
+    assert mi.motion_note(m) == "10 s of motion, biggest jolt 8.2 g at +3 s, arm down from +4 s"
+    line = ("V1|6b101ec7|3600,600,95,80,101,140,21,15,60,55,20,30,85,70,12,0,Gym,1.0.1,620,83|"
+            "10,250,36,5,X,B,0,-1,0,7~2l4~41|/1C05bbbb|10,C,;36,B,")
+    s = mi.parse_line(line)
+    assert len(s["attempts"][0]["motion"]) == 10 and "biggest jolt 8.2 g at +3 s" in mi.timeline(s)
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
