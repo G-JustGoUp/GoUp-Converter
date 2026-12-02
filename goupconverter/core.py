@@ -87,6 +87,7 @@ def run(watch, log=print, dry_run=False, out_dir=None):
                 log(f"{name}: could not be converted ({e}); it stays on the watch.")
                 continue
             (out_dir / name).write_bytes(data)
+            (out_dir / name).with_suffix(".txt").write_text(sessions.timeline(s))   # what happened, step by step
             sent = sum(1 for r in rows if r["completed"])
             log(f"{name[:16].replace('-', ' ', 2)}: {len(s['attempts'])} attempts, "
                 f"{len(rows)} routes, {sent} completed")

@@ -118,7 +118,7 @@ def unpack_hr(s):
 
 def parse_line(line, circuits=None):
     parts = line.split("|")
-    if len(parts) != 5 or parts[0] != "V1":
+    if len(parts) not in (5, 6) or parts[0] != "V1":    # 6th part (events) since JustGoUp 1.0.1
         raise ValueError(f"unknown session line: {line[:40]}")
     head = dict(zip(HEAD, parts[2].split(",")))
     num = lambda k: int(head[k]) if head.get(k) not in (None, "") else None
@@ -140,7 +140,52 @@ def parse_line(line, circuits=None):
             "bb_start": num("bb_start"), "bb_end": num("bb_end"), "stress_start": num("stress_start"),
             "stress_end": num("stress_end"), "out_temp": tenth("out_temp10"), "humidity": num("humidity"),
             "wrist": tenth("wrist10"), "place": head.get("place") or "", "version": head.get("version"),
-            "attempts": attempts, "hr": unpack_hr(parts[4])}
+            "attempts": attempts, "hr": unpack_hr(parts[4]),
+            "events": parse_events(parts[5]) if len(parts) > 5 else []}
+
+
+EVENT_TEXT = {"C": "climb starts", "A": "auto-stop", "B": "stopped with the button",
+              "K": "BACK: still climbing (false stop)", "I": "impact judged as caught",
+              "G": "grade", "D": "Sent/Fell screen suggests", "R": "changed to", "T": "15 s reminder",
+              "V": "saved", "X": "attempt cancelled", "N": "next boulder", "P": "session paused", "U": "resumed"}
+
+
+def parse_events(text):
+    """'sec,code,value;...' -> [(sec, code, value)]"""
+    out = []
+    for e in text.split(";") if text else []:
+        sec, code, value = (e.split(",", 2) + ["", ""])[:3]
+        out.append((int(sec), code, value))
+    return out
+
+
+def describe(code, value):
+    word = {"S": "Sent", "X": "Fell", "F": "Flash"}
+    if code == "A":
+        g = int(value or 0) / 10
+        return f"auto-stop, landing {g:.1f} g" if g else "auto-stop, stepped off (no impact)"
+    if code == "I":
+        peak, ff, post = (value.split("/") + ["", "", ""])[:3]
+        posture = "unknown" if post in ("", "-999") else f"{int(post) / 100:.2f}"
+        return f"impact {int(peak) / 10:.1f} g judged as caught (free fall {ff} ms, arm posture {posture})"
+    if code == "G":
+        return f"grade {value.replace('>', ' -> ')}"
+    if code in ("D", "R", "V"):
+        return f"{EVENT_TEXT[code]} {word.get(value, value)}"
+    return EVENT_TEXT.get(code, code) + (f" {value}" if value else "")
+
+
+def timeline(s):
+    """Readable timeline of a session: one line per event, local clock time."""
+    t0 = s["start"] + s["tz"]
+    clock = lambda sec: datetime.datetime.fromtimestamp(t0 + sec, datetime.timezone.utc).strftime("%H:%M:%S")
+    lines = [f"JustGoUp session {clock(0)}, {s['place'] or 'no place'}, version {s['version']}",
+             f"{len(s['attempts'])} attempts, recorded {s['active'] // 60} min", ""]
+    if not s["events"]:
+        lines.append("(no event log: recorded by JustGoUp before 1.0.1)")
+    for sec, code, value in s["events"]:
+        lines.append(f"{clock(sec)}  {describe(code, value)}")
+    return "\n".join(lines) + "\n"
 
 
 # ---- building the activity file ----

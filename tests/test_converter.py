@@ -164,6 +164,18 @@ def test_failed_settings_write_restores_original():
     assert jg1 == LINE and "put back" in err and len(backups) == 1
 
 
+
+def test_event_log():
+    line = ("V1|6b101ec7|3600,600,95,80,101,140,21,15,60,55,20,30,85,70,12,0,Gym,1.0.1,620|"
+            "10,250,36,5,X,L,52,-1,0|/1C05bbbb|10,C,;14,I,32/280/99;36,A,52;37,D,X;55,V,X;76,K,")
+    s = mi.parse_line(line)
+    assert s["events"][1] == (14, "I", "32/280/99")
+    t = mi.timeline(s)
+    assert "impact 3.2 g judged as caught (free fall 280 ms, arm posture 0.99)" in t
+    assert "auto-stop, landing 5.2 g" in t and "BACK: still climbing (false stop)" in t
+    old = mi.parse_line(line.rsplit("|", 1)[0])           # before 1.0.1: no events part
+    assert old["events"] == [] and "no event log" in mi.timeline(old)
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
