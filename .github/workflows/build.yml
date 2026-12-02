@@ -38,14 +38,13 @@ jobs:
       - run: pip install fitparse==1.2.0 pyinstaller
       - name: USB library (kalam + libusb from OpenMTP's release, MIT / LGPL-2.1)
         run: |
-          gh release download -R ganeshrvel/openmtp -p "*${{ matrix.openmtp }}*.dmg" -D /tmp/openmtp || \
-            gh release download -R ganeshrvel/openmtp -p "*.dmg" -D /tmp/openmtp
-          dmg=$(ls /tmp/openmtp/*.dmg | head -1)
-          hdiutil attach "$dmg" -mountpoint /tmp/omtp -nobrowse -quiet
-          mkdir -p lib
-          cp "/tmp/omtp/OpenMTP.app/Contents/Resources/bin/${{ matrix.openmtp }}/kalam.dylib" \
-             "/tmp/omtp/OpenMTP.app/Contents/Resources/bin/${{ matrix.openmtp }}/libusb.dylib" lib/
-          hdiutil detach /tmp/omtp -quiet
+          gh release download -R ganeshrvel/openmtp -p "*mac-${{ matrix.openmtp }}.zip" -D /tmp/openmtp
+          cd /tmp/openmtp && unzip -q *.zip
+          lib=$(find /tmp/openmtp -name kalam.dylib -not -path "*seg5*" | head -1)
+          echo "found: $lib"; ls "$(dirname "$lib")"
+          mkdir -p "$GITHUB_WORKSPACE/lib"
+          cp "$lib" "$(dirname "$lib")/libusb.dylib" "$GITHUB_WORKSPACE/lib/"
+          lipo -info "$GITHUB_WORKSPACE/lib/kalam.dylib"
       - run: |
           pyinstaller --name "GoUp Converter" --windowed --noconfirm \
             --add-data "goupconverter/skeleton.fit:goupconverter" \
