@@ -17,7 +17,8 @@ FONT = ["3", "4", "4+", "5", "5+", "6A", "6A+", "6B", "6B+", "6C", "6C+", "7A", 
         "7C", "7C+", "8A", "8A+", "8B", "8B+", "8C", "8C+", "9A"]
 VSCALE = ["VB"] + [f"V{i}" for i in range(18)]
 HEAD = ["tz", "active", "climb", "kcal", "avg_hr", "max_hr", "ae10", "an10", "bb_start", "bb_end",
-        "stress_start", "stress_end", "out_temp10", "humidity", "wrist10", "scale", "place", "version", "elapsed"]
+        "stress_start", "stress_end", "out_temp10", "humidity", "wrist10", "scale", "place", "version", "elapsed",
+        "max_g10"]
 KEYS = ("jg1", "jg2", "jg3", "jg4", "jg5")
 
 
@@ -140,6 +141,7 @@ def parse_line(line, circuits=None):
             "bb_start": num("bb_start"), "bb_end": num("bb_end"), "stress_start": num("stress_start"),
             "stress_end": num("stress_end"), "out_temp": tenth("out_temp10"), "humidity": num("humidity"),
             "wrist": tenth("wrist10"), "place": head.get("place") or "", "version": head.get("version"),
+            "max_g": tenth("max_g10"),
             "attempts": attempts, "hr": unpack_hr(parts[4]),
             "events": parse_events(parts[5]) if len(parts) > 5 else []}
 
@@ -180,7 +182,8 @@ def timeline(s):
     t0 = s["start"] + s["tz"]
     clock = lambda sec: datetime.datetime.fromtimestamp(t0 + sec, datetime.timezone.utc).strftime("%H:%M:%S")
     lines = [f"JustGoUp session {clock(0)}, {s['place'] or 'no place'}, version {s['version']}",
-             f"{len(s['attempts'])} attempts, recorded {s['active'] // 60} min", ""]
+             f"{len(s['attempts'])} attempts, recorded {s['active'] // 60} min"
+             + (f", max {s['max_g']:.1f} g" if s.get("max_g") else ""), ""]
     if not s["events"]:
         lines.append("(no event log: recorded by JustGoUp before 1.0.1)")
     for sec, code, value in s["events"]:

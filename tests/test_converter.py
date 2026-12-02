@@ -176,6 +176,13 @@ def test_event_log():
     old = mi.parse_line(line.rsplit("|", 1)[0])           # before 1.0.1: no events part
     assert old["events"] == [] and "no event log" in mi.timeline(old)
 
+
+def test_max_g():
+    line = ("V1|6b101ec7|3600,600,95,80,101,140,21,15,60,55,20,30,85,70,12,0,Gym,1.0.1,620,123|"
+            "10,250,36,5,X,L,52,-1,0|/1C05bbbb|")
+    s = mi.parse_line(line)
+    assert s["max_g"] == 12.3 and "max 12.3 g" in mi.timeline(s)
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
