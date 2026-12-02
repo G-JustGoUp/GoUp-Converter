@@ -194,6 +194,12 @@ def test_motion():
     s = mi.parse_line(line)
     assert len(s["attempts"][0]["motion"]) == 10 and "biggest jolt 8.2 g at +3 s" in mi.timeline(s)
 
+
+def test_late_landing_event():
+    assert mi.describe("A", "61/late") == ("auto-stop, landing 6.1 g (late: first judged as caught, "
+                                           "then the arm hung down, still)")
+    assert mi.describe("A", "52") == "auto-stop, landing 5.2 g"
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

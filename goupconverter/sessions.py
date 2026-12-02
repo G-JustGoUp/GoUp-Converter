@@ -194,8 +194,10 @@ def parse_events(text):
 def describe(code, value):
     word = {"S": "Sent", "X": "Fell", "F": "Flash"}
     if code == "A":
-        g = int(value or 0) / 10
-        return f"auto-stop, landing {g:.1f} g" if g else "auto-stop, stepped off (no impact)"
+        g10, _, rule = (value or "0").partition("/")
+        g = int(g10 or 0) / 10
+        late = " (late: first judged as caught, then the arm hung down, still)" if rule == "late" else ""
+        return (f"auto-stop, landing {g:.1f} g" if g else "auto-stop, stepped off (no impact)") + late
     if code == "I":
         peak, ff, post = (value.split("/") + ["", "", ""])[:3]
         posture = "unknown" if post in ("", "-999") else f"{int(post) / 100:.2f}"
