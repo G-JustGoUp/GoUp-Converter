@@ -68,7 +68,7 @@ def run(watch, log=print, dry_run=False, out_dir=None):
 
     set_name, settings = find_settings(watch)
     if settings is None:
-        raise RuntimeError("JustGoUp was not found on the watch, or it is older than version 1.0.5.")
+        raise RuntimeError("JustGoUp was not found on the watch, or it is too old (GoUp mode needs version 1.0 or newer).")
     circuits = [c.strip() for c in (settings.get("circuitColours") or "").split(",") if c.strip()]
     lines = [ln for k in sessions.KEYS for ln in (settings.get(k) or "").split("\n") if ln]
     found = sorted((sessions.parse_line(ln, circuits) for ln in lines), key=lambda s: s["start"])
