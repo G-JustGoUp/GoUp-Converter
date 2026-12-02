@@ -21,6 +21,10 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install fitparse==1.2.0
       - run: python tests/test_converter.py
+      - name: Create the release (tags only); the builds attach their files to it
+        if: startsWith(github.ref, 'refs/tags/v')
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "${GITHUB_REF_NAME}" --title "GoUp Converter ${GITHUB_REF_NAME#v}" --notes-file README.md
 
   macos:
     needs: test
@@ -58,8 +62,7 @@ jobs:
           name: GoUp-Converter-mac-${{ matrix.arch }}
           path: dist/GoUp-Converter-mac-${{ matrix.arch }}.zip
       - if: startsWith(github.ref, 'refs/tags/v')
-        run: gh release upload "${GITHUB_REF_NAME}" "dist/GoUp-Converter-mac-${{ matrix.arch }}.zip" --clobber || \
-             gh release create "${GITHUB_REF_NAME}" "dist/GoUp-Converter-mac-${{ matrix.arch }}.zip" --title "GoUp Converter ${GITHUB_REF_NAME#v}" --notes-file README.md
+        run: gh release upload "${GITHUB_REF_NAME}" "dist/GoUp-Converter-mac-${{ matrix.arch }}.zip" --clobber
 
   windows:
     needs: test
@@ -79,5 +82,4 @@ jobs:
           path: dist/GoUp-Converter-windows.zip
       - if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
-        run: gh release upload "${GITHUB_REF_NAME}" dist/GoUp-Converter-windows.zip --clobber || \
-             gh release create "${GITHUB_REF_NAME}" dist/GoUp-Converter-windows.zip --title "GoUp Converter ${GITHUB_REF_NAME#v}" --notes-file README.md
+        run: gh release upload "${GITHUB_REF_NAME}" dist/GoUp-Converter-windows.zip --clobber
