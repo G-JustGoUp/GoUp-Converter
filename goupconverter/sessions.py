@@ -1,0 +1,274 @@
+"""GoUp Converter sessions: JustGoUp's settings file, its session lines, and the
+activity file built from one session (format: docs/save-for-mac.md in the app repo).
+
+In GoUp Converter mode the watch saves no Garmin activity: each session is one
+line of text in JustGoUp's hidden settings fields jg1-jg5, in the plain settings
+file GARMIN/Apps/SETTINGS/<name>.SET.
+"""
+import datetime
+import struct
+from pathlib import Path
+
+from . import fit as gr
+
+SKELETON = Path(__file__).with_name("skeleton.fit")
+HR_ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/"
+FONT = ["3", "4", "4+", "5", "5+", "6A", "6A+", "6B", "6B+", "6C", "6C+", "7A", "7A+", "7B", "7B+",
+        "7C", "7C+", "8A", "8A+", "8B", "8B+", "8C", "8C+", "9A"]
+VSCALE = ["VB"] + [f"V{i}" for i in range(18)]
+HEAD = ["tz", "active", "climb", "kcal", "avg_hr", "max_hr", "ae10", "an10", "bb_start", "bb_end",
+        "stress_start", "stress_end", "out_temp10", "humidity", "wrist10", "scale", "place", "version", "elapsed"]
+KEYS = ("jg1", "jg2", "jg3", "jg4", "jg5")
+
+
+# ---- the watch's settings file ----
+
+def parse_set(b):
+    """Connect IQ settings file -> {key: value}. A table of strings (marker abcdabcd),
+    then the values (marker da7ada7a); strings are referenced by their offset."""
+    if b[:4] != b"\xab\xcd\xab\xcd":
+        raise ValueError("not a settings file")
+    n = struct.unpack(">I", b[4:8])[0]
+    table = b[8:8 + n]
+    p = 8 + n
+    if b[p:p + 4] != b"\xda\x7a\xda\x7a":
+        raise ValueError("no data section")
+    p += 8
+
+    def string(off):
+        ln = struct.unpack(">H", table[off:off + 2])[0]
+        return table[off + 2:off + 2 + ln].rstrip(b"\0").decode("utf-8", "replace")
+
+    def value(p):
+        t = b[p]
+        if t == 0:
+            return None, p + 1
+        if t == 1:
+            return struct.unpack(">i", b[p + 1:p + 5])[0], p + 5
+        if t == 2:
+            return struct.unpack(">f", b[p + 1:p + 5])[0], p + 5
+        if t == 3:
+            return string(struct.unpack(">I", b[p + 1:p + 5])[0]), p + 5
+        if t == 9:
+            return bool(b[p + 1]), p + 2
+        if t == 0x0B:
+            cnt = struct.unpack(">I", b[p + 1:p + 5])[0]
+            p += 5
+            d = {}
+            for _ in range(cnt):
+                k, p = value(p)
+                v, p = value(p)
+                d[k] = v
+            return d, p
+        raise ValueError(f"settings value type {t} at {p}")
+
+    return value(p)[0]
+
+
+def write_set(d):
+    """{key: value} -> settings file bytes, the inverse of parse_set: strings go
+    into the table in the order they are written, each once."""
+    table, offs = bytearray(), {}
+
+    def ref(text):
+        if text not in offs:
+            offs[text] = len(table)
+            raw = text.encode() + b"\0"
+            table.extend(struct.pack(">H", len(raw)) + raw)
+        return offs[text]
+
+    def val(v):
+        if v is None:
+            return b"\x00"
+        if isinstance(v, bool):
+            return bytes([9, int(v)])
+        if isinstance(v, int):
+            return b"\x01" + struct.pack(">i", v)
+        if isinstance(v, float):
+            return b"\x02" + struct.pack(">f", v)
+        if isinstance(v, str):
+            return b"\x03" + struct.pack(">I", ref(v))
+        if isinstance(v, dict):
+            return b"\x0b" + struct.pack(">I", len(v)) + b"".join(val(k) + val(x) for k, x in v.items())
+        raise ValueError(f"can't write settings value {v!r}")
+
+    body = val(d)
+    return (b"\xab\xcd\xab\xcd" + struct.pack(">I", len(table)) + bytes(table)
+            + b"\xda\x7a\xda\x7a" + struct.pack(">I", len(body)) + body)
+
+
+# ---- one session line ----
+
+def unpack_hr(s):
+    """Packed heart rate -> one value per second (0 = no reading)."""
+    out, prev, i = [], 0, 0
+    two = lambda k: HR_ALPHA.index(s[k]) * 64 + HR_ALPHA.index(s[k + 1])
+    while i < len(s):
+        if s[i] == "/":
+            v, run = two(i + 1), two(i + 3)
+            i += 5
+        else:
+            k = HR_ALPHA.index(s[i])
+            v, run = prev + k // 9 - 3, k % 9 + 1
+            i += 1
+        out += [v] * run
+        prev = v
+    return out
+
+
+def parse_line(line, circuits=None):
+    parts = line.split("|")
+    if len(parts) != 5 or parts[0] != "V1":
+        raise ValueError(f"unknown session line: {line[:40]}")
+    head = dict(zip(HEAD, parts[2].split(",")))
+    num = lambda k: int(head[k]) if head.get(k) not in (None, "") else None
+    scale = num("scale") or 0
+    grades = FONT if scale == 0 else VSCALE if scale == 1 else (circuits or [])
+    attempts = []
+    for a in parts[3].split(";") if parts[3] else []:
+        st, climb, end, g, res, by, land, hrr, prob = a.split(",")
+        g = int(g)
+        attempts.append({"start": int(st), "climb_ms": int(climb) * 100, "end": int(end),
+                         "grade": grades[g] if 0 <= g < len(grades) else f"#{g}",
+                         "result": {"F": "Flash", "S": "Sent", "X": "Fell"}[res],
+                         "ended_by": "Landing" if by == "L" else "Button",
+                         "landing_g": int(land) / 10, "hrr": int(hrr), "problem": int(prob)})
+    tenth = lambda k: num(k) / 10 if num(k) is not None else None
+    return {"id": parts[1], "start": int(parts[1], 16), "tz": num("tz") or 0,
+            "active": num("active") or 0, "elapsed": num("elapsed") or num("active") or 0,
+            "kcal": num("kcal"), "avg_hr": num("avg_hr"), "max_hr": num("max_hr"), "ae": tenth("ae10"),
+            "bb_start": num("bb_start"), "bb_end": num("bb_end"), "stress_start": num("stress_start"),
+            "stress_end": num("stress_end"), "out_temp": tenth("out_temp10"), "humidity": num("humidity"),
+            "wrist": tenth("wrist10"), "place": head.get("place") or "", "version": head.get("version"),
+            "attempts": attempts, "hr": unpack_hr(parts[4])}
+
+
+# ---- building the activity file ----
+
+def def_record(d, lt):
+    """A definition record for layout d under local type lt (developer fields kept)."""
+    flag = 0x20 if d["dv"] else 0
+    out = bytearray([0x40 | flag | lt, 0, 0 if d["e"] == "<" else 1]) + struct.pack(d["e"] + "H", d["g"])
+    out += bytes([len(d["fs"])]) + b"".join(bytes(f) for f in d["fs"])
+    if d["dv"]:
+        out += bytes([len(d["dv"])]) + b"".join(bytes(f) for f in d["dv"])
+    return bytes(out)
+
+
+def set_dev(rec, d, num, value):
+    offs = gr.dev_offsets(d)
+    if num not in offs or value is None:
+        return
+    o, size = offs[num]
+    if isinstance(value, str):
+        raw = value.encode()[:size - 1]
+        rec[o:o + size] = raw + b"\0" * (size - len(raw))
+    elif isinstance(value, float):
+        struct.pack_into(d["e"] + "f", rec, o, value)
+    else:
+        struct.pack_into(d["e"] + {1: "B", 2: "H", 4: "I"}[size], rec, o, max(0, int(value)))
+
+
+def watch_identity(data):
+    """(manufacturer, product, serial) from any activity file the watch recorded."""
+    hs, end, recs = gr.scan(data)
+    for r in recs:
+        if r[2] == "data" and r[3] == 0:
+            offs = gr.field_offsets(r[5])
+            get = lambda n: struct.unpack_from(r[5]["e"] + gr.FMT[offs[n][2]], data, r[0] + offs[n][0])[0] if n in offs else None
+            return get(1), get(2), get(3)
+    return None
+
+
+def build(s, identity=None, template=None):
+    """Session s -> a JustGoUp activity file like the watch would record (no routes
+    yet). identity: (manufacturer, product, serial) of the watch."""
+    b = template if template is not None else SKELETON.read_bytes()
+    hs, end, recs = gr.scan(b)
+    first_def = {}
+    for r in recs:
+        if r[2] == "def" and r[3] not in first_def:
+            first_def[r[3]] = r[5]
+    for g in (0, 20, 19, 18, 21, 34):
+        if g not in first_def:
+            raise ValueError(f"template has no message {g}")
+    t0 = s["start"] - gr.FIT_EPOCH
+    t_end = t0 + max(s["elapsed"], max((a["end"] for a in s["attempts"]), default=0) + 1)
+    out = bytearray(b[:hs])
+    lt = {0: 0, 23: 4, 21: 5, 20: 6, 19: 7, 18: 8, 34: 9}
+
+    def emit(g, values, dev=None):
+        rec = bytearray(gr.encode(first_def[g], lt[g], values))
+        for num, v in (dev or {}).items():
+            set_dev(rec, first_def[g], num, v)
+        out.extend(rec)
+
+    # file id: the watch from the template, created at the session start
+    for r in recs:
+        if r[2] == "data" and r[3] == 0:
+            rec = bytearray(b[r[0]:r[1]])
+            rec[0] = 0
+            gr.set_field(rec, 0, r[5], 4, t0)
+            if identity:
+                for num, v in zip((1, 2, 3), identity):
+                    if v is not None and num in gr.field_offsets(r[5]):
+                        gr.set_field(rec, 0, r[5], num, v)
+            out += def_record(r[5], 0) + rec
+            break
+    # JustGoUp's developer data id and field descriptions, as recorded
+    for r in recs:
+        if r[3] in (206, 207):
+            out += b[r[0]:r[1]]
+    for g in (21, 20, 19, 18, 34):
+        out += def_record(first_def[g], lt[g])
+    emit(21, {253: t0, 0: 0, 1: 0})                       # timer start
+
+    # heart-rate records (when the value changes, at least every 10 s) and laps in time order
+    events = []
+    last, last_t = None, -99
+    for i, hr in enumerate(s["hr"]):
+        if hr and (hr != last or i - last_t >= 10):
+            events.append((t0 + i, 0, hr))
+            last, last_t = hr, i
+    for n, a in enumerate(s["attempts"]):
+        events.append((t0 + a["end"], 1, (n, a)))
+    events.sort(key=lambda e: (e[0], e[1]))
+    hr_at = s["hr"]
+    for t, kind, v in events:
+        if kind == 0:
+            emit(20, {253: t, 3: v})
+            continue
+        n, a = v
+        st, en = t0 + a["start"], t0 + a["end"]
+        vals = [h for h in hr_at[a["start"]:a["end"] + 1] if h]
+        ms = max(1000, (en - st) * 1000)
+        emit(19, {253: en, 254: n, 0: 9, 1: 1, 2: st, 7: ms, 8: ms, 11: 0, 24: 0, 25: 31, 39: 68,
+                  15: round(sum(vals) / len(vals)) if vals else None, 16: max(vals) if vals else None},
+             {0: a["grade"], 1: a["result"], 7: a["ended_by"], 18: a["hrr"] if a["hrr"] >= 0 else 0,
+              19: float(a["landing_g"]), 32: a["climb_ms"] / 1000.0})
+
+    emit(21, {253: t_end, 0: 0, 1: 4})                    # timer stop
+    sends = [a for a in s["attempts"] if a["result"] != "Fell"]
+    emit(18, {253: t_end, 0: 8, 1: 1, 2: t0, 5: 31, 6: 68, 7: (t_end - t0) * 1000, 8: s["active"] * 1000,
+              11: s["kcal"], 16: s["avg_hr"], 17: s["max_hr"], 24: round(s["ae"] * 10) if s["ae"] is not None else None,
+              25: 0, 26: len(s["attempts"])},
+         {2: len({a["problem"] for a in s["attempts"]}), 3: len(sends),
+          4: sum(1 for a in s["attempts"] if a["result"] == "Flash"), 5: len(s["attempts"]),
+          11: s["out_temp"], 12: s["humidity"], 17: s["wrist"],
+          22: sum(1 for a in s["attempts"] if a["result"] == "Fell" and a["landing_g"] > 0),
+          23: sum(1 for a in s["attempts"] if a["landing_g"] >= 8.0),
+          25: s["bb_start"], 26: s["bb_end"], 27: s["stress_start"], 28: s["stress_end"], 31: s["place"]})
+    emit(34, {253: t_end, 0: s["active"] * 1000, 1: 1, 2: 0, 3: 26, 4: 1, 5: t_end + s["tz"]})
+
+    struct.pack_into("<I", out, 4, len(out) - hs)
+    if hs == 14:
+        struct.pack_into("<H", out, 12, gr.crc16(out[:12]))
+    out += struct.pack("<H", gr.crc16(out))
+    return bytes(out)
+
+
+def local_name(s):
+    t = datetime.datetime.fromtimestamp(s["start"] + s["tz"], datetime.timezone.utc)
+    return t.strftime("%Y-%m-%d-%H-%M-%S") + ".fit"
+
+

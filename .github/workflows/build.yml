@@ -1,0 +1,83 @@
+# Builds GoUp Converter for macOS (Apple silicon and Intel) and Windows.
+# Runs on every push (download the builds from the run's "Artifacts"), and
+# attaches them to a GitHub release when a tag "v*" is pushed (e.g. v0.1.0).
+name: GoUp Converter
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install fitparse==1.2.0
+      - run: python tests/test_converter.py
+
+  macos:
+    needs: test
+    strategy:
+      matrix:
+        include:
+          - { runner: macos-14, arch: arm64, openmtp: "arm64" }
+          - { runner: macos-13, arch: intel, openmtp: "x64" }
+    runs-on: ${{ matrix.runner }}
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install fitparse==1.2.0 pyinstaller
+      - name: USB library (kalam + libusb from OpenMTP's release, MIT / LGPL-2.1)
+        run: |
+          gh release download -R ganeshrvel/openmtp -p "*${{ matrix.openmtp }}*.dmg" -D /tmp/openmtp || \
+            gh release download -R ganeshrvel/openmtp -p "*.dmg" -D /tmp/openmtp
+          dmg=$(ls /tmp/openmtp/*.dmg | head -1)
+          hdiutil attach "$dmg" -mountpoint /tmp/omtp -nobrowse -quiet
+          mkdir -p lib
+          cp "/tmp/omtp/OpenMTP.app/Contents/Resources/bin/${{ matrix.openmtp }}/kalam.dylib" \
+             "/tmp/omtp/OpenMTP.app/Contents/Resources/bin/${{ matrix.openmtp }}/libusb.dylib" lib/
+          hdiutil detach /tmp/omtp -quiet
+      - run: |
+          pyinstaller --name "GoUp Converter" --windowed --noconfirm \
+            --add-data "goupconverter/skeleton.fit:goupconverter" \
+            --add-binary "lib/kalam.dylib:lib" --add-binary "lib/libusb.dylib:lib" \
+            --osx-bundle-identifier io.github.g-justgoup.goupconverter run.py
+          cp README.md THIRD_PARTY.md dist/
+          cd dist && ditto -c -k --keepParent "GoUp Converter.app" "GoUp-Converter-mac-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GoUp-Converter-mac-${{ matrix.arch }}
+          path: dist/GoUp-Converter-mac-${{ matrix.arch }}.zip
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release upload "${GITHUB_REF_NAME}" "dist/GoUp-Converter-mac-${{ matrix.arch }}.zip" --clobber || \
+             gh release create "${GITHUB_REF_NAME}" "dist/GoUp-Converter-mac-${{ matrix.arch }}.zip" --title "GoUp Converter ${GITHUB_REF_NAME#v}" --notes-file README.md
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install fitparse==1.2.0 pywin32 pyinstaller
+      - run: pyinstaller --name "GoUp Converter" --onefile --windowed --noconfirm --add-data "goupconverter/skeleton.fit;goupconverter" run.py
+      - shell: pwsh
+        run: Compress-Archive -Path "dist/GoUp Converter.exe", README.md, THIRD_PARTY.md -DestinationPath dist/GoUp-Converter-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GoUp-Converter-windows
+          path: dist/GoUp-Converter-windows.zip
+      - if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: gh release upload "${GITHUB_REF_NAME}" dist/GoUp-Converter-windows.zip --clobber || \
+             gh release create "${GITHUB_REF_NAME}" dist/GoUp-Converter-windows.zip --title "GoUp Converter ${GITHUB_REF_NAME#v}" --notes-file README.md

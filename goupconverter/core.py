@@ -1,0 +1,167 @@
+"""Import the sessions JustGoUp kept on the watch: build each as a Garmin activity
+with one route per boulder, copy it into GARMIN/Activity (the watch uploads it
+to Garmin Connect at its next sync), then remove imported sessions from the
+watch's JustGoUp settings."""
+import json
+import time
+import os
+import sys
+from pathlib import Path
+
+from . import routes, sessions
+
+ACTIVITY = "/GARMIN/Activity"
+SETTINGS = "/GARMIN/Apps/SETTINGS"
+
+
+def data_dir():
+    if sys.platform == "win32":
+        base = Path(os.environ.get("APPDATA", Path.home()))
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    d = base / "GoUp Converter"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def open_watch(log=print):
+    if sys.platform == "win32":
+        from .watch_win import Watch
+    else:
+        from .watch_mac import Watch
+    return Watch(log=log)
+
+
+def find_settings(watch):
+    """(file name, settings) of JustGoUp's settings file on the watch."""
+    for name, size in watch.list(SETTINGS):
+        if not name.upper().endswith(".SET") or not size:
+            continue
+        try:
+            d = sessions.parse_set(watch.read(f"{SETTINGS}/{name}"))
+        except ValueError:
+            continue
+        if isinstance(d, dict) and "jg1" in d:
+            return name, d
+    return None, None
+
+
+def identity(watch):
+    """The watch's (manufacturer, product, serial) from its newest activity file."""
+    for name, size in sorted(watch.list(ACTIVITY), reverse=True):
+        if name.lower().endswith(".fit") and size:
+            ident = sessions.watch_identity(watch.read(f"{ACTIVITY}/{name}"))
+            if ident:
+                return ident
+    return None
+
+
+def run(watch, log=print, dry_run=False, out_dir=None):
+    """Returns the number of activities added to the watch."""
+    state = data_dir()
+    out_dir = Path(out_dir) if out_dir else state / "activities"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    imported_file = state / "imported.json"
+    done = set(json.loads(imported_file.read_text())) if imported_file.exists() else set()
+
+    set_name, settings = find_settings(watch)
+    if settings is None:
+        raise RuntimeError("JustGoUp was not found on the watch, or it is older than version 1.0.5.")
+    circuits = [c.strip() for c in (settings.get("circuitColours") or "").split(",") if c.strip()]
+    lines = [ln for k in sessions.KEYS for ln in (settings.get(k) or "").split("\n") if ln]
+    found = sorted((sessions.parse_line(ln, circuits) for ln in lines), key=lambda s: s["start"])
+    new = [s for s in found if s["id"] not in done]
+    log(f"{len(found)} session(s) on the watch, {len(new)} new.")
+
+    added = 0
+    if new:
+        ident = identity(watch)
+        on_watch = {n for n, _ in watch.list(ACTIVITY)}
+        for s in new:
+            name = sessions.local_name(s)
+            try:
+                data, rows = routes.convert(sessions.build(s, ident))
+            except Exception as e:                                    # keep it on the watch
+                log(f"{name}: could not be converted ({e}); it stays on the watch.")
+                continue
+            (out_dir / name).write_bytes(data)
+            sent = sum(1 for r in rows if r["completed"])
+            log(f"{name[:16].replace('-', ' ', 2)}: {len(s['attempts'])} attempts, "
+                f"{len(rows)} routes, {sent} completed")
+            if dry_run:
+                continue
+            try:
+                if name not in on_watch:
+                    watch.write(ACTIVITY, name, data)
+                    added += 1
+                ok = on_watch_ok(watch, name, data)
+            except Exception as e:
+                ok = False
+                log(f"{name}: copying to the watch failed ({e}).")
+            if not ok:
+                # only a file that is on the watch, exactly as built, lets the session go
+                log(f"{name}: not confirmed on the watch; the session stays there for the next import.")
+                continue
+            done.add(s["id"])
+            imported_file.write_text(json.dumps(sorted(done)))
+
+    if not dry_run:
+        n = clear_imported(watch, set_name, settings, done, state)
+        if n:
+            log(f"Removed {n} imported session(s) from the watch.")
+    if added:
+        log("Done. Unplug the watch and sync it: the new activities go to Garmin Connect.")
+    return added
+
+
+def on_watch_ok(watch, name, data):
+    """The activity file is in GARMIN/Activity and reads back byte for byte."""
+    if not any(n == name and size == len(data) for n, size in watch.list(ACTIVITY)):
+        return False
+    return watch.read(f"{ACTIVITY}/{name}") == data
+
+
+def clear_imported(watch, set_name, settings, done, state):
+    """Removes imported sessions from JustGoUp's settings file, so the watch counts
+    only the ones still waiting. The written file is read back and compared; on
+    any difference the original is put back."""
+    new = dict(settings)
+    removed = 0
+    for k in sessions.KEYS:
+        lines = [ln for ln in (settings.get(k) or "").split("\n") if ln]
+        keep = [ln for ln in lines if ln.split("|")[1] not in done]
+        if len(keep) != len(lines):
+            new[k] = "\n".join(keep)
+            removed += len(lines) - len(keep)
+    if not removed:
+        return 0
+    data = sessions.write_set(new)
+    if sessions.parse_set(data) != new:
+        raise RuntimeError("Settings file check failed; nothing was changed on the watch.")
+    path = f"{SETTINGS}/{set_name}"
+    original = watch.read(path)
+    backup = state / "backups"
+    backup.mkdir(exist_ok=True)
+    (backup / time.strftime(f"%Y-%m-%d-%H%M%S-{set_name}")).write_bytes(original)   # every session, kept on the computer
+    try:
+        watch.delete(path)               # MTP can't overwrite: delete, then write
+        watch.write(SETTINGS, set_name, data)
+        if watch.read(path) == data:
+            return removed
+        problem = "the watch did not keep the cleaned settings file"
+    except Exception as e:
+        problem = f"writing the cleaned settings file failed ({e})"
+    # put the original back, so no waiting session is lost
+    try:
+        if any(n == set_name for n, _ in watch.list(SETTINGS)):
+            watch.delete(path)
+        watch.write(SETTINGS, set_name, original)
+        restored = watch.read(path) == original
+    except Exception:
+        restored = False
+    if restored:
+        raise RuntimeError(f"{problem}; the original was put back, nothing was lost.")
+    raise RuntimeError(f"{problem}, and putting the original back failed too. A copy is in {backup}: "
+                       "copy it to GARMIN/Apps/SETTINGS on the watch before using JustGoUp.")
