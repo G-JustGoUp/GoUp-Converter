@@ -16,8 +16,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install fitparse==1.2.0
       - run: python tests/test_converter.py
@@ -27,13 +27,13 @@ jobs:
     strategy:
       matrix:
         include:
-          - { runner: macos-14, arch: arm64, openmtp: "arm64" }
-          - { runner: macos-13, arch: intel, openmtp: "x64" }
+          - { runner: macos-latest, arch: arm64, openmtp: "arm64" }
+          - { runner: macos-15-intel, arch: intel, openmtp: "x64" }
     runs-on: ${{ matrix.runner }}
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install fitparse==1.2.0 pyinstaller
       - name: USB library (kalam + libusb from OpenMTP's release, MIT / LGPL-2.1)
@@ -53,7 +53,7 @@ jobs:
             --osx-bundle-identifier io.github.g-justgoup.goupconverter run.py
           cp README.md THIRD_PARTY.md dist/
           cd dist && ditto -c -k --keepParent "GoUp Converter.app" "GoUp-Converter-mac-${{ matrix.arch }}.zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: GoUp-Converter-mac-${{ matrix.arch }}
           path: dist/GoUp-Converter-mac-${{ matrix.arch }}.zip
@@ -66,14 +66,14 @@ jobs:
     runs-on: windows-latest
     env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install fitparse==1.2.0 pywin32 pyinstaller
       - run: pyinstaller --name "GoUp Converter" --onefile --windowed --noconfirm --add-data "goupconverter/skeleton.fit;goupconverter" run.py
       - shell: pwsh
         run: Compress-Archive -Path "dist/GoUp Converter.exe", README.md, THIRD_PARTY.md -DestinationPath dist/GoUp-Converter-windows.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: GoUp-Converter-windows
           path: dist/GoUp-Converter-windows.zip
