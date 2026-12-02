@@ -147,7 +147,7 @@ def motion_note(motion):
 
 def parse_line(line, circuits=None):
     parts = line.split("|")
-    if len(parts) not in (5, 6) or parts[0] != "V1":    # 6th part (events) since JustGoUp 1.0.1
+    if len(parts) not in (5, 6) or parts[0] != "V1":    # 6th part (events) since JustGoUp 1.0.2
         raise ValueError(f"unknown session line: {line[:40]}")
     head = dict(zip(HEAD, parts[2].split(",")))
     num = lambda k: int(head[k]) if head.get(k) not in (None, "") else None
@@ -157,7 +157,7 @@ def parse_line(line, circuits=None):
     for a in parts[3].split(";") if parts[3] else []:
         f = a.split(",")
         st, climb, end, g, res, by, land, hrr, prob = f[:9]
-        motion = unpack_motion(f[9]) if len(f) > 9 else []        # since JustGoUp 1.0.1
+        motion = unpack_motion(f[9]) if len(f) > 9 else []        # since JustGoUp 1.0.2
         g = int(g)
         attempts.append({"start": int(st), "climb_ms": int(climb) * 100, "end": int(end),
                          "grade": grades[g] if 0 <= g < len(grades) else f"#{g}",
@@ -217,7 +217,7 @@ def timeline(s):
              f"{len(s['attempts'])} attempts, recorded {s['active'] // 60} min"
              + (f", max {s['max_g']:.1f} g" if s.get("max_g") else ""), ""]
     if not s["events"]:
-        lines.append("(no event log: recorded by JustGoUp before 1.0.1)")
+        lines.append("(no event log: recorded by JustGoUp before 1.0.2)")
     for sec, code, value in s["events"]:
         lines.append(f"{clock(sec)}  {describe(code, value)}")
     notes = [(n, a) for n, a in enumerate(s["attempts"], 1) if a.get("motion")]

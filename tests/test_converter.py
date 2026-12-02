@@ -173,7 +173,7 @@ def test_event_log():
     t = mi.timeline(s)
     assert "impact 3.2 g judged as caught (free fall 280 ms, arm posture 0.99)" in t
     assert "auto-stop, landing 5.2 g" in t and "BACK: still climbing (false stop)" in t
-    old = mi.parse_line(line.rsplit("|", 1)[0])           # before 1.0.1: no events part
+    old = mi.parse_line(line.rsplit("|", 1)[0])           # before 1.0.2: no events part
     assert old["events"] == [] and "no event log" in mi.timeline(old)
 
 
