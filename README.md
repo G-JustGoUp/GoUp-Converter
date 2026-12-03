@@ -28,6 +28,18 @@ Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is 
 Imported sessions are removed from the watch. A copy of every activity file stays on your computer
 (**Show activities**). Nothing is sent anywhere: the app only talks to your watch.
 
+## Help make it better (optional)
+
+**Help make it better** shares anonymised session data to improve JustGoUp's landing detection (false stops, missed landings). It only sends
+when you click it, look at the data and press **Send**. The window lists every field with the reason for it,
+and shows exactly what would be sent. Sent: the share format, JustGoUp version, watch family (e.g. fēnix 7),
+and per session the recorded minutes, each attempt's timing, how it ended, landing impact, result, boulder
+number and motion summary, and the event log (auto-stops, false stops, caught impacts, your Sent/Fell choices,
+"grade changed", pauses). **What we DO NOT collect:** dates, times and time zone; gym, place and position; the watch's serial
+number or any ID; heart rate and all other health data; max G; grades and colour names. The receiver stores the
+shared data and the day it arrived, not your internet address; only the developer can read it. Each session is
+shared at most once.
+
 ## Install
 
 Download the zip for your computer (links above; all versions under **Releases**).

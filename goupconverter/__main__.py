@@ -1,5 +1,6 @@
 """python -m goupconverter          the window
-   python -m goupconverter --cli    in the terminal (--dry-run: build only, change nothing)"""
+   python -m goupconverter --cli    in the terminal (--dry-run: build only, change nothing)
+   python -m goupconverter --share  show what would be shared, and send it if you confirm"""
 import argparse
 
 
@@ -7,7 +8,10 @@ def main():
     ap = argparse.ArgumentParser(prog="goupconverter")
     ap.add_argument("--cli", action="store_true", help="run in the terminal, no window")
     ap.add_argument("--dry-run", action="store_true", help="build the activities, change nothing on the watch")
+    ap.add_argument("--share", action="store_true", help="share anonymised data from imported sessions")
     args = ap.parse_args()
+    if args.share:
+        return share_cli()
     if not args.cli and not args.dry_run:
         from .gui import main as gui
         return gui()
@@ -23,6 +27,30 @@ def main():
         sys.exit(f"Problem: {e}")
     finally:
         watch.close()
+
+
+def share_cli():
+    import json
+    from . import __version__, core, share
+    records = core.unshared()
+    if not records:
+        print("No sessions to share yet (or all already shared).")
+        return
+    print("What is sent, and why:")
+    for name, why in share.FIELDS:
+        print(f"  - {name}: {why}")
+    print(share.NEVER)
+    shares = share.build(records, __version__)
+    print(f"\nYour data ({len(records)} session(s)), exactly as sent:")
+    for s in shares:
+        print(json.dumps(s, ensure_ascii=False))
+    if input("\nSend it? [y/N] ").strip().lower() != "y":
+        print("Nothing sent.")
+        return
+    for s in shares:
+        share.send(s)
+    core.mark_shared([r["id"] for r in records])
+    print("Sent. Thank you!")
 
 
 if __name__ == "__main__":

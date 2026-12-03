@@ -157,13 +157,15 @@ def parse_line(line, circuits=None):
     for a in parts[3].split(";") if parts[3] else []:
         f = a.split(",")
         st, climb, end, g, res, by, land, hrr, prob = f[:9]
-        motion = unpack_motion(f[9]) if len(f) > 9 else []        # since JustGoUp 1.0.2
+        motion_raw = f[9] if len(f) > 9 else ""
+        motion = unpack_motion(motion_raw)                        # since JustGoUp 1.0.2
         g = int(g)
         attempts.append({"start": int(st), "climb_ms": int(climb) * 100, "end": int(end),
                          "grade": grades[g] if 0 <= g < len(grades) else f"#{g}",
                          "result": {"F": "Flash", "S": "Sent", "X": "Fell"}[res],
                          "ended_by": "Landing" if by == "L" else "Button",
-                         "landing_g": int(land) / 10, "hrr": int(hrr), "problem": int(prob), "motion": motion})
+                         "landing_g": int(land) / 10, "hrr": int(hrr), "problem": int(prob), "motion": motion,
+                         "motion_raw": motion_raw})
     tenth = lambda k: num(k) / 10 if num(k) is not None else None
     return {"id": parts[1], "start": int(parts[1], 16), "tz": num("tz") or 0,
             "active": num("active") or 0, "elapsed": num("elapsed") or num("active") or 0,
@@ -173,7 +175,7 @@ def parse_line(line, circuits=None):
             "wrist": tenth("wrist10"), "place": head.get("place") or "", "version": head.get("version"),
             "max_g": tenth("max_g10"),
             "attempts": attempts, "hr": unpack_hr(parts[4]),
-            "events": parse_events(parts[5]) if len(parts) > 5 else []}
+            "events": parse_events(parts[5]) if len(parts) > 5 else [], "line": line}
 
 
 EVENT_TEXT = {"C": "climb starts", "A": "auto-stop", "B": "stopped with the button",

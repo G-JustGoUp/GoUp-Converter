@@ -4,3 +4,4 @@ lib/
 *.spec
 __pycache__/
 .DS_Store
+shares*.json

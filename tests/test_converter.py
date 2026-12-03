@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """GoUp Converter tests: python tests/test_converter.py (from places/converter)"""
+import json
 import struct
 import sys
 import tempfile
@@ -130,12 +131,15 @@ class FakeWatch:
 def run_with(watch):
     from goupconverter import core
     with tempfile.TemporaryDirectory() as tmp:
+        original = core.data_dir
         core.data_dir = lambda: Path(tmp)
         try:
             core.run(watch, log=lambda *_: None)
             err = None
         except RuntimeError as e:
             err = str(e)
+        finally:
+            core.data_dir = original
         imported = (Path(tmp) / "imported.json").read_text() if (Path(tmp) / "imported.json").exists() else "[]"
         backups = list((Path(tmp) / "backups").glob("*")) if (Path(tmp) / "backups").exists() else []
     settings = mi.parse_set(watch.files["/GARMIN/Apps/SETTINGS/GBUD3543.SET"])
@@ -199,6 +203,48 @@ def test_late_landing_event():
     assert mi.describe("A", "61/late") == ("auto-stop, landing 6.1 g (late: first judged as caught, "
                                            "then the arm hung down, still)")
     assert mi.describe("A", "52") == "auto-stop, landing 5.2 g"
+
+
+SHARE_LINE = ("V1|6b101ec7|3600,3720,95,800,121,178,32,15,60,55,20,30,85,70,12,1,Boulderhaus Darmstadt,1.0.4,7900,96|"
+              "10,250,36,5,X,L,52,9,0,7~2l4~41;120,300,151,6,F,B,0,12,1,|/1C05bbbb|10,C,;14,I,32/280/99;36,A,52;"
+              "60,G,V4>V5;61,N,;70,C,;76,K,")
+
+
+def test_share_holds_only_approved_fields():
+    from goupconverter import share
+    s = mi.parse_line(SHARE_LINE)
+    shares = share.build([{"session": s, "family": "fēnix 7"}], "x")
+    text = json.dumps(shares, ensure_ascii=False)
+    assert len(shares) == 1 and shares[0]["watch"] == "fēnix 7" and shares[0]["app"] == "1.0.4"
+    sess = shares[0]["sessions"][0]
+    assert set(sess) == {"minutes", "attempts", "events"} and sess["minutes"] == 62
+    assert sess["attempts"][0] == [10, 25.0, "landing", 5.2, "fell", 0, "7~2l4~41"]
+    assert [60, "G", ""] in sess["events"]                      # grade change kept, grades removed
+    for secret in ("Darmstadt", "V4", "V5", "6b101ec7", "121", "178", "/1C05", "9.6"):
+        assert secret not in text, secret                       # place, grades, id/date, HR, max G
+
+
+def test_watch_family():
+    from goupconverter import share
+    assert share.family("fēnix 7 Pro Sapphire Solar") == "fēnix 7"
+    assert share.family("fenix 8 - 47mm, AMOLED") == "fēnix 8"
+    assert share.family("Forerunner 645 Music") == "Forerunner 645"
+    assert share.family("tactix 7") == "tactix" and share.family("") == "other"
+
+
+def test_unshared_and_marking():
+    import os
+    from goupconverter import core
+    with tempfile.TemporaryDirectory() as tmp:
+        os.environ["GOUP_DATA_DIR"] = tmp
+        try:
+            (Path(tmp) / "sessions").mkdir()
+            (Path(tmp) / "sessions" / "6b101ec7.json").write_text(json.dumps({"line": SHARE_LINE, "family": "fēnix 7"}))
+            first = core.unshared()
+            core.mark_shared([r["id"] for r in first])
+            assert len(first) == 1 and core.unshared() == []
+        finally:
+            del os.environ["GOUP_DATA_DIR"]
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):

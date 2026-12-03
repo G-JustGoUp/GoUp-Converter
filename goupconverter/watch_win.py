@@ -32,6 +32,10 @@ class Watch:
                 log("Waiting for the watch...")
                 time.sleep(3)
 
+    def model(self):
+        """The watch's name as Windows shows it in This PC."""
+        return getattr(self, "_device_name", "")
+
     def _find_storage(self):
         """The watch's storage: the portable device in This PC that has a GARMIN folder."""
         pc = self.shell.NameSpace(17)
@@ -48,6 +52,7 @@ class Watch:
                 except Exception:
                     continue
                 if sf is not None and any(self._name(i).upper() == "GARMIN" for i in sf.Items()):
+                    self._device_name = dev.Name
                     return sf
         return None
 

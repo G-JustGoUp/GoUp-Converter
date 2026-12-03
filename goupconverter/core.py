@@ -8,13 +8,17 @@ import os
 import sys
 from pathlib import Path
 
-from . import routes, sessions
+from . import routes, sessions, share
 
 ACTIVITY = "/GARMIN/Activity"
 SETTINGS = "/GARMIN/Apps/SETTINGS"
 
 
 def data_dir():
+    if os.environ.get("GOUP_DATA_DIR"):            # tests and previews
+        d = Path(os.environ["GOUP_DATA_DIR"])
+        d.mkdir(parents=True, exist_ok=True)
+        return d
     if sys.platform == "win32":
         base = Path(os.environ.get("APPDATA", Path.home()))
     elif sys.platform == "darwin":
@@ -76,6 +80,10 @@ def run(watch, log=print, dry_run=False, out_dir=None):
     log(f"{len(found)} session(s) on the watch, {len(new)} new.")
 
     added = 0
+    try:
+        model = watch.model()
+    except Exception:
+        model = ""
     if new:
         ident = identity(watch)
         on_watch = {n for n, _ in watch.list(ACTIVITY)}
@@ -107,6 +115,9 @@ def run(watch, log=print, dry_run=False, out_dir=None):
                 continue
             done.add(s["id"])
             imported_file.write_text(json.dumps(sorted(done)))
+            keep = state / "sessions"          # for "Help make it better" (only if the user chooses)
+            keep.mkdir(exist_ok=True)
+            (keep / f"{s['id']}.json").write_text(json.dumps({"line": s["line"], "family": share.family(model)}))
 
     if not dry_run:
         n = clear_imported(watch, set_name, settings, done, state)
@@ -166,3 +177,23 @@ def clear_imported(watch, set_name, settings, done, state):
         raise RuntimeError(f"{problem}; the original was put back, nothing was lost.")
     raise RuntimeError(f"{problem}, and putting the original back failed too. A copy is in {backup}: "
                        "copy it to GARMIN/Apps/SETTINGS on the watch before using JustGoUp.")
+
+
+def unshared(state=None):
+    """Imported sessions not shared yet: [{"id", "session", "family"}]."""
+    state = state or data_dir()
+    done = set(json.loads((state / "shared.json").read_text())) if (state / "shared.json").exists() else set()
+    out = []
+    for f in sorted((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []:
+        if f.stem in done:
+            continue
+        rec = json.loads(f.read_text())
+        out.append({"id": f.stem, "session": sessions.parse_line(rec["line"]), "family": rec.get("family", "other")})
+    return out
+
+
+def mark_shared(ids, state=None):
+    state = state or data_dir()
+    f = state / "shared.json"
+    done = set(json.loads(f.read_text())) if f.exists() else set()
+    f.write_text(json.dumps(sorted(done | set(ids))))

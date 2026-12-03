@@ -68,6 +68,12 @@ class Watch:
             raise WatchError(f"{name}: {r.get('errorType', '')} {r['error']}")
         return r.get("data") if isinstance(r, dict) else r
 
+    def model(self):
+        """The watch's name as it reports it over USB, e.g. 'fēnix 7 Pro Sapphire Solar'."""
+        info = self._call("FetchDeviceInfo") or {}
+        mtp = info.get("mtpDeviceInfo") if isinstance(info, dict) else None
+        return (mtp or {}).get("Model") or (mtp or {}).get("model") or ""
+
     def list(self, folder):
         """[(name, size)] of the files in a folder such as /GARMIN/Activity."""
         items = self._call("Walk", {"storageId": self.storage, "fullPath": folder, "recursive": False,
