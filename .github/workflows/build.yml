@@ -29,9 +29,11 @@ jobs:
   macos:
     needs: test
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - { runner: macos-15, arch: arm64, openmtp: "arm64" }
+          # Apple silicon (arm64) is built locally and uploaded by hand: GitHub's
+          # hosted arm64 Macs never picked up this repository's jobs (Dec 2026).
           - { runner: macos-15-intel, arch: intel, openmtp: "x64" }
     runs-on: ${{ matrix.runner }}
     env: { GH_TOKEN: "${{ github.token }}" }
