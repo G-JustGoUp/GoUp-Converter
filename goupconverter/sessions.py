@@ -262,7 +262,8 @@ EVENT_TEXT = {"C": "climb starts", "A": "auto-stop", "B": "stopped with the butt
               "K": "BACK: still climbing (false stop)", "I": "impact judged as caught",
               "G": "grade", "D": "Sent/Fell screen suggests", "R": "changed to", "T": "15 s reminder",
               "V": "saved", "X": "attempt cancelled", "N": "next boulder", "P": "session paused", "U": "resumed",
-              "E": "START ignored (Sent/Fell screen had just opened)"}
+              "E": "START ignored (Sent/Fell screen had just opened)",
+              "Q": "asked: still climbing?", "J": "BACK: yes, still climbing"}
 
 
 def parse_events(text):
@@ -286,6 +287,10 @@ def describe(code, value):
         peak, ff, post = (value.split("/") + ["", "", ""])[:3]
         posture = "unknown" if post in ("", "-999") else f"{int(post) / 100:.2f}"
         return f"impact {int(peak) / 10:.1f} g judged as caught (free fall {ff} ms, arm posture {posture})"
+    if code == "Q":
+        return f"asked: still climbing? (arm down {value} of the last 30 s, no jolt)"
+    if code == "B" and value == "still":
+        return "stopped with the button after \"Still climbing?\" (climb ends when the arm went down)"
     if code == "G":
         return f"grade {value.replace('>', ' -> ')}"
     if code in ("D", "R", "V"):
