@@ -49,7 +49,7 @@ def find_settings(watch, log=lambda *_: None):
     for name, size in watch.list(SETTINGS):
         if not name.upper().endswith(".SET"):        # size not checked: Windows may report 0
             continue
-        log(f"Reading settings file {name}...")
+        log(f"Reading file {name}...")
         try:
             d = sessions.parse_set(watch.read(f"{SETTINGS}/{name}"))
         except ValueError:
@@ -112,11 +112,8 @@ def run(watch, log=print, dry_run=False, out_dir=None):
 
     added = 0
     if new:
-        t0 = time.time()
         ident = identity(watch, log)
         on_watch = {n for n, _ in watch.list(ACTIVITY)}
-        if ident:
-            log(f"Watch details read.{took(t0)}")
         for i, s in enumerate(new, 1):
             name = sessions.local_name(s)
             log(f"Session {i} of {len(new)}: building the activity...")
