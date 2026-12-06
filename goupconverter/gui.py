@@ -85,8 +85,13 @@ class App:
     def open_share(self):
         records = core.unshared()
         if not records:
-            messagebox.showinfo("Help make it better", "No sessions to share yet: import sessions from the watch first.\n"
-                                "(Sessions already shared aren't sent again.)", parent=self.root)
+            kept = core.data_dir() / "sessions"
+            if kept.exists() and any(kept.glob("*.json")):
+                text = "All imported sessions are already shared. New ones can be shared after their import."
+            else:
+                text = ("Nothing to share yet. A session can be shared once its import has finished, "
+                        "with the activity copied to the watch.")
+            messagebox.showinfo("Help make it better", text, parent=self.root)
             return
         ShareWindow(self.root, records, self.log)
 

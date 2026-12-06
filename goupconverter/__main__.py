@@ -34,7 +34,7 @@ def share_cli():
     from . import __version__, core, share
     records = core.unshared()
     if not records:
-        print("No sessions to share yet (or all already shared).")
+        print("Nothing to share: no finished imports, or all of them are already shared.")
         return
     print("What is sent, and why:")
     for name, why in share.FIELDS:
