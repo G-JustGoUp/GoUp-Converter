@@ -38,11 +38,18 @@ def open_watch(log=print):
     return Watch(log=log)
 
 
-def find_settings(watch):
+def took(t0):
+    """' (took 45 s)' for steps longer than a few seconds; slow watches copy at a few KB/s."""
+    s = time.time() - t0
+    return "" if s < 3 else f" (took {s:.0f} s)" if s < 90 else f" (took {s / 60:.1f} min)"
+
+
+def find_settings(watch, log=lambda *_: None):
     """(file name, settings) of JustGoUp's settings file on the watch."""
     for name, size in watch.list(SETTINGS):
         if not name.upper().endswith(".SET"):        # size not checked: Windows may report 0
             continue
+        log(f"Reading settings file {name}...")
         try:
             d = sessions.parse_set(watch.read(f"{SETTINGS}/{name}"))
         except ValueError:
@@ -52,10 +59,11 @@ def find_settings(watch):
     return None, None
 
 
-def identity(watch):
+def identity(watch, log=lambda *_: None):
     """The watch's (manufacturer, product, serial) from its newest activity file."""
     for name, size in sorted(watch.list(ACTIVITY), reverse=True):
         if name.lower().endswith(".fit"):
+            log(f"Reading the watch's details from {name}...")
             ident = sessions.watch_identity(watch.read(f"{ACTIVITY}/{name}"))
             if ident:
                 return ident
@@ -70,16 +78,18 @@ def run(watch, log=print, dry_run=False, out_dir=None):
     imported_file = state / "imported.json"
     done = set(json.loads(imported_file.read_text())) if imported_file.exists() else set()
 
-    set_name, settings = find_settings(watch)
+    try:
+        model = watch.model()
+    except Exception:
+        model = ""
+    log(f"Connected{': ' + model if model else ''}. Looking for JustGoUp's sessions...")
+    t0 = time.time()
+    set_name, settings = find_settings(watch, log)
     if settings is None:
         try:
             seen = [n for n, _ in watch.list(SETTINGS) if n.upper().endswith(".SET")]
         except Exception as e:
             seen = [f"(could not open {SETTINGS}: {e})"]
-        try:
-            model = watch.model()
-        except Exception:
-            model = ""
         raise RuntimeError("JustGoUp was not found on the watch, or it is too old (GoUp mode needs version 1.0 or newer). "
                            "Open JustGoUp on the watch once, then try again. "
                            f"Watch: {model or 'unknown'}; settings files: {', '.join(seen) or 'none'}.")
@@ -87,18 +97,18 @@ def run(watch, log=print, dry_run=False, out_dir=None):
     lines = [ln for k in sessions.KEYS for ln in (settings.get(k) or "").split("\n") if ln]
     found = sorted((sessions.parse_line(ln, circuits) for ln in lines), key=lambda s: s["start"])
     new = [s for s in found if s["id"] not in done]
-    log(f"{len(found)} session(s) on the watch, {len(new)} new.")
+    log(f"{len(found)} session(s) on the watch, {len(new)} new.{took(t0)}")
 
     added = 0
-    try:
-        model = watch.model()
-    except Exception:
-        model = ""
     if new:
-        ident = identity(watch)
+        t0 = time.time()
+        ident = identity(watch, log)
         on_watch = {n for n, _ in watch.list(ACTIVITY)}
-        for s in new:
+        if ident:
+            log(f"Watch details read.{took(t0)}")
+        for i, s in enumerate(new, 1):
             name = sessions.local_name(s)
+            log(f"Session {i} of {len(new)}: building the activity...")
             try:
                 data, rows = routes.convert(sessions.build(s, ident))
             except Exception as e:                                    # keep it on the watch
@@ -109,13 +119,23 @@ def run(watch, log=print, dry_run=False, out_dir=None):
             sent = sum(1 for r in rows if r["completed"])
             log(f"{name[:16].replace('-', ' ', 2)}: {len(s['attempts'])} attempts, "
                 f"{len(rows)} routes, {sent} completed")
+            log("Saved on this computer (Show activities).")
             if dry_run:
                 continue
             try:
                 if name not in on_watch:
+                    log(f"Copying {name} ({len(data) // 1024} KB) to the watch. This can take a few minutes...")
+                    t0 = time.time()
                     watch.write(ACTIVITY, name, data)
+                    log(f"Copied.{took(t0)}")
                     added += 1
+                else:
+                    log(f"{name} is already on the watch.")
+                log("Checking the copy on the watch (reading it back)...")
+                t0 = time.time()
                 ok = on_watch_ok(watch, name, data)
+                if ok:
+                    log(f"The copy on the watch is correct.{took(t0)}")
             except Exception as e:
                 ok = False
                 log(f"{name}: copying to the watch failed ({e}).")
@@ -130,7 +150,7 @@ def run(watch, log=print, dry_run=False, out_dir=None):
             (keep / f"{s['id']}.json").write_text(json.dumps({"line": s["line"], "family": share.family(model)}))
 
     if not dry_run:
-        n = clear_imported(watch, set_name, settings, done, state)
+        n = clear_imported(watch, set_name, settings, done, state, log)
         if n:
             log(f"Removed {n} imported session(s) from the watch.")
     if added:
@@ -145,7 +165,7 @@ def on_watch_ok(watch, name, data):
     return watch.read(f"{ACTIVITY}/{name}") == data
 
 
-def clear_imported(watch, set_name, settings, done, state):
+def clear_imported(watch, set_name, settings, done, state, log=lambda *_: None):
     """Removes imported sessions from JustGoUp's settings file, so the watch counts
     only the ones still waiting. The written file is read back and compared; on
     any difference the original is put back."""
@@ -163,19 +183,26 @@ def clear_imported(watch, set_name, settings, done, state):
     if sessions.parse_set(data) != new:
         raise RuntimeError("Settings file check failed; nothing was changed on the watch.")
     path = f"{SETTINGS}/{set_name}"
+    log(f"Removing {removed} imported session(s) from the watch's settings file...")
+    t0 = time.time()
     original = watch.read(path)
     backup = state / "backups"
     backup.mkdir(exist_ok=True)
     (backup / time.strftime(f"%Y-%m-%d-%H%M%S-{set_name}")).write_bytes(original)   # every session, kept on the computer
+    log(f"Backup of the settings file saved on this computer.{took(t0)}")
     try:
+        log("Replacing the settings file on the watch...")
+        t0 = time.time()
         watch.delete(path)               # MTP can't overwrite: delete, then write
         watch.write(SETTINGS, set_name, data)
+        log(f"Checking the new settings file...{took(t0)}")
         if watch.read(path) == data:
             return removed
         problem = "the watch did not keep the cleaned settings file"
     except Exception as e:
         problem = f"writing the cleaned settings file failed ({e})"
     # put the original back, so no waiting session is lost
+    log(f"Problem: {problem}. Putting the original settings file back...")
     try:
         if any(n == set_name for n, _ in watch.list(SETTINGS)):
             watch.delete(path)
