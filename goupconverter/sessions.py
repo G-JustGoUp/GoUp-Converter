@@ -249,6 +249,7 @@ def parse_line(line, circuits=None):
     return {"id": parts[1], "start": int(parts[1], 16), "tz": num("tz") or 0,
             "active": num("active") or 0, "elapsed": num("elapsed") or num("active") or 0,
             "kcal": num("kcal"), "avg_hr": num("avg_hr"), "max_hr": num("max_hr"), "ae": tenth("ae10"),
+            "an": tenth("an10"),            # JustGoUp's own estimate: apps can't read Garmin's
             "bb_start": num("bb_start"), "bb_end": num("bb_end"), "stress_start": num("stress_start"),
             "stress_end": num("stress_end"), "out_temp": tenth("out_temp10"), "humidity": num("humidity"),
             "wrist": tenth("wrist10"), "place": head.get("place") or "", "version": head.get("version"),
@@ -419,6 +420,7 @@ def build(s, identity=None, template=None):
     sends = [a for a in s["attempts"] if a["result"] != "Fell"]
     emit(18, {253: t_end, 0: 8, 1: 1, 2: t0, 5: 31, 6: 68, 7: (t_end - t0) * 1000, 8: s["active"] * 1000,
               11: s["kcal"], 16: s["avg_hr"], 17: s["max_hr"], 24: round(s["ae"] * 10) if s["ae"] is not None else None,
+              137: round(s["an"] * 10) if s.get("an") is not None else None,
               25: 0, 26: len(s["attempts"])},
          {2: len({a["problem"] for a in s["attempts"]}), 3: len(sends),
           4: sum(1 for a in s["attempts"] if a["result"] == "Flash"), 5: len(s["attempts"]),

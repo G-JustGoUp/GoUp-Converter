@@ -323,6 +323,15 @@ def test_import_long_session_and_unknown_line():
     assert settings["jg2"] == "" and settings["jg3"] == ""   # pieces and the orphan removed
 
 
+def test_training_effect_in_activity():
+    import io
+    s = mi.parse_line(LINE)
+    data = mi.build(s)
+    sess = next(m for m in fitparse.FitFile(io.BytesIO(data)).get_messages("session"))
+    d = {f.name: f.value for f in sess}
+    assert d["total_training_effect"] == 2.1 and d["total_anaerobic_training_effect"] == 1.5, d
+
+
 def test_update_check():
     import io
     from unittest import mock
