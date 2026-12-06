@@ -44,14 +44,24 @@ shared at most once.
 
 ## Install
 
-Download the zip for your computer (links above; all versions under **Releases**).
+On a Mac, the Terminal line below is the quickest; otherwise download the zip for your computer (links above).
 
-- **Mac**: unzip and move *GoUp Converter* to Applications. The app isn't from the App Store, so the first
-  time macOS says it can't check it: open **System Settings › Privacy & Security** and click
-  **Open Anyway**. When you connect the watch, click **Allow** if macOS asks about the accessory.
+- **Mac, easiest**: open **Terminal** (Applications › Utilities), paste this line and press Return:
+
+  ```
+  curl -fsSL https://raw.githubusercontent.com/G-JustGoUp/GoUp-Converter/main/install-mac.sh | sh
+  ```
+
+  It downloads the newest version for your Mac into Applications and opens it, without macOS's
+  "could not verify" message (that message is for apps downloaded in a browser). Run it again to update.
+  What it does: [install-mac.sh](install-mac.sh).
+- **Mac, from the zip**: unzip and move *GoUp Converter* to Applications. The first time, macOS says it
+  could not verify the app (it isn't from the App Store): click **Done**, open **System Settings ›
+  Privacy & Security**, click **Open Anyway** and confirm.
+- **Mac, both ways**: when you connect the watch, click **Allow** if macOS asks about the accessory.
   Close OpenMTP and Garmin Express while importing: only one program can use the watch at a time.
 - **Windows**: unzip and run *GoUp Converter.exe*. Windows SmartScreen may warn about an unknown app:
-  click **More info › Run anyway**. Windows may ask you to confirm when the app replaces a file on the watch.
+  click **More info › Run anyway**.
 
 ## Watches
 
