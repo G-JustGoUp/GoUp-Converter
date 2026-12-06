@@ -21,6 +21,12 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install fitparse==1.2.0
       - run: python tests/test_converter.py
+      - name: README download links must point at the app's version (goupconverter/__init__.py)
+        run: |
+          v=$(python -c 'import goupconverter; print(goupconverter.__version__)')
+          for f in mac-arm64 mac-intel windows; do
+            grep -q "releases/download/v$v/GoUp-Converter-$v-$f.zip" README.md || { echo "README: no link to $v $f"; exit 1; }
+          done
       - name: The tag must match the app's version (goupconverter/__init__.py)
         if: startsWith(github.ref, 'refs/tags/v')
         run: test "v$(python -c 'import goupconverter; print(goupconverter.__version__)')" = "${GITHUB_REF_NAME}"
