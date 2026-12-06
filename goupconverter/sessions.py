@@ -261,7 +261,8 @@ def parse_line(line, circuits=None):
 EVENT_TEXT = {"C": "climb starts", "A": "auto-stop", "B": "stopped with the button",
               "K": "BACK: still climbing (false stop)", "I": "impact judged as caught",
               "G": "grade", "D": "Sent/Fell screen suggests", "R": "changed to", "T": "15 s reminder",
-              "V": "saved", "X": "attempt cancelled", "N": "next boulder", "P": "session paused", "U": "resumed"}
+              "V": "saved", "X": "attempt cancelled", "N": "next boulder", "P": "session paused", "U": "resumed",
+              "E": "START ignored (Sent/Fell screen had just opened)"}
 
 
 def parse_events(text):
