@@ -9,11 +9,13 @@ watch. The watch uploads it to Garmin Connect at its next sync.
 
 ## Download
 
-| Computer | Download |
+Get the newest version from the [latest release](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest) (file names carry the version, e.g. GoUp-Converter-0.2.1-windows.zip):
+
+| Computer | File |
 |---|---|
-| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/GoUp-Converter-mac-arm64.zip) |
-| Mac with Intel | [GoUp-Converter-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/GoUp-Converter-mac-intel.zip) |
-| Windows | [GoUp-Converter-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/GoUp-Converter-windows.zip) |
+| Mac with Apple silicon (M1 and newer) | GoUp-Converter-*version*-mac-arm64.zip |
+| Mac with Intel | GoUp-Converter-*version*-mac-intel.zip |
+| Windows | GoUp-Converter-*version*-windows.zip |
 
 Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is Apple silicon. Installing: see [Install](#install) below.
 

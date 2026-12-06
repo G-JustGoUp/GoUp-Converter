@@ -21,6 +21,9 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install fitparse==1.2.0
       - run: python tests/test_converter.py
+      - name: The tag must match the app's version (goupconverter/__init__.py)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: test "v$(python -c 'import goupconverter; print(goupconverter.__version__)')" = "${GITHUB_REF_NAME}"
       - name: Create the release (tags only); the builds attach their files to it
         if: startsWith(github.ref, 'refs/tags/v')
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -32,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Apple silicon (arm64) is built locally and uploaded by hand: GitHub's
+          # Apple silicon (arm64) is built locally and uploaded by hand (GoUp-Converter-<version>-mac-arm64.zip): GitHub's
           # hosted arm64 Macs never picked up this repository's jobs (Dec 2026).
           - { runner: macos-15-intel, arch: intel, openmtp: "x64" }
     runs-on: ${{ matrix.runner }}
@@ -42,6 +45,9 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install fitparse==1.2.0 pyinstaller pillow
+      - name: Version for the file names
+        shell: bash
+        run: echo "VER=$(python -c 'import goupconverter; print(goupconverter.__version__)')" >> "$GITHUB_ENV"
       - name: USB library (kalam + libusb from OpenMTP's release, MIT / LGPL-2.1)
         run: |
           gh release download -R ganeshrvel/openmtp -p "*mac-${{ matrix.openmtp }}.zip" -D /tmp/openmtp
@@ -58,13 +64,13 @@ jobs:
             --add-binary "lib/kalam.dylib:lib" --add-binary "lib/libusb.dylib:lib" \
             --osx-bundle-identifier io.github.g-justgoup.goupconverter run.py
           cp README.md THIRD_PARTY.md dist/
-          cd dist && ditto -c -k --keepParent "GoUp Converter.app" "GoUp-Converter-mac-${{ matrix.arch }}.zip"
+          cd dist && ditto -c -k --keepParent "GoUp Converter.app" "GoUp-Converter-${{ env.VER }}-mac-${{ matrix.arch }}.zip"
       - uses: actions/upload-artifact@v5
         with:
-          name: GoUp-Converter-mac-${{ matrix.arch }}
-          path: dist/GoUp-Converter-mac-${{ matrix.arch }}.zip
+          name: GoUp-Converter-${{ env.VER }}-mac-${{ matrix.arch }}
+          path: dist/GoUp-Converter-${{ env.VER }}-mac-${{ matrix.arch }}.zip
       - if: startsWith(github.ref, 'refs/tags/v')
-        run: gh release upload "${GITHUB_REF_NAME}" "dist/GoUp-Converter-mac-${{ matrix.arch }}.zip" --clobber
+        run: gh release upload "${GITHUB_REF_NAME}" "dist/GoUp-Converter-${{ env.VER }}-mac-${{ matrix.arch }}.zip" --clobber
 
   windows:
     needs: test
@@ -75,13 +81,16 @@ jobs:
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
       - run: pip install fitparse==1.2.0 pywin32 pyinstaller pillow
+      - name: Version for the file names
+        shell: bash
+        run: echo "VER=$(python -c 'import goupconverter; print(goupconverter.__version__)')" >> "$GITHUB_ENV"
       - run: pyinstaller --name "GoUp Converter" --onefile --windowed --noconfirm --icon goupconverter/icon.png --add-data "goupconverter/skeleton.fit;goupconverter" --add-data "goupconverter/icon.png;goupconverter" run.py
       - shell: pwsh
-        run: Compress-Archive -Path "dist/GoUp Converter.exe", README.md, THIRD_PARTY.md -DestinationPath dist/GoUp-Converter-windows.zip
+        run: Compress-Archive -Path "dist/GoUp Converter.exe", README.md, THIRD_PARTY.md -DestinationPath dist/GoUp-Converter-${{ env.VER }}-windows.zip
       - uses: actions/upload-artifact@v5
         with:
-          name: GoUp-Converter-windows
-          path: dist/GoUp-Converter-windows.zip
+          name: GoUp-Converter-${{ env.VER }}-windows
+          path: dist/GoUp-Converter-${{ env.VER }}-windows.zip
       - if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
-        run: gh release upload "${GITHUB_REF_NAME}" dist/GoUp-Converter-windows.zip --clobber
+        run: gh release upload "${GITHUB_REF_NAME}" dist/GoUp-Converter-${{ env.VER }}-windows.zip --clobber
