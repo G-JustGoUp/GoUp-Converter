@@ -105,6 +105,8 @@ def unpack_hr(s):
     out, prev, i = [], 0, 0
     two = lambda k: HR_ALPHA.index(s[k]) * 64 + HR_ALPHA.index(s[k + 1])
     while i < len(s):
+        if s[i] == "/" and i + 5 > len(s):
+            break                                         # cut off on the watch
         if s[i] == "/":
             v, run = two(i + 1), two(i + 3)
             i += 5
@@ -182,10 +184,47 @@ def motion_note(motion):
     return note + (f", arm down from +{down} s" if down is not None else "")
 
 
+PIECE = 14900    # JustGoUp's CONV_PIECE: text per piece of a long session
+
+
+def join_pieces(lines):
+    """JustGoUp 1.0.4+ stores a session longer than a settings field as its line's
+    start plus pieces "V1+|<id>|<n>|<text>" (n = 2, 3) in the next fields. Returns
+    ([(line, complete)], orphan pieces). complete is False when a piece is missing
+    (overwritten on the watch) or the line was cut at the watch's limit."""
+    heads, pieces = [], {}
+    for ln in lines:
+        if ln.startswith("V1+|"):
+            try:
+                _, sid, n, text = ln.split("|", 3)
+                pieces.setdefault(sid, {})[int(n)] = text
+            except ValueError:
+                continue
+        else:
+            heads.append(ln)
+    out = []
+    for ln in heads:
+        bits = ln.split("|", 2)
+        got = pieces.pop(bits[1], {}) if len(bits) > 1 else {}
+        n, full = 2, ln
+        while n in got:
+            full += got.pop(n)
+            n += 1
+        cut = bool(got) or (len(full) >= PIECE and len(full) % PIECE == 0)
+        out.append((full, not cut))
+    return out, sum(len(v) for v in pieces.values())
+
+
+def piece_owner(line):
+    """The session id a "V1+" piece belongs to, or None for a session's own line."""
+    return line.split("|", 2)[1] if line.startswith("V1+|") and line.count("|") >= 2 else None
+
+
 def parse_line(line, circuits=None):
     parts = line.split("|")
-    if len(parts) not in (5, 6) or parts[0] != "V1":    # 6th part (events) since JustGoUp 1.0.2
+    if parts[0] != "V1" or not 3 <= len(parts) <= 6:    # 6th part (events) since JustGoUp 1.0.2
         raise ValueError(f"unknown session line: {line[:40]}")
+    parts += [""] * (6 - len(parts))                     # a line cut on the watch: what's left
     head = dict(zip(HEAD, parts[2].split(",")))
     num = lambda k: int(head[k]) if head.get(k) not in (None, "") else None
     scale = num("scale") or 0
@@ -193,6 +232,8 @@ def parse_line(line, circuits=None):
     attempts = []
     for a in parts[3].split(";") if parts[3] else []:
         f = a.split(",")
+        if len(f) < 9 or f[4] not in ("F", "S", "X"):
+            continue                                      # cut off on the watch
         st, climb, end, g, res, by, land, hrr, prob = f[:9]
         motion_raw = f[9] if len(f) > 9 else ""
         motion = unpack_motion(motion_raw)                        # since JustGoUp 1.0.2
@@ -213,7 +254,7 @@ def parse_line(line, circuits=None):
             "wrist": tenth("wrist10"), "place": head.get("place") or "", "version": head.get("version"),
             "max_g": tenth("max_g10"),
             "attempts": attempts, "hr": unpack_hr(parts[4]),
-            "events": parse_events(parts[5]) if len(parts) > 5 else [], "line": line}
+            "events": parse_events(parts[5]), "line": line}
 
 
 EVENT_TEXT = {"C": "climb starts", "A": "auto-stop", "B": "stopped with the button",
@@ -227,7 +268,8 @@ def parse_events(text):
     out = []
     for e in text.split(";") if text else []:
         sec, code, value = (e.split(",", 2) + ["", ""])[:3]
-        out.append((int(sec), code, value))
+        if sec.isdigit():                                 # the last one may be cut off
+            out.append((int(sec), code, value))
     return out
 
 

@@ -95,7 +95,18 @@ def run(watch, log=print, dry_run=False, out_dir=None):
                            f"Watch: {model or 'unknown'}; settings files: {', '.join(seen) or 'none'}.")
     circuits = [c.strip() for c in (settings.get("circuitColours") or "").split(",") if c.strip()]
     lines = [ln for k in sessions.KEYS for ln in (settings.get(k) or "").split("\n") if ln]
-    found = sorted((sessions.parse_line(ln, circuits) for ln in lines), key=lambda s: s["start"])
+    joined, orphans = sessions.join_pieces(lines)
+    found = []
+    for ln, complete in joined:
+        try:
+            s = sessions.parse_line(ln, circuits)
+        except (ValueError, IndexError, KeyError) as e:
+            log(f"Skipped a session this version can't read ({str(e)[:60]}). It stays on the watch; "
+                "a newer GoUp Converter may read it.")
+            continue
+        s["complete"] = complete
+        found.append(s)
+    found.sort(key=lambda s: s["start"])
     new = [s for s in found if s["id"] not in done]
     log(f"{len(found)} session(s) on the watch, {len(new)} new.{took(t0)}")
 
@@ -117,6 +128,9 @@ def run(watch, log=print, dry_run=False, out_dir=None):
             (out_dir / name).write_bytes(data)
             (out_dir / name).with_suffix(".txt").write_text(sessions.timeline(s))   # what happened, step by step
             sent = sum(1 for r in rows if r["completed"])
+            if not s.get("complete", True):
+                log(f"{name}: part of this session's data was lost on the watch (it was very long, or "
+                    "newer sessions filled the space); the rest is imported.")
             log(f"{name[:16].replace('-', ' ', 2)}: {len(s['attempts'])} attempts, "
                 f"{len(rows)} routes, {sent} completed")
             log("Saved on this computer (Show activities).")
@@ -170,20 +184,26 @@ def clear_imported(watch, set_name, settings, done, state, log=lambda *_: None):
     only the ones still waiting. The written file is read back and compared; on
     any difference the original is put back."""
     new = dict(settings)
-    removed = 0
+    removed, changed = 0, False
+    heads = {ln.split("|")[1] for k in sessions.KEYS for ln in (settings.get(k) or "").split("\n")
+             if ln.startswith("V1|") and ln.count("|") >= 1}
     for k in sessions.KEYS:
         lines = [ln for ln in (settings.get(k) or "").split("\n") if ln]
-        keep = [ln for ln in lines if ln.split("|")[1] not in done]
+        # imported sessions go, with their pieces; so do pieces whose session was overwritten
+        keep = [ln for ln in lines if ln.split("|")[1] not in done
+                and (sessions.piece_owner(ln) is None or sessions.piece_owner(ln) in heads)]
         if len(keep) != len(lines):
             new[k] = "\n".join(keep)
-            removed += len(lines) - len(keep)
-    if not removed:
+            changed = True
+            removed += sum(1 for ln in lines if ln not in keep and sessions.piece_owner(ln) is None)
+    if not changed:
         return 0
     data = sessions.write_set(new)
     if sessions.parse_set(data) != new:
         raise RuntimeError("Settings file check failed; nothing was changed on the watch.")
     path = f"{SETTINGS}/{set_name}"
-    log(f"Removing {removed} imported session(s) from the watch's settings file...")
+    log(f"Removing {removed} imported session(s) from the watch's settings file..." if removed
+        else "Removing leftover pieces of overwritten sessions from the watch's settings file...")
     t0 = time.time()
     original = watch.read(path)
     backup = state / "backups"

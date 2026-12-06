@@ -270,6 +270,59 @@ def test_unshared_and_marking():
         finally:
             del os.environ["GOUP_DATA_DIR"]
 
+def split_like_watch(line, piece=14900, pieces_max=3):
+    """What JustGoUp's Converter.add stores for a long line (source/Converter.mc)."""
+    line = line[:piece * pieces_max]
+    if len(line) <= 15000:
+        return [line]
+    sid = line.split("|")[1]
+    return [line[:piece]] + [f"V1+|{sid}|{n}|{line[at:at + piece]}"
+                             for n, at in enumerate(range(piece, len(line), piece), 2)]
+
+
+def long_line(sid="6b101ec7"):
+    """LINE with a long event log: about 31000 characters, 3 pieces."""
+    events = ";".join(f"{i},C," for i in range(3000, 7000))
+    return LINE.replace("6b101ec7", sid) + "|" + events
+
+
+def test_long_session_pieces():
+    line = long_line()
+    stored = split_like_watch(line)
+    assert len(stored) == 3 and stored[1].startswith("V1+|6b101ec7|2|")
+    joined, orphans = mi.join_pieces(stored)
+    assert joined == [(line, True)] and orphans == 0
+    s = mi.parse_line(joined[0][0])
+    assert len(s["events"]) == 4000 and len(s["attempts"]) == 2
+    # piece 2 overwritten: the start of the session is still read, marked incomplete
+    joined, _ = mi.join_pieces([stored[0], stored[2]])
+    assert joined[0][1] is False and len(mi.parse_line(joined[0][0])["attempts"]) == 2
+    # a piece whose session was overwritten is left over
+    joined, orphans = mi.join_pieces([stored[2], "V1|6b200000|x|"])
+    assert orphans == 1 and len(joined) == 1
+
+
+def test_cut_line_still_reads():
+    s = mi.parse_line(LINE[:LINE.index("/1C05") + 3])     # cut inside a heart-rate value
+    assert len(s["attempts"]) == 2 and s["events"] == []
+    s = mi.parse_line(LINE.split("|")[0] + "|" + LINE.split("|")[1] + "|" + LINE.split("|")[2] + "|10,250,3")
+    assert s["attempts"] == []                             # cut inside the first attempt
+
+
+def test_import_long_session_and_unknown_line():
+    w = FakeWatch()
+    stored = split_like_watch(long_line())
+    orphan = "V1+|6b0000aa|2|leftover"
+    w.files["/GARMIN/Apps/SETTINGS/GBUD3543.SET"] = make_set(
+        {"gradeScale": 0, "jg1": stored[0] + "\nV9|future|format", "jg2": stored[1], "jg3": stored[2] + "\n" + orphan})
+    jg1, imported, err, _ = run_with(w)
+    assert err is None, err
+    settings = mi.parse_set(w.files["/GARMIN/Apps/SETTINGS/GBUD3543.SET"])
+    assert "6b101ec7" in imported
+    assert settings["jg1"] == "V9|future|format"            # skipped, kept on the watch
+    assert settings["jg2"] == "" and settings["jg3"] == ""   # pieces and the orphan removed
+
+
 def test_update_check():
     import io
     from unittest import mock
