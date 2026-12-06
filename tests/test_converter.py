@@ -270,6 +270,29 @@ def test_unshared_and_marking():
         finally:
             del os.environ["GOUP_DATA_DIR"]
 
+def test_update_check():
+    import io
+    from unittest import mock
+    from goupconverter import updater
+    assert updater.parse("v0.10.0") > updater.parse("0.9.9") > updater.parse("0.2.3")
+    rel = {"tag_name": "v9.0.0", "html_url": "https://example/rel", "assets": [
+        {"name": "GoUp-Converter-9.0.0-windows.zip", "browser_download_url": "https://example/w.zip", "size": 5,
+         "digest": "sha256:abc"},
+        {"name": "GoUp-Converter-9.0.0-mac-arm64.zip", "browser_download_url": "https://example/a.zip", "size": 6,
+         "digest": "sha256:def"},
+        {"name": "GoUp-Converter-9.0.0-mac-intel.zip", "browser_download_url": "https://example/i.zip", "size": 7}]}
+
+    def fake(body):
+        return mock.patch("urllib.request.urlopen", lambda *a, **k: io.BytesIO(json.dumps(body).encode()))
+    with fake(rel), mock.patch.object(updater, "asset_suffix", lambda: "-windows.zip"):
+        info = updater.check()
+        assert info["version"] == "9.0.0" and info["url"].endswith("w.zip") and info["sha256"] == "abc"
+    with fake(rel), mock.patch.object(updater, "asset_suffix", lambda: "-mac-intel.zip"):
+        assert updater.check()["sha256"] == ""
+    with fake(dict(rel, tag_name="v0.0.1")), mock.patch.object(updater, "asset_suffix", lambda: "-windows.zip"):
+        assert updater.check() is None                       # older than this version
+    assert updater.installed_path() is None                  # not a packaged app: never replaces itself
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

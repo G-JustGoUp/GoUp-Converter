@@ -9,13 +9,13 @@ watch. The watch uploads it to Garmin Connect at its next sync.
 
 ## Download
 
-Version 0.2.3 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
+Version 0.2.4 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
 
 | Computer | Download |
 |---|---|
-| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.2.3-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.3/GoUp-Converter-0.2.3-mac-arm64.zip) |
-| Mac with Intel | [GoUp-Converter-0.2.3-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.3/GoUp-Converter-0.2.3-mac-intel.zip) |
-| Windows | [GoUp-Converter-0.2.3-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.3/GoUp-Converter-0.2.3-windows.zip) |
+| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.2.4-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.4/GoUp-Converter-0.2.4-mac-arm64.zip) |
+| Mac with Intel | [GoUp-Converter-0.2.4-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.4/GoUp-Converter-0.2.4-mac-intel.zip) |
+| Windows | [GoUp-Converter-0.2.4-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.4/GoUp-Converter-0.2.4-windows.zip) |
 
 Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is Apple silicon. Installing: see [Install](#install) below.
 
@@ -62,6 +62,14 @@ On a Mac, the Terminal line below is the quickest; otherwise download the zip fo
   Close OpenMTP and Garmin Express while importing: only one program can use the watch at a time.
 - **Windows**: unzip and run *GoUp Converter.exe*. Windows SmartScreen may warn about an unknown app:
   click **More info › Run anyway**.
+
+### Updates
+
+From version 0.2.4 the app updates itself: when a newer version is out, an **Update to …** button
+appears at the bottom of the window. It downloads the new version from this page's releases, checks
+it against GitHub's checksum, replaces the app and restarts it, without macOS or Windows warnings.
+To check, the app asks GitHub for the newest release at each start; nothing about you or your
+sessions is sent.
 
 ## Watches
 

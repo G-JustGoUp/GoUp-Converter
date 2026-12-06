@@ -8,7 +8,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, scrolledtext, ttk
 
-from . import __version__, core, share
+from . import __version__, core, share, updater
 
 STEPS = ("1. On the watch, in JustGoUp: Settings › Save to › GoUp.\n"
          "2. Climb, and save your sessions as usual.\n"
@@ -41,8 +41,52 @@ class App:
         self.out = scrolledtext.ScrolledText(root, height=12, state="disabled", bg="white", fg=FG,
                                              highlightthickness=0)
         self.out.pack(fill="both", expand=True, padx=12, pady=(6, 4))
-        tk.Label(root, text=f"Version {__version__}", bg=BG, fg="gray").pack(pady=(0, 6))
+        bottom = tk.Frame(root, bg=BG)
+        bottom.pack(pady=(0, 6))
+        tk.Label(bottom, text=f"Version {__version__}", bg=BG, fg="gray").pack(side="left")
+        self.update_button = tk.Button(bottom, command=self.update)   # shown when a newer version exists
+        self.update_info = None
         root.after(100, self.poll)
+        updater.clean_old()
+        threading.Thread(target=self.check_update, daemon=True).start()
+
+    # updates ---------------------------------------------------------------
+    def check_update(self):
+        try:
+            info = updater.check()
+        except Exception:
+            return                                   # offline or GitHub unreachable: try next start
+        if info:
+            self.q.put(("update", info))
+
+    def update(self):
+        info = self.update_info
+        if not updater.can_install():
+            if messagebox.askyesno("Update", f"Version {info['version']} is available. This copy can't update "
+                                   "itself here. Open the download page?", parent=self.root):
+                import webbrowser
+                webbrowser.open(info["page"])
+            return
+        if not messagebox.askyesno("Update", f"Update to version {info['version']}? The app restarts "
+                                   "when it's done.", parent=self.root):
+            return
+        self.update_button.config(state="disabled")
+        self.button.config(state="disabled")
+        threading.Thread(target=self.do_update, args=(info,), daemon=True).start()
+
+    def do_update(self, info):
+        try:
+            self.log(f"Downloading version {info['version']}...")
+            new = updater.download(info, log=self.log)
+            self.log("Installing...")
+            target = updater.install(new, updater.installed_path())
+            self.log("Done. Restarting...")
+            updater.launch(target)
+            self.q.put(("quit", None))
+        except Exception as e:
+            self.log(f"Update failed ({e}). This version keeps working; "
+                     f"the new one is also at {info['page']}")
+            self.q.put(None)
 
     def log(self, text):
         self.q.put(text)
@@ -52,7 +96,18 @@ class App:
             item = self.q.get()
             if item is None:
                 self.button.config(state="normal")
+                if self.update_info:
+                    self.update_button.config(state="normal")
                 continue
+            if isinstance(item, tuple):
+                kind, info = item
+                if kind == "quit":
+                    self.root.destroy()
+                    return
+                self.update_info = info
+                self.update_button.config(text=f"Update to {info['version']}")
+                self.update_button.pack(side="left", padx=8)
+                item = f"Version {info['version']} is available: click \"Update to {info['version']}\" below."
             self.out.config(state="normal")
             self.out.insert("end", item + "\n")
             self.out.see("end")
