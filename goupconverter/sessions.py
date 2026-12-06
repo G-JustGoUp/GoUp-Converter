@@ -135,6 +135,43 @@ def unpack_motion(s):
     return out
 
 
+def unpack_pressure(s):
+    """Pressure string (since JustGoUp 1.0.4) -> one air pressure in Pa per second (None = no reading)."""
+    out, i, last = [], 0, None
+    while i < len(s):
+        c = s[i]
+        if c == "!":
+            last = (HR_ALPHA.index(s[i + 1]) << 12) + (HR_ALPHA.index(s[i + 2]) << 6) + HR_ALPHA.index(s[i + 3])
+            out.append(last)
+            i += 4
+            continue
+        n = 1
+        if s[i + 1:i + 2] == "~":
+            n = HR_ALPHA.index(s[i + 2]) + 1
+            i += 3
+        else:
+            i += 1
+        for _ in range(n):
+            if c == ".":
+                out.append(None)
+            else:
+                last += HR_ALPHA.index(c) - 32
+                out.append(last)
+    return out
+
+
+def height_note(press):
+    """'highest 3.9 m above the start at +12 s, back to 0.2 m at +20 s' (12 Pa is about 1 m)."""
+    vals = [(i, p) for i, p in enumerate(press) if p is not None]
+    if len(vals) < 2:
+        return ""
+    p0 = vals[0][1]
+    h = [(i, (p0 - p) / 12.0) for i, p in vals]
+    top = max(h, key=lambda x: x[1])
+    note = f"height: highest {top[1]:.1f} m above the start at +{top[0]} s"
+    return note + f", {h[-1][1]:.1f} m at the end (+{h[-1][0]} s)"
+
+
 def motion_note(motion):
     """'biggest jolt 8.3 g at +3 s, arm down from +4 s' for one attempt."""
     if not motion:
@@ -159,13 +196,14 @@ def parse_line(line, circuits=None):
         st, climb, end, g, res, by, land, hrr, prob = f[:9]
         motion_raw = f[9] if len(f) > 9 else ""
         motion = unpack_motion(motion_raw)                        # since JustGoUp 1.0.2
+        pressure = unpack_pressure(f[10]) if len(f) > 10 else []  # since JustGoUp 1.0.4
         g = int(g)
         attempts.append({"start": int(st), "climb_ms": int(climb) * 100, "end": int(end),
                          "grade": grades[g] if 0 <= g < len(grades) else f"#{g}",
                          "result": {"F": "Flash", "S": "Sent", "X": "Fell"}[res],
                          "ended_by": "Landing" if by == "L" else "Button",
                          "landing_g": int(land) / 10, "hrr": int(hrr), "problem": int(prob), "motion": motion,
-                         "motion_raw": motion_raw})
+                         "motion_raw": motion_raw, "pressure": pressure})
     tenth = lambda k: num(k) / 10 if num(k) is not None else None
     return {"id": parts[1], "start": int(parts[1], 16), "tz": num("tz") or 0,
             "active": num("active") or 0, "elapsed": num("elapsed") or num("active") or 0,
@@ -222,11 +260,12 @@ def timeline(s):
         lines.append("(no event log: recorded by JustGoUp before 1.0.2)")
     for sec, code, value in s["events"]:
         lines.append(f"{clock(sec)}  {describe(code, value)}")
-    notes = [(n, a) for n, a in enumerate(s["attempts"], 1) if a.get("motion")]
+    notes = [(n, a) for n, a in enumerate(s["attempts"], 1) if a.get("motion") or a.get("pressure")]
     if notes:
         lines += ["", "Motion per attempt (seconds from the climb's start):"]
         lines += [f"  #{n} {clock(a['start'])} {a['grade']} {a['result']} ({a['ended_by'].lower()}): "
-                  f"{motion_note(a['motion'])}" for n, a in notes]
+                  + "; ".join(x for x in (motion_note(a.get("motion")), height_note(a.get("pressure", []))) if x)
+                  for n, a in notes]
     return "\n".join(lines) + "\n"
 
 

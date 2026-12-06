@@ -151,6 +151,18 @@ def test_import_clears_only_confirmed_sessions():
     assert jg1 == "" and "6b101ec7" in imported and err is None and len(backups) == 1
 
 
+class ZeroSizeWatch(FakeWatch):
+    """Windows may report 0 for the size of every file on the watch."""
+    def list(self, folder):
+        return [(n, 0) for n, _ in super().list(folder)]
+
+
+def test_sizes_reported_as_zero():
+    jg1, imported, err, _ = run_with(ZeroSizeWatch())
+    assert err is None, err
+    assert jg1 == "" and "6b101ec7" in imported
+
+
 def test_lost_copy_keeps_session():
     w = FakeWatch("activity")
     jg1, imported, err, _ = run_with(w)
@@ -197,6 +209,18 @@ def test_motion():
             "10,250,36,5,X,B,0,-1,0,7~2l4~41|/1C05bbbb|10,C,;36,B,")
     s = mi.parse_line(line)
     assert len(s["attempts"][0]["motion"]) == 10 and "biggest jolt 8.2 g at +3 s" in mi.timeline(s)
+
+
+def test_pressure():
+    # same vector as pressurePackerFormat in source/tests/ConverterTests.mc
+    p = mi.unpack_pressure("!OQWW~3!OPmZ.W")
+    assert p == [100000] * 5 + [99952, 99955, None, 99955]
+    assert mi.height_note(p) == "height: highest 4.0 m above the start at +5 s, 3.75 m at the end (+8 s)".replace("3.75", "3.8")
+    line = ("V1|6b101ec7|3600,600,95,80,101,140,21,15,60,55,20,30,85,70,12,0,Gym,1.0.4,620,83|"
+            "10,250,36,5,X,B,0,-1,0,7~2l4~41,!OQWW~3!OPmZ.W|/1C05bbbb|10,C,;36,B,")
+    s = mi.parse_line(line)
+    assert len(s["attempts"][0]["pressure"]) == 9 and "highest 4.0 m" in mi.timeline(s)
+    assert "pressure" not in str(__import__("goupconverter.share", fromlist=["x"]).anonymise(s))
 
 
 def test_late_landing_event():

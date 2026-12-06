@@ -1,6 +1,7 @@
 """The watch over USB on Windows, through the Windows Shell: Windows shows a
-Garmin watch in This PC as a portable device (MTP), so no driver or extra
-library is needed. Needs pywin32.
+Garmin watch in This PC as a portable device (MTP), or as a drive for older
+watches (Forerunner 645 Music), so no driver or extra library is needed.
+Needs pywin32.
 
 Not yet tested on a real Windows PC."""
 import tempfile
@@ -46,6 +47,9 @@ class Watch:
                 continue
             if f is None:
                 continue
+            if any(self._name(i).upper() == "GARMIN" for i in f.Items()):   # a USB drive (E:\\GARMIN)
+                self._device_name = dev.Name
+                return f
             for st in f.Items():
                 try:
                     sf = st.GetFolder
@@ -67,6 +71,17 @@ class Watch:
             pass
         return item.Name
 
+    @staticmethod
+    def _size(item):
+        # FolderItem.Size is often 0 for files on a portable device: ask the property system
+        try:
+            n = item.ExtendedProperty("System.Size")
+            if n:
+                return int(n)
+        except Exception:
+            pass
+        return int(item.Size or 0)
+
     def _folder(self, path):
         f = self.root
         for part in [p for p in path.split("/") if p]:
@@ -86,7 +101,7 @@ class Watch:
 
     def list(self, folder):
         f = self._folder(folder)
-        return [(self._name(i), int(i.Size or 0)) for i in f.Items() if not i.IsFolder]
+        return [(self._name(i), self._size(i)) for i in f.Items() if not i.IsFolder]
 
     def read(self, path):
         _, item = self._item(path)
@@ -111,7 +126,7 @@ class Watch:
         f.CopyHere(str(src), FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI)
         for _ in range(600):
             time.sleep(0.1)
-            if any(n == name and s == len(data) for n, s in self.list(folder)):
+            if any(n == name and s in (len(data), 0) for n, s in self.list(folder)):   # 0: size unknown
                 return
         raise WatchError(f"{folder}/{name}: copying to the watch timed out")
 

@@ -41,7 +41,7 @@ def open_watch(log=print):
 def find_settings(watch):
     """(file name, settings) of JustGoUp's settings file on the watch."""
     for name, size in watch.list(SETTINGS):
-        if not name.upper().endswith(".SET") or not size:
+        if not name.upper().endswith(".SET"):        # size not checked: Windows may report 0
             continue
         try:
             d = sessions.parse_set(watch.read(f"{SETTINGS}/{name}"))
@@ -55,7 +55,7 @@ def find_settings(watch):
 def identity(watch):
     """The watch's (manufacturer, product, serial) from its newest activity file."""
     for name, size in sorted(watch.list(ACTIVITY), reverse=True):
-        if name.lower().endswith(".fit") and size:
+        if name.lower().endswith(".fit"):
             ident = sessions.watch_identity(watch.read(f"{ACTIVITY}/{name}"))
             if ident:
                 return ident
@@ -72,7 +72,17 @@ def run(watch, log=print, dry_run=False, out_dir=None):
 
     set_name, settings = find_settings(watch)
     if settings is None:
-        raise RuntimeError("JustGoUp was not found on the watch, or it is too old (GoUp mode needs version 1.0 or newer).")
+        try:
+            seen = [n for n, _ in watch.list(SETTINGS) if n.upper().endswith(".SET")]
+        except Exception as e:
+            seen = [f"(could not open {SETTINGS}: {e})"]
+        try:
+            model = watch.model()
+        except Exception:
+            model = ""
+        raise RuntimeError("JustGoUp was not found on the watch, or it is too old (GoUp mode needs version 1.0 or newer). "
+                           "Open JustGoUp on the watch once, then try again. "
+                           f"Watch: {model or 'unknown'}; settings files: {', '.join(seen) or 'none'}.")
     circuits = [c.strip() for c in (settings.get("circuitColours") or "").split(",") if c.strip()]
     lines = [ln for k in sessions.KEYS for ln in (settings.get(k) or "").split("\n") if ln]
     found = sorted((sessions.parse_line(ln, circuits) for ln in lines), key=lambda s: s["start"])
@@ -130,7 +140,7 @@ def run(watch, log=print, dry_run=False, out_dir=None):
 
 def on_watch_ok(watch, name, data):
     """The activity file is in GARMIN/Activity and reads back byte for byte."""
-    if not any(n == name and size == len(data) for n, size in watch.list(ACTIVITY)):
+    if not any(n == name and size in (len(data), 0) for n, size in watch.list(ACTIVITY)):   # 0: size unknown
         return False
     return watch.read(f"{ACTIVITY}/{name}") == data
 
