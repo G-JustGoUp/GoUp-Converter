@@ -9,13 +9,13 @@ watch. The watch uploads it to Garmin Connect at its next sync.
 
 ## Download
 
-Version 0.2.11 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
+Version 0.2.12 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
 
 | Computer | Download |
 |---|---|
-| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.2.11-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.11/GoUp-Converter-0.2.11-mac-arm64.zip) |
-| Mac with Intel | [GoUp-Converter-0.2.11-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.11/GoUp-Converter-0.2.11-mac-intel.zip) |
-| Windows | [GoUp-Converter-0.2.11-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.11/GoUp-Converter-0.2.11-windows.zip) |
+| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.2.12-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.12/GoUp-Converter-0.2.12-mac-arm64.zip) |
+| Mac with Intel | [GoUp-Converter-0.2.12-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.12/GoUp-Converter-0.2.12-mac-intel.zip) |
+| Windows | [GoUp-Converter-0.2.12-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.2.12/GoUp-Converter-0.2.12-windows.zip) |
 
 Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is Apple silicon. Installing: see [Install](#install) below.
 
@@ -30,9 +30,9 @@ Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is 
 Imported sessions are removed from the watch. A copy of every activity file stays on your computer
 (**Show activities**). Nothing is sent anywhere: the app only talks to your watch.
 
-**Export** writes all imported sessions to a CSV file (one row per attempt: date, place, boulder,
+**Export** writes the sessions imported since the last export to a CSV file (one row per attempt: date, place, boulder,
 grade, result, climb time, landing impact, heart rate) and a JSON file (sessions with their attempts),
-for spreadsheets or your own analysis. From the terminal: `python -m goupconverter --export`.
+for spreadsheets or your own analysis. Each export has only new sessions, so nothing appears twice. From the terminal: `python -m goupconverter --export`.
 
 ## Help make it better (optional)
 

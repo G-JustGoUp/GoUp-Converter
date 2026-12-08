@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+import tkinter.font as tkfont
 from pathlib import Path
 from tkinter import messagebox, scrolledtext, ttk
 
@@ -34,11 +35,16 @@ class App:
         tk.Label(root, text=STEPS, justify="left", bg=BG, fg=FG).pack(padx=16, pady=6, anchor="w")
         row = tk.Frame(root, bg=BG)
         row.pack(pady=4)
-        self.button = tk.Button(row, text="Import from watch", width=20, command=self.start)
-        self.button.pack(side="left", padx=4)
-        tk.Button(row, text="Show activities", command=self.show_folder).pack(side="left", padx=4)
-        tk.Button(row, text="Export", command=self.export).pack(side="left", padx=4)
-        tk.Button(row, text="Help make it better", command=self.open_share).pack(side="left", padx=4)
+        buttons = (("Import from watch", self.start, "bold"), ("Show activities", self.show_folder, "normal"),
+                   ("Export", self.export, "normal"), ("Help make it better", self.open_share, "bold"))
+        bold = tkfont.nametofont("TkDefaultFont").copy()            # the system button font, bold
+        bold.configure(weight="bold")
+        for col, (text, command, weight) in enumerate(buttons):
+            b = tk.Button(row, text=text, command=command, **({"font": bold} if weight == "bold" else {}))
+            b.grid(row=0, column=col, padx=4, sticky="ew")
+            row.grid_columnconfigure(col, uniform="main")             # all four the same width
+            if col == 0:
+                self.button = b
         self.out = scrolledtext.ScrolledText(root, height=12, state="disabled", bg="white", fg=FG,
                                              highlightthickness=0)
         self.out.pack(fill="both", expand=True, padx=12, pady=(6, 4))
@@ -140,10 +146,13 @@ class App:
     def export(self):
         paths = export.write(core.data_dir())
         if not paths:
-            messagebox.showinfo("Export", "Nothing to export yet: import sessions from the watch first.",
-                                parent=self.root)
+            kept = core.data_dir() / "sessions"
+            text = ("Nothing new to export: every imported session is already in an earlier export."
+                    if kept.exists() and any(kept.glob("*.json"))
+                    else "Nothing to export yet: import sessions from the watch first.")
+            messagebox.showinfo("Export", text, parent=self.root)
             return
-        self.log(f"Exported {paths[0].name} (one row per attempt) and {paths[1].name}.")
+        self.log(f"Exported {paths[2]} new session(s): {paths[0].name} (one row per attempt) and {paths[1].name}.")
         subprocess.Popen(["explorer" if sys.platform == "win32" else "open", str(paths[0].parent)])
 
     def show_folder(self):

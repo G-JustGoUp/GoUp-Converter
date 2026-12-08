@@ -339,12 +339,29 @@ def test_export_csv_and_json():
         assert export.write(tmp) is None                       # nothing imported yet
         (Path(tmp) / "sessions").mkdir()
         (Path(tmp) / "sessions" / "6b101ec7.json").write_text(json.dumps({"line": LINE, "family": "fēnix 7"}))
-        c, j = export.write(tmp)
+        c, j, _ = export.write(tmp)
         rows = list(csv.DictReader(io.StringIO(c.read_text())))
         data = json.loads(j.read_text())
     assert [r["result"] for r in rows] == ["Fell", "Sent"] and rows[0]["boulder"] == "1"
     assert list(rows[0]) == export.CSV_COLUMNS and rows[1]["climb_s"] == "30.0"
     assert data[0]["id"] == "6b101ec7" and len(data[0]["attempts"]) == 2 and data[0]["training_effect"]["aerobic"] == 2.1
+
+
+def test_export_only_new_sessions():
+    from goupconverter import export
+    second = LINE.replace("6b101ec7", "6b2000aa", 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        kept = Path(tmp) / "sessions"
+        kept.mkdir()
+        (kept / "6b101ec7.json").write_text(json.dumps({"line": LINE}))
+        assert export.write(tmp)[2] == 1
+        assert export.write(tmp) is None                       # nothing new
+        (kept / "6b2000aa.json").write_text(json.dumps({"line": second}))
+        c, j, n = export.write(tmp)
+        assert n == 1 and [x["id"] for x in json.loads(j.read_text())] == ["6b2000aa"]
+        # before 0.2.12 nothing was remembered: ids in earlier export files count as exported
+        (Path(tmp) / "exported.json").unlink()
+        assert export.exported(tmp) == {"6b101ec7", "6b2000aa"} and export.write(tmp) is None
 
 
 def test_project_field_and_event():

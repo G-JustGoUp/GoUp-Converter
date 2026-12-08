@@ -1,7 +1,8 @@
-"""Export: every imported session as CSV (one row per attempt, for spreadsheets)
-and JSON (sessions with their attempts). Built from the session lines the
-converter keeps after each import (data folder, sessions/*.json); nothing is
-sent anywhere."""
+"""Export: the sessions imported from the watch and not exported yet, as CSV
+(one row per attempt, for spreadsheets) and JSON (sessions with their attempts).
+Built from the session lines the converter keeps after each import (data
+folder, sessions/*.json); exported ids are remembered in exported.json.
+Nothing is sent anywhere."""
 import csv
 import datetime
 import json
@@ -14,15 +15,34 @@ CSV_COLUMNS = ["date", "session_start", "place", "attempt", "boulder", "grade", 
                "start_s", "climb_s", "landing_g", "hr_avg", "hr_max", "hr_recovery", "project"]
 
 
-def load(state):
-    """Parsed sessions kept in the data folder, oldest first."""
+def load(state, skip=()):
+    """Parsed sessions kept in the data folder, oldest first, without the ids in skip."""
     out = []
     for f in sorted((Path(state) / "sessions").glob("*.json")):
+        if f.stem in skip:
+            continue
         try:
-            out.append(sessions.parse_line(json.loads(f.read_text())["line"]))
+            s = sessions.parse_line(json.loads(f.read_text())["line"])
         except (ValueError, KeyError, IndexError):
             continue                                  # a record this version can't read
+        s["_record"] = f.stem
+        out.append(s)
     return sorted(out, key=lambda s: s["start"])
+
+
+def exported(state):
+    """Ids already exported. Before 0.2.12 nothing was remembered: the ids in earlier
+    export files count, so the first export after the update doesn't repeat them."""
+    f = Path(state) / "exported.json"
+    if f.exists():
+        return set(json.loads(f.read_text()))
+    done = set()
+    for old in (Path(state) / "exports").glob("goup-*.json"):
+        try:
+            done |= {str(x["id"]) for x in json.loads(old.read_text(encoding="utf-8"))}
+        except (ValueError, KeyError, TypeError):
+            continue
+    return done
 
 
 def _local(s):
@@ -60,13 +80,18 @@ def session_json(s):
 
 
 def write(state, out_dir=None):
-    """Writes goup-<date-time>.csv and .json; returns their paths (None if nothing to export)."""
-    found = load(state)
+    """Writes goup-<date-time>.csv and .json with the sessions not exported yet; returns
+    their paths (None if there is nothing new) and remembers the exported ids."""
+    done = exported(state)
+    found = load(state, skip=done)
     if not found:
         return None
     out = Path(out_dir) if out_dir else Path(state) / "exports"
     out.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y-%m-%d-%H%M%S")
+    stamp, n = time.strftime("%Y-%m-%d-%H%M%S"), 1
+    while (out / f"goup-{stamp}.json").exists():           # two exports in one second
+        n += 1
+        stamp = f"{stamp.split('_')[0]}_{n}"
     csv_path, json_path = out / f"goup-{stamp}.csv", out / f"goup-{stamp}.json"
     with open(csv_path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
@@ -74,4 +99,5 @@ def write(state, out_dir=None):
         for s in found:
             w.writerows(attempts(s))
     json_path.write_text(json.dumps([session_json(s) for s in found], ensure_ascii=False, indent=1), encoding="utf-8")
-    return csv_path, json_path
+    (Path(state) / "exported.json").write_text(json.dumps(sorted(done | {s["_record"] for s in found})))
+    return csv_path, json_path, len(found)
