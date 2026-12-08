@@ -262,7 +262,8 @@ EVENT_TEXT = {"C": "climb starts", "A": "auto-stop", "B": "stopped with the butt
               "K": "BACK: still climbing (false stop)", "I": "impact judged as caught",
               "G": "grade", "D": "Sent/Fell screen suggests", "R": "changed to", "T": "15 s reminder",
               "V": "saved", "X": "attempt cancelled", "N": "next boulder", "P": "session paused", "U": "resumed",
-              "E": "START ignored (Sent/Fell screen had just opened)"}
+              "E": "START ignored (Sent/Fell screen had just opened)",
+              "H": "boulder's grade changed, all its tries"}
 
 
 def parse_events(text):
@@ -290,6 +291,8 @@ def describe(code, value):
         return f"impact {int(peak) / 10:.1f} g judged as caught (free fall {ff} ms, arm posture {posture})"
     if code == "G":
         return f"grade {value.replace('>', ' -> ')}"
+    if code == "H":   # JustGoUp 1.0.5+: Sent/Fell screen › Change grade
+        return f"boulder's grade changed {value.replace('>', ' -> ')} (all its tries)"
     if code in ("D", "R", "V"):
         return f"{EVENT_TEXT[code]} {word.get(value, value)}"
     return EVENT_TEXT.get(code, code) + (f" {value}" if value else "")
