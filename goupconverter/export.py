@@ -11,7 +11,7 @@ from pathlib import Path
 from . import sessions
 
 CSV_COLUMNS = ["date", "session_start", "place", "attempt", "boulder", "grade", "result", "ended_by",
-               "start_s", "climb_s", "landing_g", "hr_avg", "hr_max", "hr_recovery"]
+               "start_s", "climb_s", "landing_g", "hr_avg", "hr_max", "hr_recovery", "project"]
 
 
 def load(state):
@@ -44,7 +44,8 @@ def attempts(s):
                      "attempt": n, "boulder": a["problem"] + 1, "grade": a["grade"], "result": a["result"],
                      "ended_by": a["ended_by"], "start_s": a["start"], "climb_s": round(a["climb_ms"] / 1000, 1),
                      "landing_g": a["landing_g"] or None, "hr_avg": avg, "hr_max": mx,
-                     "hr_recovery": a["hrr"] if a["hrr"] >= 0 else None})
+                     "hr_recovery": a["hrr"] if a["hrr"] >= 0 else None,
+                     "project": f'{a["project"]["colour"]} #{a["project"]["id"]}' if a.get("project") else None})
     return rows
 
 

@@ -185,6 +185,7 @@ def motion_note(motion):
 
 
 PIECE = 14900    # JustGoUp's CONV_PIECE: text per piece of a long session
+PROJECT_COLOURS = ["Yellow", "Green", "Orange", "Blue", "Red", "Purple", "Pink", "White", "Black"]   # JustGoUp's PROJ_NAMES
 
 
 def join_pieces(lines):
@@ -238,13 +239,18 @@ def parse_line(line, circuits=None):
         motion_raw = f[9] if len(f) > 9 else ""
         motion = unpack_motion(motion_raw)                        # since JustGoUp 1.0.2
         pressure = unpack_pressure(f[10]) if len(f) > 10 else []  # since JustGoUp 1.0.4
+        project = None                                            # since JustGoUp 1.0.7: "id.colour"
+        if len(f) > 11 and "." in f[11]:
+            pid, _, col = f[11].partition(".")
+            if pid.isdigit() and col.isdigit():
+                project = {"id": int(pid), "colour": PROJECT_COLOURS[int(col) % len(PROJECT_COLOURS)]}
         g = int(g)
         attempts.append({"start": int(st), "climb_ms": int(climb) * 100, "end": int(end),
                          "grade": grades[g] if 0 <= g < len(grades) else f"#{g}",
                          "result": {"F": "Flash", "S": "Sent", "X": "Fell"}[res],
                          "ended_by": "Landing" if by == "L" else "Button",
                          "landing_g": int(land) / 10, "hrr": int(hrr), "problem": int(prob), "motion": motion,
-                         "motion_raw": motion_raw, "pressure": pressure})
+                         "motion_raw": motion_raw, "pressure": pressure, "project": project})
     tenth = lambda k: num(k) / 10 if num(k) is not None else None
     return {"id": parts[1], "start": int(parts[1], 16), "tz": num("tz") or 0,
             "active": num("active") or 0, "elapsed": num("elapsed") or num("active") or 0,
@@ -294,6 +300,14 @@ def describe(code, value):
         return f"impact {int(peak) / 10:.1f} g judged as caught (free fall {ff} ms, arm posture {posture})"
     if code == "G":
         return f"grade {value.replace('>', ' -> ')}"
+    if code == "O":   # JustGoUp 1.0.7+: projects
+        if value.startswith("+"):
+            pid, _, col = value[1:].partition("/")
+            colour = PROJECT_COLOURS[int(col) % len(PROJECT_COLOURS)] if col.isdigit() else "?"
+            return f"new project {pid} ({colour})"
+        if value.startswith("-"):
+            return f"project {value[1:]} removed"
+        return f"climbing project {value}"
     if code == "M":   # JustGoUp 1.0.6+
         return f"end moved to a later fall from the wall ({int(value or 0) / 10:.1f} g): the first stop was too early"
     if code == "H":   # JustGoUp 1.0.5+: Sent/Fell screen › Change grade

@@ -347,6 +347,13 @@ def test_export_csv_and_json():
     assert data[0]["id"] == "6b101ec7" and len(data[0]["attempts"]) == 2 and data[0]["training_effect"]["aerobic"] == 2.1
 
 
+def test_project_field_and_event():
+    line = LINE.replace("12,0|", "12,0,,,3.1|")               # second attempt: project 3, Green
+    s = mi.parse_line(line)
+    assert s["attempts"][0]["project"] is None and s["attempts"][1]["project"] == {"id": 3, "colour": "Green"}
+    assert mi.describe("O", "+3/1") == "new project 3 (Green)" and mi.describe("O", "3") == "climbing project 3"
+
+
 def test_update_check():
     import io
     from unittest import mock
