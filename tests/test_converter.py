@@ -332,6 +332,21 @@ def test_training_effect_in_activity():
     assert d["total_training_effect"] == 2.1 and d["total_anaerobic_training_effect"] == 1.5, d
 
 
+def test_export_csv_and_json():
+    import csv, io
+    from goupconverter import export
+    with tempfile.TemporaryDirectory() as tmp:
+        assert export.write(tmp) is None                       # nothing imported yet
+        (Path(tmp) / "sessions").mkdir()
+        (Path(tmp) / "sessions" / "6b101ec7.json").write_text(json.dumps({"line": LINE, "family": "fēnix 7"}))
+        c, j = export.write(tmp)
+        rows = list(csv.DictReader(io.StringIO(c.read_text())))
+        data = json.loads(j.read_text())
+    assert [r["result"] for r in rows] == ["Fell", "Sent"] and rows[0]["boulder"] == "1"
+    assert list(rows[0]) == export.CSV_COLUMNS and rows[1]["climb_s"] == "30.0"
+    assert data[0]["id"] == "6b101ec7" and len(data[0]["attempts"]) == 2 and data[0]["training_effect"]["aerobic"] == 2.1
+
+
 def test_update_check():
     import io
     from unittest import mock

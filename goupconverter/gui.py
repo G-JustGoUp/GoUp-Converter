@@ -8,7 +8,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox, scrolledtext, ttk
 
-from . import __version__, core, share, updater
+from . import __version__, core, export, share, updater
 
 STEPS = ("1. On the watch, in JustGoUp: Settings › Save to › GoUp.\n"
          "2. Climb, and save your sessions as usual.\n"
@@ -37,6 +37,7 @@ class App:
         self.button = tk.Button(row, text="Import from watch", width=20, command=self.start)
         self.button.pack(side="left", padx=4)
         tk.Button(row, text="Show activities", command=self.show_folder).pack(side="left", padx=4)
+        tk.Button(row, text="Export", command=self.export).pack(side="left", padx=4)
         tk.Button(row, text="Help make it better", command=self.open_share).pack(side="left", padx=4)
         self.out = scrolledtext.ScrolledText(root, height=12, state="disabled", bg="white", fg=FG,
                                              highlightthickness=0)
@@ -130,6 +131,15 @@ class App:
             if watch:
                 watch.close()
             self.q.put(None)
+
+    def export(self):
+        paths = export.write(core.data_dir())
+        if not paths:
+            messagebox.showinfo("Export", "Nothing to export yet: import sessions from the watch first.",
+                                parent=self.root)
+            return
+        self.log(f"Exported {paths[0].name} (one row per attempt) and {paths[1].name}.")
+        subprocess.Popen(["explorer" if sys.platform == "win32" else "open", str(paths[0].parent)])
 
     def show_folder(self):
         d = core.data_dir() / "activities"

@@ -9,9 +9,15 @@ def main():
     ap.add_argument("--cli", action="store_true", help="run in the terminal, no window")
     ap.add_argument("--dry-run", action="store_true", help="build the activities, change nothing on the watch")
     ap.add_argument("--share", action="store_true", help="share anonymised data from imported sessions")
+    ap.add_argument("--export", action="store_true", help="write imported sessions to CSV and JSON")
     args = ap.parse_args()
     if args.share:
         return share_cli()
+    if args.export:
+        from . import core, export
+        paths = export.write(core.data_dir())
+        print("\n".join(str(p) for p in paths) if paths else "Nothing to export yet: import sessions first.")
+        return
     if not args.cli and not args.dry_run:
         from .gui import main as gui
         return gui()

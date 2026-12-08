@@ -30,6 +30,10 @@ Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is 
 Imported sessions are removed from the watch. A copy of every activity file stays on your computer
 (**Show activities**). Nothing is sent anywhere: the app only talks to your watch.
 
+**Export** writes all imported sessions to a CSV file (one row per attempt: date, place, boulder,
+grade, result, climb time, landing impact, heart rate) and a JSON file (sessions with their attempts),
+for spreadsheets or your own analysis. From the terminal: `python -m goupconverter --export`.
+
 ## Help make it better (optional)
 
 **Help make it better** shares anonymised session data to improve JustGoUp's landing detection (false stops, missed landings). It only sends
