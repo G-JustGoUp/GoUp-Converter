@@ -17,6 +17,8 @@ import pythoncom
 import win32com.client
 from win32com.shell import shell, shellcon
 
+FOF_SILENT, FOF_NOCONFIRMATION, FOF_NOERRORUI = 4, 16, 1024   # for the Shell's CopyHere (fallback)
+
 
 class WatchError(Exception):
     pass
@@ -24,6 +26,8 @@ class WatchError(Exception):
 
 class Watch:
     def __init__(self, log=print, wait_s=30):
+        self._log = log
+        self._legacy = False         # IFileOperation refused a file on this watch: Shell CopyHere from then on
         pythoncom.CoInitialize()
         self.shell = win32com.client.Dispatch("Shell.Application")
         self._tmp = Path(tempfile.mkdtemp(prefix="goup-"))
@@ -141,41 +145,86 @@ class Watch:
         if root is not None:
             self.root = root
 
+    # Each operation tries IFileOperation first. Some watches (Forerunner 645 Music,
+    # 2026-12-08) make Windows refuse it with "The parameter is incorrect"; then the
+    # Shell's CopyHere, which worked on that watch in 0.2.1, is used instead, with
+    # waits long enough for a slow watch (a 344 KB copy took over a minute).
+    def _fallback(self, e):
+        if not self._legacy:
+            self._legacy = True
+            self._log(f"Windows refused the quick copy ({str(e)[:60]}); using the slower one for this watch.")
+
     def read(self, path):
         _, item = self._item(path)
+        if not self._legacy:
+            try:
+                dest = Path(tempfile.mkdtemp(dir=self._tmp))
+                op = self._op()
+                op.CopyItem(self._shell_item(item), self._shell_item(str(dest)), None, None)
+                self._run(op, f"{path}: copying from the watch")
+                files = [f for f in dest.iterdir() if f.is_file()]
+                if files:
+                    return files[0].read_bytes()
+                raise WatchError(f"{path}: copying from the watch gave no file")
+            except pythoncom.com_error as e:
+                self._fallback(e)
+        return self._read_copyhere(path, item)
+
+    def _read_copyhere(self, path, item):
         dest = Path(tempfile.mkdtemp(dir=self._tmp))
-        op = self._op()
-        op.CopyItem(self._shell_item(item), self._shell_item(str(dest)), None, None)
-        self._run(op, f"{path}: copying from the watch")
-        files = [f for f in dest.iterdir() if f.is_file()]
-        if not files:
-            raise WatchError(f"{path}: copying from the watch gave no file")
-        return files[0].read_bytes()
+        want = self._size(item)
+        self.shell.NameSpace(str(dest)).CopyHere(item, FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI)
+        target = dest / path.rsplit("/", 1)[1]
+        last, stable = -1, 0
+        end = time.time() + 600                   # the copy runs in the background
+        while time.time() < end:
+            pythoncom.PumpWaitingMessages()
+            time.sleep(0.1)
+            size = target.stat().st_size if target.exists() else -1
+            if want and size == want:
+                return target.read_bytes()
+            stable = stable + 1 if size == last and size > 0 else 0
+            last = size
+            if stable >= 20:                      # unchanged for 2 s (size unknown)
+                return target.read_bytes()
+        raise WatchError(f"{path}: copying from the watch timed out")
 
     def write(self, folder, name, data):
         src = Path(tempfile.mkdtemp(dir=self._tmp)) / name
         src.write_bytes(data)
         f = self._folder(folder)
-        op = self._op()
-        op.CopyItem(self._shell_item(str(src)), self._shell_item(f.Self), name, None)
-        self._run(op, f"{folder}/{name}: copying to the watch")
+        if not self._legacy:
+            try:
+                op = self._op()
+                op.CopyItem(self._shell_item(str(src)), self._shell_item(f.Self), name, None)
+                self._run(op, f"{folder}/{name}: copying to the watch")
+            except pythoncom.com_error as e:
+                self._fallback(e)
+        if self._legacy:
+            f.CopyHere(str(src), FOF_SILENT | FOF_NOCONFIRMATION | FOF_NOERRORUI)
 
         def there():
             self._refresh()
             return any(n == name and s in (len(data), 0) for n, s in self.list(folder))   # 0: size unknown
-        self._wait_for(there, 60, f"{folder}/{name}: copying to the watch")
+        self._wait_for(there, 600, f"{folder}/{name}: copying to the watch")
 
     def delete(self, path):
         _, item = self._item(path)
-        op = self._op()
-        op.DeleteItem(self._shell_item(item), None)
-        self._run(op, f"{path}: deleting on the watch")
+        if not self._legacy:
+            try:
+                op = self._op()
+                op.DeleteItem(self._shell_item(item), None)
+                self._run(op, f"{path}: deleting on the watch")
+            except pythoncom.com_error as e:
+                self._fallback(e)
+        if self._legacy:
+            item.InvokeVerbEx("delete")           # Windows may ask to confirm
         folder, name = path.rsplit("/", 1)
 
         def gone():
             self._refresh()
             return all(n != name for n, _ in self.list(folder))
-        self._wait_for(gone, 30, f"{path}: deleting on the watch")
+        self._wait_for(gone, 120, f"{path}: deleting on the watch")
 
     def close(self):
         pythoncom.CoUninitialize()

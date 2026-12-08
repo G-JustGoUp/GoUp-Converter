@@ -13,7 +13,7 @@ import win32com.client
 from goupconverter.watch_win import Watch
 
 
-def fake_watch():
+def fake_watch(legacy=False):
     tmp = Path(tempfile.mkdtemp())
     (tmp / "GARMIN" / "Activity").mkdir(parents=True)
     (tmp / "GARMIN" / "Apps" / "SETTINGS").mkdir(parents=True)
@@ -22,13 +22,21 @@ def fake_watch():
     w = Watch.__new__(Watch)
     w.shell = win32com.client.Dispatch("Shell.Application")
     w._tmp = Path(tempfile.mkdtemp())
+    w._log = print
+    w._legacy = legacy                 # True: the Shell CopyHere fallback (Forerunner 645 Music)
     w._find_storage = lambda: w.shell.NameSpace(str(tmp))
     w.root = w._find_storage()
     return w, tmp
 
 
 def main():
-    w, tmp = fake_watch()
+    for legacy in (False, True):
+        check(legacy)
+    print("ok watch_win on a folder (IFileOperation and CopyHere fallback)")
+
+
+def check(legacy):
+    w, tmp = fake_watch(legacy)
     assert w.list("/GARMIN/Apps/SETTINGS") == [("GC352121.SET", 10)], w.list("/GARMIN/Apps/SETTINGS")
     assert w.read("/GARMIN/Apps/SETTINGS/GC352121.SET") == b"settings-1"
     data = bytes(range(256)) * 400
@@ -41,7 +49,6 @@ def main():
     w.write("/GARMIN/Apps/SETTINGS", "GC352121.SET", b"settings-2")
     assert w.read("/GARMIN/Apps/SETTINGS/GC352121.SET") == b"settings-2"
     w.close()
-    print("ok watch_win on a folder")
 
 
 if __name__ == "__main__":
