@@ -377,6 +377,24 @@ def test_update_check():
         assert updater.check() is None                       # older than this version
     assert updater.installed_path() is None                  # not a packaged app: never replaces itself
 
+
+def test_update_plan():
+    from unittest import mock
+    from goupconverter import updater
+    assert updater.plan() is None                            # not a packaged app: download page
+    for system, locked in (("darwin", "admin"), ("win32", "new")):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(updater.sys, "frozen", True, create=True), \
+                mock.patch.object(updater.sys, "platform", system):
+            app = Path(d) / "GoUp Converter.app"
+            app.mkdir()
+            with mock.patch.object(updater, "installed_path", lambda: app):
+                assert updater.plan() == (app, "replace")
+                with mock.patch.object(updater, "writable", lambda folder: False):
+                    assert updater.plan()[1] == locked       # Mac: password prompt; Windows: user's folder
+            with mock.patch.object(updater, "installed_path", lambda: None):   # place unknown or read-only
+                target, how = updater.plan()
+                assert how == "new" and target == updater.fallback_path() and "GoUp Converter" in str(target)
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -62,15 +62,20 @@ class App:
 
     def update(self):
         info = self.update_info
-        if not updater.can_install():
+        plan = updater.plan()
+        if not plan:
             if messagebox.askyesno("Update", f"Version {info['version']} is available. This copy can't update "
-                                   "itself here. Open the download page?", parent=self.root):
+                                   "itself (it isn't the packaged app). Open the download page?", parent=self.root):
                 import webbrowser
                 webbrowser.open(info["page"])
             return
-        if not messagebox.askyesno("Update", f"Update to version {info['version']}? The app restarts "
+        target, how = plan
+        extra = {"admin": " macOS asks for an administrator password to replace it.",
+                 "new": f" It goes to {target.parent}, as this copy's folder can't be changed."}.get(how, "")
+        if not messagebox.askyesno("Update", f"Update to version {info['version']}?{extra} The app restarts "
                                    "when it's done.", parent=self.root):
             return
+        self.update_plan = plan
         self.update_button.config(state="disabled")
         self.button.config(state="disabled")
         threading.Thread(target=self.do_update, args=(info,), daemon=True).start()
@@ -80,8 +85,8 @@ class App:
             self.log(f"Downloading version {info['version']}...")
             new = updater.download(info, log=self.log)
             self.log("Installing...")
-            target = updater.install(new, updater.installed_path())
-            self.log("Done. Restarting...")
+            target = updater.install_planned(new, *self.update_plan)
+            self.log(f"Done ({target}). Restarting...")
             updater.launch(target)
             self.q.put(("quit", None))
         except Exception as e:
