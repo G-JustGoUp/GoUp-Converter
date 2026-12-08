@@ -92,6 +92,10 @@ def download(info, log=print):
     if sys.platform == "darwin":                  # ditto keeps the app's permissions and signature
         subprocess.run(["ditto", "-x", "-k", str(zpath), str(out)], check=True)
         new = out / "GoUp Converter.app"
+        # A copy that was itself downloaded in a browser passes macOS's download mark on
+        # to what it downloads; the update is checked against GitHub's SHA-256 above, so
+        # it may open without the "could not verify" message (as Sparkle updaters do)
+        subprocess.run(["xattr", "-dr", "com.apple.quarantine", str(new)], check=False)
     else:
         with zipfile.ZipFile(zpath) as z:
             z.extractall(out)
