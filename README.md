@@ -71,7 +71,10 @@ On a Mac, the Terminal line below is the quickest; otherwise download the zip fo
 
 From version 0.2.4 the app updates itself: when a newer version is out, an **Update to …** button
 appears at the bottom of the window. It downloads the new version from this page's releases, checks
-it against GitHub's checksum, replaces the app and restarts it, without macOS or Windows warnings.
+it against GitHub's checksum, replaces the app and restarts it, without macOS or Windows warnings. From 0.2.11 the button always
+installs: in /Applications on a standard Mac account macOS asks for an administrator password, and a
+copy in a folder that can't be changed installs to your own Applications (Mac) or
+`%LOCALAPPDATA%\Programs\GoUp Converter` (Windows).
 To check, the app asks GitHub for the newest release at each start; nothing about you or your
 sessions is sent.
 
