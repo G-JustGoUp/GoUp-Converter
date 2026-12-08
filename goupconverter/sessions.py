@@ -281,6 +281,8 @@ def describe(code, value):
     if code == "A":
         g10, _, rule = (value or "0").partition("/")
         g = int(g10 or 0) / 10
+        if rule == "still":  # JustGoUp 1.0.6+
+            return f"auto-stop: landing {g:.1f} g first judged as caught, then 30 s without a move (climb ends at the impact)"
         if rule == "rest":   # JustGoUp 1.0.4+
             return "auto-stop: arm hung down without a move for 30 s (climb ends when the arm went down)"
         late = " (late: first judged as caught, then the arm hung down, still)" if rule == "late" else ""
