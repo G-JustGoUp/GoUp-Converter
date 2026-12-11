@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import routes, sessions, share
+from . import edits, routes, sessions, share
 
 ACTIVITY = "/GARMIN/Activity"
 SETTINGS = "/GARMIN/Apps/SETTINGS"
@@ -70,6 +70,53 @@ def identity(watch, log=lambda *_: None):
     return None
 
 
+def circuits_of(settings):
+    return [c.strip() for c in (settings.get("circuitColours") or "").split(",") if c.strip()]
+
+
+def sessions_in(settings, log=lambda *_: None, edited=True):
+    """The sessions in JustGoUp's settings, oldest first; with edited, as corrected
+    in Edit sessions (the watch's own data is never changed)."""
+    circuits = circuits_of(settings)
+    lines = [ln for k in sessions.KEYS for ln in (settings.get(k) or "").split("\n") if ln]
+    joined, orphans = sessions.join_pieces(lines)
+    found = []
+    for ln, complete in joined:
+        try:
+            s = sessions.parse_line(edits.current(data_dir(), ln) if edited else ln, circuits)
+        except (ValueError, IndexError, KeyError) as e:
+            log(f"Skipped a session this version can't read ({str(e)[:60]}). It stays on the watch; "
+                "a newer GoUp Converter may read it.")
+            continue
+        s["complete"] = complete
+        s["watch_line"] = ln
+        found.append(s)
+    return sorted(found, key=lambda s: s["start"])
+
+
+def read_watch(watch, log=lambda *_: None):
+    """(settings file name, settings) of JustGoUp on the watch; RuntimeError if missing."""
+    set_name, settings = find_settings(watch, log)
+    if settings is None:
+        try:
+            model = watch.model()
+        except Exception:
+            model = ""
+        try:
+            seen = [n for n, _ in watch.list(SETTINGS) if n.upper().endswith(".SET")]
+        except Exception as e:
+            seen = [f"(could not open {SETTINGS}: {e})"]
+        raise RuntimeError("JustGoUp was not found on the watch, or it is too old (GoUp mode needs version 1.0 or newer). "
+                           "Open JustGoUp on the watch once, then try again. "
+                           f"Watch: {model or 'unknown'}; settings files: {', '.join(seen) or 'none'}.")
+    return set_name, settings
+
+
+def imported_ids(state=None):
+    f = (state or data_dir()) / "imported.json"
+    return set(json.loads(f.read_text())) if f.exists() else set()
+
+
 def run(watch, log=print, dry_run=False, out_dir=None):
     """Returns the number of activities added to the watch."""
     state = data_dir()
@@ -84,29 +131,8 @@ def run(watch, log=print, dry_run=False, out_dir=None):
         model = ""
     log(f"Connected{': ' + model if model else ''}. Looking for JustGoUp's sessions...")
     t0 = time.time()
-    set_name, settings = find_settings(watch, log)
-    if settings is None:
-        try:
-            seen = [n for n, _ in watch.list(SETTINGS) if n.upper().endswith(".SET")]
-        except Exception as e:
-            seen = [f"(could not open {SETTINGS}: {e})"]
-        raise RuntimeError("JustGoUp was not found on the watch, or it is too old (GoUp mode needs version 1.0 or newer). "
-                           "Open JustGoUp on the watch once, then try again. "
-                           f"Watch: {model or 'unknown'}; settings files: {', '.join(seen) or 'none'}.")
-    circuits = [c.strip() for c in (settings.get("circuitColours") or "").split(",") if c.strip()]
-    lines = [ln for k in sessions.KEYS for ln in (settings.get(k) or "").split("\n") if ln]
-    joined, orphans = sessions.join_pieces(lines)
-    found = []
-    for ln, complete in joined:
-        try:
-            s = sessions.parse_line(ln, circuits)
-        except (ValueError, IndexError, KeyError) as e:
-            log(f"Skipped a session this version can't read ({str(e)[:60]}). It stays on the watch; "
-                "a newer GoUp Converter may read it.")
-            continue
-        s["complete"] = complete
-        found.append(s)
-    found.sort(key=lambda s: s["start"])
+    set_name, settings = read_watch(watch, log)
+    found = sessions_in(settings, log)
     new = [s for s in found if s["id"] not in done]
     log(f"{len(found)} session(s) on the watch, {len(new)} new.{took(t0)}")
 
@@ -118,7 +144,7 @@ def run(watch, log=print, dry_run=False, out_dir=None):
             name = sessions.local_name(s)
             log(f"Session {i} of {len(new)}: building the activity...")
             try:
-                data, rows = routes.convert(sessions.build(s, ident))
+                data, rows = routes.convert(sessions.build(s, ident), boulders=[a["problem"] for a in s["attempts"]])
             except Exception as e:                                    # keep it on the watch
                 log(f"{name}: could not be converted ({e}); it stays on the watch.")
                 continue
@@ -128,6 +154,8 @@ def run(watch, log=print, dry_run=False, out_dir=None):
             if not s.get("complete", True):
                 log(f"{name}: part of this session's data was lost on the watch (it was very long, or "
                     "newer sessions filled the space); the rest is imported.")
+            if s["line"] != s["watch_line"]:
+                log(f"{name[:16].replace('-', ' ', 2)}: with your corrections from Edit sessions.")
             log(f"{name[:16].replace('-', ' ', 2)}: {len(s['attempts'])} attempts, "
                 f"{len(rows)} routes, {sent} completed")
             log("Saved on this computer (Show activities).")

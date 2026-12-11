@@ -9,14 +9,57 @@ import tkinter.font as tkfont
 from pathlib import Path
 from tkinter import messagebox, scrolledtext, ttk
 
-from . import __version__, core, export, share, updater
+from . import __version__, core, editor, export, share, theme, updater
 
 STEPS = ("1. On the watch, in JustGoUp: Settings › Save to › GoUp.\n"
          "2. Climb, and save your sessions as usual.\n"
          "3. Connect the watch by USB and click Import.\n"
          "4. Unplug the watch and sync it: the sessions appear in Garmin Connect,\n"
          "    with one route per boulder.")
-BG, FG = "#f2f2f2", "#1a1a1a"      # fixed colours, the same in light and dark mode
+from .theme import BG, FG, FIELD, HINT_BG, MUTED, RED, SELECT
+HINTS = {
+    "Import from watch": "Takes the new sessions from the connected watch, builds each one\n"
+                         "with one route per boulder and copies it back to the watch.\n"
+                         "Sync the watch afterwards to send them to Garmin Connect.",
+    "Edit sessions": "Correct sessions before they go to Garmin Connect: a boulder's grade,\n"
+                     "Sent or Fell, or a boulder that was split in two.",
+    "Show activities": "Opens the folder with a copy of every activity file built so far.",
+    "Export": "Saves the sessions not exported yet as a CSV file\n"
+              "(one row per attempt) and a JSON file.",
+    "Help make it better": "Share anonymised session data with the developer, so JustGoUp\n"
+                           "gets better at detecting landings: fewer false stops and missed landings.",
+    "update": "Downloads the new version, checks it and restarts the app.",
+}
+
+
+class Hint:
+    """A short explanation shown while the mouse rests on a widget."""
+    def __init__(self, widget, text, delay=500):
+        self.widget, self.text, self.delay = widget, text, delay
+        self.tip = self.job = None
+        widget.bind("<Enter>", self.schedule, add="+")
+        widget.bind("<Leave>", self.hide, add="+")
+        widget.bind("<ButtonPress>", self.hide, add="+")
+
+    def schedule(self, _=None):
+        self.hide()
+        self.job = self.widget.after(self.delay, self.show)
+
+    def show(self):
+        w = self.widget
+        self.tip = tk.Toplevel(w)
+        self.tip.wm_overrideredirect(True)
+        self.tip.wm_geometry(f"+{w.winfo_rootx()}+{w.winfo_rooty() + w.winfo_height() + 4}")
+        tk.Label(self.tip, text=self.text, justify="left", bg=HINT_BG, fg=FG, relief="solid",
+                 borderwidth=1, padx=6, pady=4).pack()
+
+    def hide(self, _=None):
+        if self.job:
+            self.widget.after_cancel(self.job)
+            self.job = None
+        if self.tip:
+            self.tip.destroy()
+            self.tip = None
 
 
 class App:
@@ -25,17 +68,20 @@ class App:
         root.title("GoUp Converter")
         root.minsize(520, 380)
         root.configure(bg=BG)
+        theme.apply(root)
         try:   # the climber icon in the title bar / taskbar
             self.icon = tk.PhotoImage(file=str(Path(__file__).with_name("icon.png")))
             root.iconphoto(True, self.icon)
         except tk.TclError:
             pass
         self.q = queue.Queue()
+        self.edit_busy = False                                    # the watch is being read
         tk.Label(root, text="GoUp Converter", font=("Helvetica", 18, "bold"), bg=BG, fg=FG).pack(pady=(14, 2))
         tk.Label(root, text=STEPS, justify="left", bg=BG, fg=FG).pack(padx=16, pady=6, anchor="w")
         row = tk.Frame(root, bg=BG)
         row.pack(pady=4)
-        buttons = (("Import from watch", self.start, "bold"), ("Show activities", self.show_folder, "normal"),
+        buttons = (("Import from watch", self.start, "bold"), ("Edit sessions", self.open_editor, "normal"),
+                   ("Show activities", self.show_folder, "normal"),
                    ("Export", self.export, "normal"), ("Help make it better", self.open_share, "bold"))
         bold = tkfont.nametofont("TkDefaultFont").copy()            # the system button font, bold
         bold.configure(weight="bold")
@@ -43,15 +89,19 @@ class App:
             b = tk.Button(row, text=text, command=command, **({"font": bold} if weight == "bold" else {}))
             b.grid(row=0, column=col, padx=4, sticky="ew")
             row.grid_columnconfigure(col, uniform="main")             # all four the same width
+            Hint(b, HINTS[text])
             if col == 0:
                 self.button = b
-        self.out = scrolledtext.ScrolledText(root, height=12, state="disabled", bg="white", fg=FG,
+            if col == 1:
+                self.edit_button = b
+        self.out = scrolledtext.ScrolledText(root, height=12, state="disabled", bg=FIELD, fg=FG,
                                              highlightthickness=0)
         self.out.pack(fill="both", expand=True, padx=12, pady=(6, 4))
         bottom = tk.Frame(root, bg=BG)
         bottom.pack(pady=(0, 6))
-        tk.Label(bottom, text=f"Version {__version__}", bg=BG, fg="gray").pack(side="left")
+        tk.Label(bottom, text=f"Version {__version__}", bg=BG, fg=MUTED).pack(side="left")
         self.update_button = tk.Button(bottom, command=self.update)   # shown when a newer version exists
+        Hint(self.update_button, HINTS["update"])
         self.update_info = None
         root.after(100, self.poll)
         updater.clean_old()
@@ -108,6 +158,7 @@ class App:
             item = self.q.get()
             if item is None:
                 self.button.config(state="normal")
+                self.edit_button.config(state="normal")
                 if self.update_info:
                     self.update_button.config(state="normal")
                 continue
@@ -126,7 +177,26 @@ class App:
             self.out.config(state="disabled")
         self.root.after(100, self.poll)
 
+    def open_editor(self):
+        if self.edit_busy:
+            return
+        self.edit_busy = True                                     # one program at a time on the watch
+        self.button.config(state="disabled")
+        editor.EditWindow(self)
+        self.watch_free()
+
+    def watch_free(self):
+        """Import is allowed again once the editor has finished reading the watch."""
+        if self.edit_busy:
+            self.root.after(300, self.watch_free)
+        else:
+            self.button.config(state="normal")
+
     def start(self):
+        if self.edit_busy:
+            return
+        self.edit_busy = True
+        self.edit_button.config(state="disabled")
         self.button.config(state="disabled")
         threading.Thread(target=self.work, daemon=True).start()
 
@@ -141,6 +211,7 @@ class App:
         finally:
             if watch:
                 watch.close()
+            self.edit_busy = False
             self.q.put(None)
 
     def export(self):
@@ -185,8 +256,9 @@ class ShareWindow:
         w.title("Help make it better")
         w.minsize(1000, 680)
         style = ttk.Style(w)
-        style.configure("Share.Treeview", background="white", fieldbackground="white", foreground=FG, rowheight=22)
-        style.configure("Share.Treeview.Heading", foreground=FG)
+        style.configure("Share.Treeview", background=FIELD, fieldbackground=FIELD, foreground=FG, rowheight=22)
+        style.map("Share.Treeview", background=[("selected", SELECT)], foreground=[("selected", FG)])
+        style.configure("Share.Treeview.Heading", background=BG, foreground=FG)
         intro = ("Your sessions can help improve JustGoUp's landing detection: false stops, missed landings.\n"
                  "This is everything that would be sent, and why. Nothing is sent until you click Send.")
         tk.Label(w, text=intro, justify="left", bg=BG, fg=FG).pack(anchor="w", padx=12, pady=(12, 6))
@@ -204,7 +276,7 @@ class ShareWindow:
         # "What we DO NOT collect: ...", with DO NOT in bold red
         never = tk.Text(w, height=2, wrap="word", bg=BG, fg=FG, relief="flat", borderwidth=0,
                         highlightthickness=0, font=("Helvetica", 11), cursor="arrow")
-        never.tag_configure("no", foreground="#D00000", font=("Helvetica", 11, "bold"))
+        never.tag_configure("no", foreground=RED, font=("Helvetica", 11, "bold"))
         head, rest = share.NEVER.split("DO NOT", 1)
         never.insert("end", head)
         never.insert("end", "DO NOT", "no")
@@ -229,7 +301,7 @@ class ShareWindow:
         table.pack(fill="x", padx=12)
 
         tk.Label(w, text="Exactly what is sent:", bg=BG, fg=FG).pack(anchor="w", padx=12, pady=(8, 0))
-        raw = scrolledtext.ScrolledText(w, height=10, bg="white", fg=FG, highlightthickness=0)
+        raw = scrolledtext.ScrolledText(w, height=10, bg=FIELD, fg=FG, highlightthickness=0)
         raw.insert("end", "\n\n".join(json.dumps(s, ensure_ascii=False, indent=1) for s in self.shares))
         raw.config(state="disabled")
         raw.pack(fill="both", expand=True, padx=12)

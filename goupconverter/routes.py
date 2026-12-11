@@ -14,9 +14,11 @@ from .fit import (CLIMB, REST, crc16, definition_bytes, dev_offsets, difficulty,
                   local_hm, put_str, scan, set_field, SPLIT_DEF, SUMM_DEF)
 
 
-def convert(data, place=None, join=(), same=(), sets=()):
+def convert(data, place=None, join=(), same=(), sets=(), boulders=None):
     """A JustGoUp session file -> (the same session with one climb route per
-    boulder, [route rows]). join / same / sets: corrections, see tools/garmin_routes.py."""
+    boulder, [route rows]). join / same / sets: corrections, see tools/garmin_routes.py.
+    boulders: JustGoUp's boulder number of each attempt; without it, boulders are
+    guessed (a new one after a send, on a Flash or on a new grade)."""
     class Args:
         pass
     args = Args()
@@ -76,9 +78,17 @@ def convert(data, place=None, join=(), same=(), sets=()):
         hm = local_hm(a["start"])
         return next((k for k, (x, y) in enumerate(same) if x <= hm <= y), None)
 
+    numbers = list(boulders) if boulders is not None and len(boulders) == len(attempts) else None
     boulders = []
-    for a in attempts:
+    for k, a in enumerate(attempts):
         cur = boulders[-1] if boulders else None
+        if numbers is not None:                       # the watch's own boulder numbers
+            if cur is None or numbers[k] != numbers[k - 1]:
+                cur = {"grade": a["grade"], "sent": False, "att": [], "same": None}
+                boulders.append(cur)
+            cur["att"].append(a)
+            cur["sent"] = cur["sent"] or a["sent"]
+            continue
         grp = same_group(a)
         if grp is not None and cur is not None and cur.get("same") == grp:
             cur["att"].append(a)

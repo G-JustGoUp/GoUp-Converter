@@ -412,6 +412,85 @@ def test_update_plan():
                 target, how = updater.plan()
                 assert how == "new" and target == updater.fallback_path() and "GoUp Converter" in str(target)
 
+
+# a session: boulder 0 fell then sent; boulder 1 fell; boulder 2 flashed; boulder 3 fell (a project)
+EDIT_LINE = ("V1|6b3000aa|3600,900,95,80,101,140,21,15,60,55,20,30,85,70,12,0,Boulderhaus,1.0.7,900|"
+             "10,250,36,5,X,L,52,-1,0;120,300,151,5,S,B,0,12,0;200,100,211,6,X,L,40,-1,1;"
+             "300,180,319,7,F,B,0,-1,2;400,90,410,8,X,L,30,-1,3,,,2.4|/1C05bbbb")
+
+
+def test_edit_grade_result_merge_undo():
+    from goupconverter import edits
+    with tempfile.TemporaryDirectory() as tmp:
+        now = lambda: mi.parse_line(edits.current(tmp, EDIT_LINE))["attempts"]
+        assert edits.current(tmp, EDIT_LINE) == EDIT_LINE and not edits.edited(tmp, "6b3000aa")
+        edits.apply(tmp, EDIT_LINE, edits.set_grade, 1, 9)                 # boulder 2 -> 6C
+        assert [a["grade"] for a in now()] == ["6A", "6A", "6C", "6B", "6B+"]
+        edits.apply(tmp, EDIT_LINE, edits.set_result, [2], True)           # its only try sent: a Flash
+        assert now()[2]["result"] == "Flash"
+        edits.apply(tmp, EDIT_LINE, edits.merge, 1, 2)                     # boulders 2 and 3 -> one
+        a = now()
+        assert [x["problem"] for x in a] == [0, 0, 1, 1, 2] and a[3]["grade"] == "6C"
+        assert [x["result"] for x in a] == ["Fell", "Sent", "Flash", "Sent", "Fell"]   # 2nd try: no Flash
+        edits.apply(tmp, EDIT_LINE, edits.set_result, [4], True)           # a project's first try: Sent
+        assert now()[4]["result"] == "Sent"
+        edits.apply(tmp, EDIT_LINE, edits.set_result, [0, 1], False)       # two tries, one step
+        assert [x["result"] for x in now()][:2] == ["Fell", "Fell"]
+        edits.undo(tmp, "6b3000aa")
+        assert [x["result"] for x in now()][:2] == ["Fell", "Sent"]
+        edits.undo(tmp, "6b3000aa")
+        edits.undo(tmp, "6b3000aa")                                        # the merge is undone
+        assert [x["problem"] for x in now()] == [0, 0, 1, 2, 3] and now()[3]["result"] == "Flash"
+        try:
+            edits.apply(tmp, EDIT_LINE, edits.merge, 2, 2)
+            raise AssertionError("one boulder can't be merged")
+        except ValueError:
+            pass
+        edits.reset(tmp, "6b3000aa")
+        assert edits.current(tmp, EDIT_LINE) == EDIT_LINE
+        # edits made for other data (the line on the watch is not the one edited) are ignored
+        edits.apply(tmp, EDIT_LINE, edits.set_grade, 0, 3)
+        other = EDIT_LINE.replace("10,250,36", "11,250,36")
+        assert edits.current(tmp, other) == other
+
+
+def test_routes_follow_boulder_numbers():
+    from goupconverter import edits
+    s = mi.parse_line(EDIT_LINE)
+    nums = [a["problem"] for a in s["attempts"]]
+    _, rows = routes.convert(mi.build(s), boulders=nums)
+    assert len(rows) == 4 and [r["completed"] for r in rows] == [True, False, True, False]
+    # two boulders in a row, same grade, neither sent: guessing makes them one route
+    same = EDIT_LINE.replace("200,100,211,6,X", "200,100,211,5,X").replace("10,250,36,5,X", "10,250,36,5,X")
+    same = same.replace("120,300,151,5,S", "120,300,151,5,X")
+    s2 = mi.parse_line(same)
+    assert len(routes.convert(mi.build(s2))[1]) == 3
+    assert len(routes.convert(mi.build(s2), boulders=[a["problem"] for a in s2["attempts"]])[1]) == 4
+    with tempfile.TemporaryDirectory() as tmp:
+        edits.apply(tmp, EDIT_LINE, edits.merge, 0, 1)
+        s3 = mi.parse_line(edits.current(tmp, EDIT_LINE))
+        _, rows = routes.convert(mi.build(s3), boulders=[a["problem"] for a in s3["attempts"]])
+    assert len(rows) == 3 and rows[0]["completed"]
+
+
+def test_import_uses_edits():
+    from goupconverter import core, edits
+    watch = FakeWatch()
+    with tempfile.TemporaryDirectory() as tmp:
+        edits.apply(tmp, LINE, edits.set_result, [1], False)               # the send was a fall
+        original = core.data_dir
+        core.data_dir = lambda: Path(tmp)
+        try:
+            core.run(watch, log=lambda *_: None)
+        finally:
+            core.data_dir = original
+        kept = json.loads((Path(tmp) / "sessions" / "6b101ec7.json").read_text())["line"]
+    assert ",X,B," in kept and ",S," not in kept                            # export and share see the edit
+    fit = next(d for p, d in watch.files.items() if p.startswith("/GARMIN/Activity/"))
+    f = fitparse.FitFile(fit)
+    assert [m.get_value("result") for m in f.get_messages("lap") if m.get_value("result")] == ["Fell", "Fell"]
+    assert mi.parse_set(watch.files["/GARMIN/Apps/SETTINGS/GBUD3543.SET"])["jg1"] == ""   # imported and cleared
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
