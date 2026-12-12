@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
-      - run: pip install fitparse==1.2.0 pyinstaller pillow
+      - run: pip install fitparse==1.2.0 pywebview pyinstaller pillow
       - name: Version for the file names
         shell: bash
         run: echo "VER=$(python -c 'import goupconverter; print(goupconverter.__version__)')" >> "$GITHUB_ENV"
@@ -66,6 +66,7 @@ jobs:
       - run: |
           pyinstaller --name "GoUp Converter" --windowed --noconfirm \
             --add-data "goupconverter/skeleton.fit:goupconverter" --add-data "goupconverter/icon.png:goupconverter" \
+            --add-data "goupconverter/dashboard.html:goupconverter" \
             --icon goupconverter/icon.png \
             --add-binary "lib/kalam.dylib:lib" --add-binary "lib/libusb.dylib:lib" \
             --osx-bundle-identifier io.github.g-justgoup.goupconverter run.py
@@ -86,12 +87,12 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.12" }
-      - run: pip install fitparse==1.2.0 pywin32 pyinstaller pillow
+      - run: pip install fitparse==1.2.0 pywin32 pywebview pyinstaller pillow
       - run: python tests/test_watch_win.py
       - name: Version for the file names
         shell: bash
         run: echo "VER=$(python -c 'import goupconverter; print(goupconverter.__version__)')" >> "$GITHUB_ENV"
-      - run: pyinstaller --name "GoUp Converter" --onefile --windowed --noconfirm --icon goupconverter/icon.png --add-data "goupconverter/skeleton.fit;goupconverter" --add-data "goupconverter/icon.png;goupconverter" run.py
+      - run: pyinstaller --name "GoUp Converter" --onefile --windowed --noconfirm --icon goupconverter/icon.png --add-data "goupconverter/skeleton.fit;goupconverter" --add-data "goupconverter/icon.png;goupconverter" --add-data "goupconverter/dashboard.html;goupconverter" run.py
       - shell: pwsh
         run: Compress-Archive -Path "dist/GoUp Converter.exe", README.md, THIRD_PARTY.md -DestinationPath dist/GoUp-Converter-${{ env.VER }}-windows.zip
       - uses: actions/upload-artifact@v5

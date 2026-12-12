@@ -216,6 +216,55 @@ def join_pieces(lines):
     return out, sum(len(v) for v in pieces.values())
 
 
+FIELD_MAX = 15000  # JustGoUp's CONV_FIELD_MAX: characters per settings field
+
+
+def replace_line(settings, sid, line):
+    """settings with session sid's line replaced by line, split into pieces the way
+    JustGoUp does: each piece where the old one was, extra pieces right after the
+    last one. ValueError if the session isn't there or a field would get too long."""
+    if len(line) <= FIELD_MAX:
+        chunks = [line]
+    else:
+        chunks = [line[:PIECE]] + [f"V1+|{sid}|{n}|{line[at:at + PIECE]}"
+                                   for n, at in enumerate(range(PIECE, len(line), PIECE), 2)]
+    fields = {k: [ln for ln in (settings.get(k) or "").split("\n") if ln] for k in KEYS}
+    spots = {}                                        # piece number -> (field, position)
+    for k in KEYS:
+        for i, ln in enumerate(fields[k]):
+            if piece_owner(ln) == sid:
+                try:
+                    spots[int(ln.split("|", 3)[2])] = (k, i)
+                except ValueError:
+                    pass
+            elif piece_owner(ln) is None and ln.split("|", 2)[1:2] == [sid]:
+                spots[1] = (k, i)
+    if 1 not in spots:
+        raise ValueError(f"session {sid} is not on the watch")
+    gone = []
+    for n, (k, i) in spots.items():
+        if n <= len(chunks):
+            fields[k][i] = chunks[n - 1]
+        else:
+            gone.append((k, i))
+    for k, i in sorted(gone, reverse=True):
+        del fields[k][i]
+    last = max(n for n in spots if n <= len(chunks))       # the last piece that has a place
+    k = spots[last][0]
+    i = fields[k].index(chunks[last - 1])
+    for extra in chunks[last:]:                            # a longer line: new pieces after it
+        i += 1
+        fields[k].insert(i, extra)
+    new = dict(settings)
+    for k in KEYS:
+        text = "\n".join(fields[k])
+        if len(text) > FIELD_MAX and len(text) > len(settings.get(k) or ""):
+            raise ValueError("the corrected session doesn't fit in the watch's settings file")
+        if text != "\n".join(ln for ln in (settings.get(k) or "").split("\n") if ln):
+            new[k] = text
+    return new
+
+
 def piece_owner(line):
     """The session id a "V1+" piece belongs to, or None for a session's own line."""
     return line.split("|", 2)[1] if line.startswith("V1+|") and line.count("|") >= 2 else None

@@ -454,6 +454,130 @@ def test_edit_grade_result_merge_undo():
         assert edits.current(tmp, other) == other
 
 
+def test_edit_delete_and_split():
+    from goupconverter import edits
+    with tempfile.TemporaryDirectory() as tmp:
+        now = lambda: mi.parse_line(edits.current(tmp, EDIT_LINE))["attempts"]
+        edits.apply(tmp, EDIT_LINE, edits.delete, [2])                     # boulder 2's only try: it goes
+        assert [x["problem"] for x in now()] == [0, 0, 1, 2] and len(now()) == 4
+        edits.apply(tmp, EDIT_LINE, edits.delete, [0])                     # a phantom first try
+        assert [x["result"] for x in now()] == ["Flash", "Flash", "Fell"]  # the send was the first real try
+        edits.reset(tmp, "6b3000aa")
+        edits.apply(tmp, EDIT_LINE, edits.split_boulder, 1)                # boulder 1 was two boulders
+        a = now()
+        assert [x["problem"] for x in a] == [0, 1, 2, 3, 4] and a[1]["result"] == "Flash"
+        assert a[1]["grade"] == a[0]["grade"]
+        edits.undo(tmp, "6b3000aa")
+        assert edits.current(tmp, EDIT_LINE) == EDIT_LINE
+        for edit, arg in ((edits.split_boulder, 0), (edits.delete, [0, 1, 2, 3, 4])):
+            try:
+                edits.apply(tmp, EDIT_LINE, edit, arg)
+                raise AssertionError("should be refused")
+            except ValueError:
+                pass
+
+
+def test_progress_weeks_and_projects():
+    from goupconverter import progress
+    with tempfile.TemporaryDirectory() as tmp:
+        keep = Path(tmp) / "sessions"
+        keep.mkdir()
+        day2 = EDIT_LINE.replace("6b3000aa", "6b3d0000")                    # 8 days later, project sent
+        day2 = day2.replace("400,90,410,8,X,L,30,-1,3,,,2.4", "400,90,410,8,S,B,0,-1,3,,,2.4")
+        for ln in (EDIT_LINE, day2, LINE):
+            (keep / f"{ln.split('|')[1]}.json").write_text(json.dumps({"line": ln, "family": "fenix"}))
+        all_s = progress.load(tmp)
+        assert len(all_s) == 3 and all_s[0]["attempts"][0]["g"] == 5
+        w = progress.weeks(all_s)
+        assert sum(r["sessions"] for r in w) == 3 and all(r["boulders"] >= r["sent"] for r in w)
+        r = [r for r in w if r["week"] == progress.day(all_s[1]) - __import__("datetime").timedelta(
+            days=progress.day(all_s[1]).weekday())][0]
+        assert r["hardest"] in ("6B", "6B+") and r["rate"] <= 100
+        p = progress.projects(all_s)
+        assert len(p) == 1 and p[0]["tries"] == 2 and len(p[0]["days"]) == 2
+        assert p[0]["sent"] == progress.day(all_s[-1]) or p[0]["sent"] is not None
+        assert p[0]["to_send"] == 2
+        assert progress.summary(all_s)["all"]["sessions"] == 3
+        f = lambda g, name, res="Flash": {"g": g, "grade": name, "result": res, "problem": 0}
+        sess = lambda *flashes: {"scale": 0, "attempts": [dict(a, problem=i) for i, a in enumerate(flashes)]}
+        lv = progress.levels([sess(), sess(f(9, "6B")), sess(f(11, "6C"), f(9, "6B")),
+                              sess(f(11, "6C", "Sent"))] + [sess()] * 9 + [sess(f(5, "6A"))])
+        assert lv[:4] == [None, (9, "6B"), (9, "6B"), (9, "6B")]           # twice beats once
+        assert lv[-1] == (5, "6A")                                          # older than 10 sessions: gone
+        assert progress.load(Path(tmp) / "nothing") == [] and progress.summary([]) is None
+
+
+def test_progress_dashboards():
+    import datetime
+    from goupconverter import progress
+    f = lambda g, res="Flash", ms=30000: {"g": g, "grade": mi.FONT[g], "result": res, "climb_ms": ms}
+
+    def sess(d, *boulders, minutes=90):
+        att = [dict(a, problem=n) for n, tries in enumerate(boulders) for a in tries]
+        start = int(datetime.datetime(2026, 1, 1, 18, tzinfo=datetime.timezone.utc).timestamp()) + d * 86400
+        return {"id": format(start, "x"), "start": start, "tz": 0, "scale": 0, "active": minutes * 60,
+                "attempts": att, "place": "Gym"}
+    easy = [[f(5)], [f(6, "Fell"), f(6, "Sent")], [f(7, "Fell")]]
+    hard = [[f(5)], [f(7)], [f(9, "Fell"), f(9, "Fell"), f(9, "Sent")], [f(10, "Fell")]]
+    old = [sess(d, *easy) for d in (0, 7, 21, 35)]
+    new = [sess(d, *hard) for d in (60, 63, 67, 70)]
+    all_s = old + new
+    today = datetime.date(2026, 1, 1) + datetime.timedelta(days=72)
+    t = {x["name"]: x for x in progress.trends(all_s, today=today)}
+    assert t["Sessions a week"]["better"] and t["Typical hardest send"]["now"] == "6C"
+    assert t["Typical hardest send"]["before"] == "6A+" and t["Typical hardest send"]["better"]
+    assert t["Tries per send"]["now"] == "2.0" and t["Tries per send"]["better"] is None   # 2.0 before too
+    assert progress.trends(new[:1], today=today) == []                     # not enough sessions
+    assert progress.trend_windows(all_s, 91) == (91, 91)
+    hr_s = dict(sess(0, [f(5)], [f(6)]), hr=[100] * 60 + [150] * 60 + [175] * 30 + [0] * 10, avg_hr=None,
+                max_hr=None, ae=2.5, an=None, bb_start=60, bb_end=40)
+    hr_s["attempts"][0].update(start=60, climb_ms=60000, hrr=20)
+    hr_s["attempts"][1].update(start=120, climb_ms=30000, hrr=-1)          # -1: no recovery measured
+    assert progress.max_hr([hr_s]) == 175
+    r = progress.hr_row(hr_s, 200)                                          # zones from 200 bpm
+    assert r["zones"] == [1, 0, 1, 0, 0] and r["max"] == 175 and r["recovery"] == 20
+    assert r["wall"] == 158 and r["rest"] == 100 and r["bb"] == (60, 40)
+    assert progress.hr_row(dict(hr_s, hr=[], avg_hr=None), 200) is None
+    assert progress.trend_windows(all_s, None, today) == (37, 36)          # 73 days: newer half, older half
+    r = {label: (value, d) for label, value, d in progress.records(all_s)}
+    assert r["Hardest send"] == ("6C", datetime.date(2026, 3, 2)) and r["Hardest flash"][0] == "6B"
+    assert r["Most weeks in a row with a session"][0] == "2 weeks"
+    m = [text for _, text in progress.milestones(all_s)]
+    assert m[0] == "First 6C send" and m[-1] == "First 6A send" and "First 6A+ send" in m
+    p = progress.pyramid(all_s)
+    assert p[0] == {"grade": "6C+", "flashed": 0, "sent": 0, "not_sent": 4}
+    assert [x["grade"] for x in p] == ["6C+", "6C", "6B", "6A+", "6A"]
+    sp = progress.spreads(all_s)
+    assert sp[0]["grade"] == "6A" and sp[0]["median"] == 30 and sp[0]["n"] == 8
+    assert len(progress.in_range(all_s, 30, today)) == 4 and len(progress.in_range(all_s, None)) == 8
+
+
+def test_edit_imported_session():
+    """An imported session corrected from the dashboard: saved in the data folder."""
+    from goupconverter import core, dashboard, updater
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "sessions").mkdir()
+        f = Path(tmp) / "sessions" / "6b3000aa.json"
+        f.write_text(json.dumps({"line": EDIT_LINE, "family": "fenix"}))
+        original, check, attached = core.data_dir, updater.check, core.watch_attached
+        core.data_dir, updater.check, core.watch_attached = (lambda: Path(tmp)), (lambda: None), (lambda: None)
+        try:
+            api = dashboard.Api()
+            assert api.edit_load_local("6b3000aa") == ""
+            d = api.edit_do("6b3000aa", "split", [1])
+            assert len(d["boulders"]) == 5 and d["unsaved"]
+            assert "error" in api.edit_do("6b3000aa", "merge", [0, 0])
+            assert api.edit_list()["local"] and api.edit_list()["unsaved"]
+            assert api.edit_save() == ""
+            saved = json.loads(f.read_text())["line"]
+            assert saved != EDIT_LINE and [a["problem"] for a in mi.parse_line(saved)["attempts"]] == [0, 1, 2, 3, 4]
+            assert not api.edit_list()["unsaved"]
+            api.edit_do("6b3000aa", "undo", [])                                  # undo after saving
+            assert api.edit_list()["unsaved"]
+        finally:
+            core.data_dir, updater.check, core.watch_attached = original, check, attached
+
+
 def test_routes_follow_boulder_numbers():
     from goupconverter import edits
     s = mi.parse_line(EDIT_LINE)
@@ -490,6 +614,55 @@ def test_import_uses_edits():
     f = fitparse.FitFile(fit)
     assert [m.get_value("result") for m in f.get_messages("lap") if m.get_value("result")] == ["Fell", "Fell"]
     assert mi.parse_set(watch.files["/GARMIN/Apps/SETTINGS/GBUD3543.SET"])["jg1"] == ""   # imported and cleared
+
+def test_save_edits_to_watch():
+    from goupconverter import core, edits
+    watch = FakeWatch()
+    path = "/GARMIN/Apps/SETTINGS/GBUD3543.SET"
+    with tempfile.TemporaryDirectory() as tmp:
+        original = core.data_dir
+        core.data_dir = lambda: Path(tmp)
+        try:
+            edits.apply(tmp, LINE, edits.set_result, [1], False)
+            want = edits.current(tmp, LINE)
+            assert core.save_edits(watch) == 1
+            on_watch = mi.parse_set(watch.files[path])["jg1"]
+            assert on_watch == want and not edits.unsaved(tmp, on_watch)
+            assert core.save_edits(watch) == 0                                 # nothing left to save
+            assert list((Path(tmp) / "backups").iterdir())                     # the old file was kept
+            edits.undo(tmp, "6b101ec7")                                        # undo after saving
+            assert edits.current(tmp, on_watch) == LINE and edits.unsaved(tmp, on_watch)
+            assert core.save_edits(watch) == 1
+            assert mi.parse_set(watch.files[path])["jg1"] == LINE
+            edits.apply(tmp, LINE, edits.set_result, [1], False)
+            core.save_edits(watch)
+            edits.reset(tmp, "6b101ec7")                                       # reset after saving
+            assert edits.current(tmp, want) == LINE
+        finally:
+            core.data_dir = original
+
+
+def test_replace_line_keeps_pieces():
+    sid = "6b4000bb"
+    long_line = f"V1|{sid}|head|" + "x" * 20000
+    settings = {"jg1": "V1|aaaa|old", "jg2": "", "jg3": "", "jg4": "", "jg5": ""}
+    settings["jg1"] += "\n" + long_line[:mi.PIECE]
+    settings["jg2"] = f"V1+|{sid}|2|" + long_line[mi.PIECE:] + "\nV1|bbbb|after"
+    lines = lambda d: [ln for k in mi.KEYS for ln in d[k].split("\n") if ln]
+    assert mi.join_pieces(lines(settings))[0][1][0] == long_line
+    longer = long_line.replace("head", "head-edited")
+    new = mi.replace_line(settings, sid, longer)
+    assert [ln for ln, _ in mi.join_pieces(lines(new))[0]] == ["V1|aaaa|old", longer, "V1|bbbb|after"]
+    assert new["jg2"].endswith("V1|bbbb|after") and new["jg1"].startswith("V1|aaaa|old")
+    short = f"V1|{sid}|head|" + "x" * 100                                      # now fits one field
+    new = mi.replace_line(settings, sid, short)
+    assert new["jg1"].endswith(short) and new["jg2"] == "V1|bbbb|after"
+    try:
+        mi.replace_line(settings, "missing", short)
+        assert False
+    except ValueError:
+        pass
+
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):

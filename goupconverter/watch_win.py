@@ -25,7 +25,7 @@ class WatchError(Exception):
 
 
 class Watch:
-    def __init__(self, log=print, wait_s=30):
+    def __init__(self, log=print, wait_s=30, stop=None):
         self._log = log
         self._legacy = False         # IFileOperation refused a file on this watch: Shell CopyHere from then on
         pythoncom.CoInitialize()
@@ -38,6 +38,8 @@ class Watch:
             if self.root is None:
                 if time.time() - start > wait_s:
                     raise WatchError("No watch found. Connect it by USB and close Garmin Express.")
+                if stop and stop():
+                    raise WatchError("Stopped.")
                 log("Waiting for the watch...")
                 time.sleep(3)
 

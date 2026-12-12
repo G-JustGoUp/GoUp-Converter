@@ -30,7 +30,7 @@ class Watch:
     """A connected Garmin watch. macOS asks once to allow the accessory: connecting
     keeps trying for about 30 s so there is time to click Allow."""
 
-    def __init__(self, log=print, wait_s=30):
+    def __init__(self, log=print, wait_s=30, stop=None):
         self.lib = ctypes.CDLL(_library())
         self._keep = []
         self._tmp = Path(tempfile.mkdtemp(prefix="goup-"))
@@ -43,6 +43,8 @@ class Watch:
                 if time.time() - start > wait_s:
                     raise WatchError("No watch found. Connect it by USB, close OpenMTP and Garmin Express, "
                                      "and click Allow if macOS asks.") from e
+                if stop and stop():
+                    raise WatchError("Stopped.") from e
                 log("Waiting for the watch... (click Allow if macOS asks)")
                 time.sleep(3)
         storages = self._call("FetchStorages")

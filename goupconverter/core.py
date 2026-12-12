@@ -30,12 +30,38 @@ def data_dir():
     return d
 
 
-def open_watch(log=print):
+def open_watch(log=print, stop=None):
+    """The connected watch; waits up to 30 s for it. stop: returns True to give up waiting."""
     if sys.platform == "win32":
         from .watch_win import Watch
     else:
         from .watch_mac import Watch
-    return Watch(log=log)
+    return Watch(log=log, stop=stop)
+
+
+GARMIN_USB = 0x091E                                 # Garmin's USB vendor number
+
+
+def watch_attached():
+    """Whether a Garmin device is plugged in by USB (from the system's device list;
+    the watch itself isn't opened). None when this can't be told."""
+    try:
+        if sys.platform == "darwin":
+            import re
+            import subprocess
+            out = subprocess.run(["ioreg", "-r", "-c", "IOUSBHostDevice", "-l", "-w0"], capture_output=True,
+                                 text=True, timeout=5).stdout
+            return any(int(v, 0) == GARMIN_USB for v in re.findall(r'"idVendor" = (0x[0-9a-fA-F]+|\d+)', out))
+        if sys.platform == "win32":
+            import pythoncom
+            import win32com.client
+            pythoncom.CoInitialize()
+            wmi = win32com.client.GetObject("winmgmts:")
+            found = wmi.ExecQuery("SELECT DeviceID FROM Win32_PnPEntity WHERE DeviceID LIKE 'USB\\\\VID_091E%'")
+            return len(found) > 0
+    except Exception:
+        pass
+    return None
 
 
 def took(t0):
@@ -186,7 +212,8 @@ def run(watch, log=print, dry_run=False, out_dir=None):
             imported_file.write_text(json.dumps(sorted(done)))
             keep = state / "sessions"          # for "Help make it better" (only if the user chooses)
             keep.mkdir(exist_ok=True)
-            (keep / f"{s['id']}.json").write_text(json.dumps({"line": s["line"], "family": share.family(model)}))
+            (keep / f"{s['id']}.json").write_text(json.dumps({"line": s["line"], "family": share.family(model),
+                                                              "circuits": circuits_of(settings)}))
 
     if not dry_run:
         n = clear_imported(watch, set_name, settings, done, state, log)
@@ -223,12 +250,20 @@ def clear_imported(watch, set_name, settings, done, state, log=lambda *_: None):
             removed += sum(1 for ln in lines if ln not in keep and sessions.piece_owner(ln) is None)
     if not changed:
         return 0
+    log(f"Removing {removed} imported session(s) from the watch's settings file..." if removed
+        else "Removing leftover pieces of overwritten sessions from the watch's settings file...")
+    write_settings(watch, set_name, new, state, log)
+    return removed
+
+
+def write_settings(watch, set_name, new, state, log=lambda *_: None):
+    """Replaces JustGoUp's settings file on the watch with new. The file is backed up on
+    this computer first and read back after writing; on any difference the original
+    is put back (RuntimeError)."""
     data = sessions.write_set(new)
     if sessions.parse_set(data) != new:
         raise RuntimeError("Settings file check failed; nothing was changed on the watch.")
     path = f"{SETTINGS}/{set_name}"
-    log(f"Removing {removed} imported session(s) from the watch's settings file..." if removed
-        else "Removing leftover pieces of overwritten sessions from the watch's settings file...")
     t0 = time.time()
     original = watch.read(path)
     backup = state / "backups"
@@ -242,10 +277,10 @@ def clear_imported(watch, set_name, settings, done, state, log=lambda *_: None):
         watch.write(SETTINGS, set_name, data)
         log(f"Checking the new settings file...{took(t0)}")
         if watch.read(path) == data:
-            return removed
-        problem = "the watch did not keep the cleaned settings file"
+            return
+        problem = "the watch did not keep the new settings file"
     except Exception as e:
-        problem = f"writing the cleaned settings file failed ({e})"
+        problem = f"writing the new settings file failed ({e})"
     # put the original back, so no waiting session is lost
     log(f"Problem: {problem}. Putting the original settings file back...")
     try:
@@ -259,6 +294,27 @@ def clear_imported(watch, set_name, settings, done, state, log=lambda *_: None):
         raise RuntimeError(f"{problem}; the original was put back, nothing was lost.")
     raise RuntimeError(f"{problem}, and putting the original back failed too. A copy is in {backup}: "
                        "copy it to GARMIN/Apps/SETTINGS on the watch before using JustGoUp.")
+
+
+def save_edits(watch, log=lambda *_: None):
+    """Writes the corrections made in Edit sessions into JustGoUp's settings file on
+    the watch. Returns the number of sessions changed there."""
+    state = data_dir()
+    set_name, settings = read_watch(watch, log)
+    lines = [ln for k in sessions.KEYS for ln in (settings.get(k) or "").split("\n") if ln]
+    new, changed = dict(settings), []
+    for ln, _ in sessions.join_pieces(lines)[0]:
+        want = edits.current(state, ln)
+        if want != ln:
+            new = sessions.replace_line(new, ln.split("|")[1], want)
+            changed.append((ln, want))
+    if not changed:
+        return 0
+    log(f"Saving the corrections to {len(changed)} session(s) on the watch...")
+    write_settings(watch, set_name, new, state, log)
+    for ln, want in changed:
+        edits.mark_saved(state, ln, want)
+    return len(changed)
 
 
 def unshared(state=None):

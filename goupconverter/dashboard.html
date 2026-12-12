@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GoUp Converter</title>
+<style>
+:root{--bg:#f4f4f2;--card:#fff;--line:rgba(0,0,0,.08);--text:#1b1b1b;--muted:#6b6b6b;--faint:#d9d9d6;
+--flash:#55AA55;--send:#AA5500;--fell:#B8B8B8;--level:#2f7fd8;--good:#3f9a3f;--bad:#c23b3b;--good-bg:rgba(85,170,85,.14);
+--bad-bg:rgba(204,51,51,.12);--z1:#AAAAAA;--z2:#3D8FD1;--z3:#55AA55;--z4:#E69138;--z5:#CC3333}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0e0e;--card:#1a1a1a;--line:rgba(255,255,255,.07);--text:#f2f2f2;
+--muted:#9a9a9a;--faint:#2c2c2c;--fell:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{max-width:1120px;margin:0 auto;padding:10px 24px 6px;display:flex;align-items:center;gap:24px}
+h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em;white-space:nowrap}
+nav{max-width:1120px;margin:0 auto;padding:0 24px 8px;display:flex;gap:18px}
+nav a{color:var(--muted);text-decoration:none;font-size:13px}nav a:hover{color:var(--text)}
+main{max-width:1120px;margin:0 auto;padding:18px 24px 60px}
+section{margin:0 0 34px;scroll-margin-top:110px}
+h2{font-size:17px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.big{font-size:30px;font-weight:600;line-height:1.1;letter-spacing:-.02em}
+.label{color:var(--muted);font-size:12px}
+.btn{border:0;border-radius:999px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;background:var(--text);color:var(--bg);white-space:nowrap}
+.btn:hover{opacity:.85}
+.slider{position:relative;width:330px;height:56px;cursor:pointer;user-select:none;flex:none}
+.ring{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.trend{font-size:12px}.up{color:var(--good)}.down{color:var(--bad)}.same{color:var(--muted)}
+.tile{display:flex;align-items:center;gap:14px}
+.badge{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.scroll{overflow-x:auto;padding-bottom:4px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:0 0 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.session{display:flex;gap:14px;align-items:center;cursor:pointer}
+.stripe{width:6px;align-self:stretch;border-radius:3px;flex:none}
+.details{display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.open .details{display:grid}
+.empty{text-align:center;padding:70px 20px}
+svg text{font-family:inherit}
+.pill{font-size:12px;padding:4px 12px;border-radius:999px;white-space:nowrap}
+.btn2{border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:13px;cursor:pointer;background:var(--card);color:var(--text);white-space:nowrap}
+.btn2:hover{border-color:var(--muted)}
+.btn:disabled,.btn2:disabled{opacity:.35;cursor:default}
+.menu{position:absolute;right:24px;top:58px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 0;
+ min-width:230px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:none;z-index:9}
+.menu div{padding:8px 16px;cursor:pointer}.menu div:hover{background:var(--faint)}
+.panel{max-width:1120px;margin:14px auto 0;padding:0 24px}
+.prog{height:6px;border-radius:3px;background:var(--faint);margin:10px 0}.prog div{height:6px;border-radius:3px;background:var(--level);transition:width .4s}
+.log{font:12px/1.6 ui-monospace,Menlo,monospace;color:var(--muted);white-space:pre-wrap;max-height:240px;overflow:auto;margin-top:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20}
+.modal .card{max-width:480px}
+.ed{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
+.slist div.s{padding:10px 12px;border-radius:10px;cursor:pointer}.slist div.s:hover{background:var(--faint)}
+.slist div.s.on{background:rgba(47,127,216,.18)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.bcard.on{border-color:var(--level);box-shadow:0 0 0 1px var(--level)}
+.chip{display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;margin:6px 6px 0 0;cursor:pointer;border:1px solid transparent}
+.chip.on{border-color:var(--level);box-shadow:0 0 0 1px var(--level)}
+.gmenu{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 0;max-height:300px;overflow:auto;z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.gmenu div{padding:5px 18px;cursor:pointer}.gmenu div:hover{background:var(--faint)}
+</style>
+</head>
+<body>
+<header>
+ <div class="bar">
+  <span id="back" class="label" style="display:none;cursor:pointer;font-size:14px;white-space:nowrap" onclick="leaveView()">← Dashboard</span>
+  <h1 id="title">Dashboard</h1>
+  <span id="watch" class="pill"></span><span style="flex:1"></span>
+  <div id="slider" class="slider" tabindex="0" title="Time range"></div>
+  <button id="importBtn" class="btn" onclick="importWatch()">Import from watch</button>
+  <button class="btn2" onclick="toggleMenu(event)" aria-label="More" style="padding:8px 14px">•••</button>
+ </div>
+ <div id="menu" class="menu">
+  <div onclick="openEdit()">Edit sessions</div>
+  <div onclick="call('show_activities')">Show activities</div>
+  <div onclick="doExport()">Export</div>
+  <div onclick="openShare()">Help make it better</div>
+  <div id="updItem" style="display:none;border-top:1px solid var(--line)" onclick="doUpdate()"></div>
+ </div>
+ <nav id="nav">
+  <a href="#overview">Overview</a><a href="#trends">Trends</a><a href="#grades">Grades</a>
+  <a href="#heart">Heart rate</a><a href="#records">Records</a><a href="#projects">Projects</a><a href="#sessions">Sessions</a>
+ </nav>
+</header>
+<div id="job" class="panel" style="display:none"></div>
+<main id="edit" style="display:none"></main>
+<main id="share" style="display:none"></main>
+<div id="modal" class="modal"><div class="card"><div id="mtext" style="margin-bottom:16px;white-space:pre-wrap"></div><div id="mbtns" style="display:flex;gap:8px;justify-content:flex-end"></div></div></div>
+<main id="main"><p class="sub">Loading…</p></main>
+<script>
+let D = null, range = 4, stamp = null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtDate = (iso, opt) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", opt || {day:"2-digit", month:"short"});
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+function api() { return window.pywebview && window.pywebview.api; }
+async function load() {
+  D = await api().data(range);
+  stamp = await api().stamp();
+  render();
+}
+/* ---- the window: state polled every second, the watch, jobs, menus, dialogs ---- */
+let ST = {}, view = "dash", jobHidden = true, showLog = false;
+async function call(name, ...args) { closeMenu(); return await api()[name](...args); }
+function modal(text, buttons) {
+  return new Promise(res => {
+    $("#mtext").textContent = text; $("#mbtns").innerHTML = "";
+    for (const [label, val, primary] of buttons) {
+      const b = document.createElement("button"); b.className = primary ? "btn" : "btn2"; b.textContent = label;
+      b.onclick = () => { $("#modal").style.display = "none"; res(val); }; $("#mbtns").appendChild(b);
+    }
+    $("#modal").style.display = "flex";
+  });
+}
+const info = t => modal(t, [["OK", true, true]]);
+function toggleMenu(e) { e.stopPropagation(); const m = $("#menu"); m.style.display = m.style.display === "block" ? "none" : "block"; }
+function closeMenu() { $("#menu").style.display = "none"; const g = $("#gmenu"); if (g) g.remove(); }
+document.addEventListener("click", closeMenu);
+
+async function tick() {
+  ST = await api().state();
+  const w = $("#watch");
+  if (ST.watch === true) { w.textContent = "● Watch connected"; w.style.cssText = "background:var(--good-bg);color:var(--good)"; }
+  else if (ST.watch === false) { w.textContent = "○ No watch connected"; w.style.cssText = "background:var(--faint);color:var(--muted)"; }
+  else { w.textContent = ""; w.style.cssText = ""; }
+  const ib = $("#importBtn");
+  ib.disabled = ST.busy || ST.watch === false || view !== "dash";
+  ib.title = ST.watch === false ? "Connect the watch by USB first." : ST.busy ? "The watch is busy." :
+    "Takes the new sessions from the watch, builds each one with one route per boulder and copies it back to the watch. Sync the watch afterwards to send them to Garmin Connect.";
+  const u = $("#updItem"); u.style.display = ST.update ? "block" : "none"; u.textContent = ST.update ? `Update to ${ST.update}` : "";
+  drawJob();
+  if (view === "dash" && ST.stamp !== stamp) load();
+  if (view === "edit") tickEdit();
+}
+window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(tick, 1000); });
+
+function setView(v) {
+  view = v;
+  $("#main").style.display = v === "dash" ? "block" : "none";
+  $("#edit").style.display = v === "edit" ? "block" : "none";
+  $("#share").style.display = v === "share" ? "block" : "none";
+  $("#nav").style.display = v === "dash" ? "flex" : "none";
+  $("#slider").style.visibility = v === "dash" ? "visible" : "hidden";
+  $("#back").style.display = v === "dash" ? "none" : "inline";
+  $("#title").textContent = {dash: "Dashboard", edit: "Edit sessions", share: "Help make it better"}[v];
+  window.scrollTo(0, 0);
+}
+
+/* ---- import (and updates, and a save that runs on after leaving Edit sessions): a panel under the header ---- */
+async function importWatch() {
+  const r = await api().start_import();
+  if (r) return info(r);
+  jobHidden = false; showLog = false; tick();
+}
+function drawJob() {
+  const j = ST.job, el = $("#job");
+  const kinds = view === "edit" ? ["import", "update"] : ["import", "update", "save"];
+  if (!j || jobHidden || !kinds.includes(j.kind)) { el.style.display = "none"; return; }
+  const lines = j.lines, last = lines.length ? lines[lines.length - 1] : "";
+  let frac = j.done ? 1 : 0.04, step = "";
+  for (const l of lines) { const m = l.match(/Session (\d+) of (\d+)/); if (m) { frac = (m[1] - 0.5) / m[2]; step = `${m[1]} of ${m[2]}`; } }
+  if (j.done) frac = 1;
+  const what = {import: "Importing from the watch", update: "Updating GoUp Converter", save: "Saving your changes to the watch"}[j.kind];
+  const title = !j.done ? `${what}${step ? " · session " + step : ""}` : j.error ? `${what}: stopped` : `${what}: done`;
+  const done = lines.filter(l => / attempts, \d+ routes, \d+ completed/.test(l));
+  const waiting = !j.done && /Waiting for the watch|Connecting/.test(last);
+  el.style.display = "block";
+  el.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+     <b>${esc(title)}</b><span>${waiting ? `<button class="btn2" onclick="call('cancel_wait')">Stop waiting</button>` : ""}
+     ${j.done ? `<button class="btn2" onclick="jobHidden=true;drawJob()">Close</button>` : ""}</span></div>
+    <div class="prog"><div style="width:${Math.round(frac * 100)}%;background:${j.error ? "var(--bad)" : "var(--level)"}"></div></div>
+    ${done.map(l => `<div class="label">✓ ${esc(prettyLog(l))}</div>`).join("")}
+    <div style="margin-top:4px">${esc(j.error || last)}</div>
+    <div class="label" style="margin-top:8px;cursor:pointer" onclick="showLog=!showLog;drawJob()">${showLog ? "Hide details ▴" : "Show details ▾"}</div>
+    ${showLog ? `<div class="log" id="joblog">${esc(lines.join("\n"))}</div>` : ""}</div>`;
+  const lg = $("#joblog"); if (lg) lg.scrollTop = lg.scrollHeight;
+}
+
+/* "2026 12 02-19-07: 24 attempts" -> "Wed 02 Dec 19:07: 24 attempts" */
+function prettyLog(l) {
+  const m = l.match(/^(\d{4}) (\d\d) (\d\d)-(\d\d)-(\d\d)(.*)$/);
+  if (!m) return l;
+  const d = new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00`);
+  return `${d.toLocaleDateString("en-GB", {weekday: "short", day: "2-digit", month: "short"})} ${m[4]}:${m[5]}${m[6]}`;
+}
+/* ---- the other actions ---- */
+async function doExport() { info(await call("export")); }
+async function doUpdate() {
+  const q = await call("update_question");
+  if (!q.can) { if (await modal(q.text, [["Cancel", false], ["Open the download page", true, true]])) api().open_download_page(); return; }
+  if (!await modal(q.text, [["Cancel", false], ["Update", true, true]])) return;
+  const r = await api().start_update(); if (r) return info(r);
+  jobHidden = false; showLog = true; tick();
+}
+async function openShare() {
+  const d = await call("share_info");
+  if (d.empty) return info(d.empty);
+  setView("share");
+  $("#share").innerHTML = `<div class="card"><p style="margin-top:0">Your sessions can help improve JustGoUp's landing detection: false stops, missed landings.
+    This is everything that would be sent, and why. Nothing is sent until you click Send.</p>
+    <h2>What is sent, and why</h2>${d.fields.map(([f, why]) => `<div class="row"><span style="flex:0 0 38%">${esc(f)}</span><span class="label" style="flex:1">${esc(why)}</span></div>`).join("")}
+    <p>${esc(d.never[0])}<b style="color:var(--bad)">${d.never[1]}</b>${esc(d.never[2])}</p>
+    <h2>Your data: ${d.rows.length} session(s)</h2>
+    <div class="row label"><span>#</span><span>Watch family</span><span>Minutes</span><span>Attempts</span><span>Auto-stops</span><span>False stops</span><span>Caught impacts</span></div>
+    ${d.rows.map((r, n) => `<div class="row"><span>${n + 1}</span><span>${esc(r.family)}</span><span>${r.minutes}</span><span>${r.attempts}</span><span>${r.auto}</span><span>${r.false ?? "–"}</span><span>${r.caught ?? "–"}</span></div>`).join("")}
+    <p class="label">Exactly what is sent:</p><div class="log" style="max-height:300px;color:var(--text)">${esc(d.raw)}</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn2" onclick="leaveView()">Cancel</button>
+    <button class="btn" id="sendBtn" onclick="sendShare()">Send</button></div></div>`;
+}
+async function sendShare() {
+  $("#sendBtn").disabled = true;
+  const r = await api().share_send();
+  if (r) { $("#sendBtn").disabled = false; return info(r); }
+  await info("Sent. Thank you!"); leaveView();
+}
+
+/* ---- Edit sessions: the sessions waiting on the watch, a session's boulders and tries ---- */
+const EDIT = {sel: null, data: null, listKey: null, b: new Set(), t: new Set()};
+async function openEdit(sid) {
+  closeMenu();
+  const r = sid ? await api().edit_load_local(sid) : await api().edit_load(); if (r) return info(r);
+  EDIT.local = !!sid;
+  setTimeout(() => { if (view === "edit") $("#title").textContent = sid ? "Edit session" : "Edit sessions"; }, 0);
+  Object.assign(EDIT, {sel: null, data: null, listKey: null}); EDIT.b.clear(); EDIT.t.clear();
+  setView("edit");
+  $("#edit").innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin:0 0 14px"><p class="sub" id="estatus" style="margin:0;flex:1"></p>
+    <span id="etools2"></span></div><div class="ed"><div class="card slist" id="slist" style="height:620px;overflow:auto;padding:8px"></div>
+    <div class="card" id="epane" style="height:620px;overflow:auto"></div></div>
+    <p class="label" style="margin-top:10px">Select a boulder to change its grade, or two or more next to each other to merge them. Select tries to mark them Sent or Fell
+    or delete them (a "climb" that wasn't one), or one try to split its boulder in two there: that try starts the second boulder.
+    ${sid ? "Save keeps your corrections for this imported session on this computer: the dashboard and Export use them."
+          : "Save to watch writes your changes into the sessions on the watch. Until then they are kept on this computer; either way the next import uses them."}</p>`;
+  tickEdit();
+}
+async function tickEdit() {
+  const st = $("#estatus"); if (!st) return;
+  st.textContent = ST.edit ? ST.edit.status : "";
+  const l = await api().edit_list(), key = JSON.stringify(l.sessions);
+  if (key !== EDIT.listKey) {
+    EDIT.listKey = key;
+    $("#slist").innerHTML = l.sessions.map(x => `<div class="s ${x.id === EDIT.sel ? "on" : ""}" onclick="pickSession('${x.id}')">
+      <div style="font-weight:600">${esc(x.date)}</div><div class="label">${esc(x.place)} · ${x.tries} tries</div>
+      ${x.mark ? `<div class="label" style="color:${x.mark.startsWith("changed") ? "var(--send)" : "var(--good)"}">${esc(x.mark)}</div>` : ""}</div>`).join("");
+    if (EDIT.sel && l.sessions.some(x => x.id === EDIT.sel)) await pickSession(EDIT.sel, true);
+    else if (l.sessions.length) await pickSession(l.sessions[l.sessions.length - 1].id);
+    else $("#epane").innerHTML = `<p class="sub">${l.loading ? "Waiting for the watch…" : "Nothing to edit."}</p>`;
+  }
+  drawTools();
+}
+async function pickSession(id, keep) {
+  if (!keep) { EDIT.b.clear(); EDIT.t.clear(); }
+  EDIT.sel = id; EDIT.data = await api().edit_session(id);
+  document.querySelectorAll("#slist .s").forEach(el => el.classList.toggle("on", el.getAttribute("onclick").includes(id)));
+  drawPane();
+}
+const tryColour = r => r === "Flash" ? "background:rgba(85,170,85,.22);color:var(--good)" : r === "Sent" ? "background:rgba(170,85,0,.22);color:#d07a2a" : "background:var(--faint);color:var(--muted)";
+function drawPane() {
+  const d = EDIT.data;
+  $("#epane").innerHTML = `<div class="tools" id="tools"></div>` + d.boulders.map(b => `
+    <div class="bcard ${EDIT.b.has(b.pos) ? "on" : ""}" onclick="pickBoulder(event, ${b.pos})">
+      <b>Boulder ${b.pos + 1} · ${esc(b.grade)}</b>${b.project ? ` <span class="label">· ${esc(b.project)} project</span>` : ""}
+      <span class="label">· ${b.sent ? "sent" : "not sent"} · ${b.tries.length} ${b.tries.length === 1 ? "try" : "tries"}</span><div>
+      ${b.tries.map((t, n) => `<span class="chip ${EDIT.t.has(t.i) ? "on" : ""}" style="${tryColour(t.result)}" onclick="pickTry(event, ${t.i})"
+        title="Ended by ${esc(t.ended.toLowerCase())}">Try ${n + 1} · ${t.result} · ${Math.floor(t.climb / 60)}:${String(t.climb % 60).padStart(2, "0")}</span>`).join("")}</div></div>`).join("");
+  drawTools();
+}
+function pickBoulder(e, pos) { EDIT.t.clear(); EDIT.b.has(pos) ? EDIT.b.delete(pos) : EDIT.b.add(pos); drawPane(); }
+function pickTry(e, i) { e.stopPropagation(); EDIT.b.clear(); EDIT.t.has(i) ? EDIT.t.delete(i) : EDIT.t.add(i); drawPane(); }
+function drawTools() {
+  const el = $("#tools"); if (!el || !EDIT.data) return;
+  const d = EDIT.data, bs = [...EDIT.b].sort((x, y) => x - y), ts = [...EDIT.t], busy = ST.busy;
+  const onlyTries = ts.length && !bs.length, first = ts.length === 1 && !bs.length && d.boulders.some(b => b.tries[0].i === ts[0]);
+  const can = {grade: bs.length === 1 && !ts.length, sent: onlyTries, fell: onlyTries, merge: bs.length >= 2 && !ts.length,
+               split: ts.length === 1 && !bs.length && !first, delete: onlyTries, undo: d.edited, reset: d.edited};
+  const gname = can.grade ? d.boulders[bs[0]].grade + " ▾" : "Grade ▾";
+  const b = (id, label, ok, primary) => `<button class="${primary ? "btn" : "btn2"}" ${ok && !busy ? "" : "disabled"} onclick="act(event, '${id}')">${label}</button>`;
+  el.innerHTML = b("grade", gname, can.grade) + b("sent", "Sent", can.sent) + b("fell", "Fell", can.fell) + b("merge", "Merge boulders", can.merge)
+    + b("split", "Split boulder", can.split) + b("delete", "Delete try", can.delete);
+  const t2 = $("#etools2");
+  t2.innerHTML = b("undo", "Undo", can.undo) + " " + b("reset", "Reset session", can.reset) + " " + b("save", EDIT.local ? "Save" : "Save to watch", true, true);
+  t2.lastChild.disabled = busy || !EDIT.listKey || !EDIT.listKey.includes("changed, not saved");
+}
+async function act(e, what) {
+  e.stopPropagation();
+  const id = EDIT.sel, bs = [...EDIT.b].sort((x, y) => x - y), ts = [...EDIT.t].sort((x, y) => x - y);
+  if (what === "grade") return gradeMenu(e.target, bs[0]);
+  if (what === "save") { const r = await api().edit_save(); if (r) info(r); EDIT.listKey = null; tickEdit(); return; }
+  if (what === "reset" && !await modal("Undo all changes to this session?", [["Cancel", false], ["Reset session", true, true]])) return;
+  if (what === "merge" && bs.some((p, k) => k && p !== bs[k - 1] + 1))
+    return info("Only boulders next to each other can be merged: Garmin Connect shows each route as one stretch of time.");
+  const args = {sent: ts, fell: ts, delete: ts, merge: [bs[0], bs[bs.length - 1]], split: [ts[0]]}[what] || [];
+  const r = await api().edit_do(id, what, args);
+  if (r.error) return info(r.error);
+  EDIT.data = r;
+  if (what === "merge") { EDIT.b.clear(); EDIT.b.add(bs[0]); }
+  if (["split", "delete", "undo", "reset"].includes(what)) { EDIT.b.clear(); EDIT.t.clear(); }
+  drawPane(); EDIT.listKey = null; tickEdit();
+}
+function gradeMenu(btn, pos) {
+  closeMenu();
+  const m = document.createElement("div"), r = btn.getBoundingClientRect();
+  m.id = "gmenu"; m.className = "gmenu"; m.style.left = r.left + "px"; m.style.top = (r.bottom + window.scrollY + 4) + "px";
+  m.innerHTML = EDIT.data.grades.map(g => `<div>${esc(g)}</div>`).join("");
+  m.onclick = async ev => {
+    ev.stopPropagation(); const g = ev.target.textContent; m.remove();
+    const res = await api().edit_do(EDIT.sel, "grade", [pos, g]); if (res.error) return info(res.error);
+    EDIT.data = res; drawPane(); EDIT.listKey = null; tickEdit();
+  };
+  document.body.appendChild(m);
+}
+async function leaveView() {
+  if (view === "edit") {
+    const l = await api().edit_list();
+    if (l.unsaved && !ST.busy) {
+      const a = l.local
+        ? await modal("Save your corrections to this session before leaving?", [["Cancel", null], ["Don't save", "no"], ["Save", "yes", true]])
+        : await modal("Save your changes to the watch before leaving?\n\nIf not, they stay on this computer and the next import still uses them.",
+                      [["Cancel", null], ["Don't save", "no"], ["Save to watch", "yes", true]]);
+      if (a === null) return;
+      if (a === "yes") { const r = await api().edit_save(); if (r) return info(r); jobHidden = false; }
+    } else if (ST.busy && ST.job && ST.job.kind === "edit") api().cancel_wait();
+  }
+  setView("dash"); load();
+}
+
+/* ---- time range slider: snaps to a stop; only the chosen stop's label shows ---- */
+const STOPS = ["1 month", "3 months", "6 months", "1 year", "All"];
+const SL = {w: 330, pad: 16, at: 4, drag: null, y: 28};   /* y: the track, in the middle of the bar */
+const sx = i => SL.pad + i * (SL.w - 2 * SL.pad) / (STOPS.length - 1);
+function drawSlider() {
+  const x = SL.drag ?? sx(SL.at), lvl = css("--level");
+  const y = SL.y;
+  let h = `<svg width="${SL.w}" height="56">
+    <line x1="${sx(0)}" y1="${y}" x2="${sx(4)}" y2="${y}" stroke="${css("--faint")}" stroke-width="4" stroke-linecap="round"/>
+    <line x1="${sx(0)}" y1="${y}" x2="${x}" y2="${y}" stroke="${lvl}" stroke-width="4" stroke-linecap="round"/>`;
+  STOPS.forEach((_, i) => h += `<circle cx="${sx(i)}" cy="${y}" r="3" fill="${sx(i) <= x ? "#fff" : css("--muted")}"/>`);
+  h += `<circle cx="${x}" cy="${y}" r="9" fill="${lvl}" stroke="#fff" stroke-width="2"/>`;
+  if (SL.drag == null) {
+    const a = SL.at === 0 ? "start" : SL.at === 4 ? "end" : "middle", tx = SL.at === 0 ? x - 9 : SL.at === 4 ? x + 9 : x;
+    h += `<text x="${tx}" y="${y + 24}" text-anchor="${a}" font-size="12" font-weight="600" fill="${css("--text")}">${STOPS[SL.at]}</text>`;
+  }
+  $("#slider").innerHTML = h + "</svg>";
+}
+function nearest(x) { let b = 0; STOPS.forEach((_, i) => { if (Math.abs(sx(i) - x) < Math.abs(sx(b) - x)) b = i; }); return b; }
+function pick(i) { const c = i !== SL.at; SL.at = i; SL.drag = null; drawSlider(); if (c) { range = i; load(); } }
+(() => {
+  const el = $("#slider"), pos = e => Math.min(Math.max(e.clientX - el.getBoundingClientRect().left, sx(0)), sx(4));
+  el.addEventListener("pointerdown", e => { el.setPointerCapture(e.pointerId); SL.drag = pos(e); drawSlider(); });
+  el.addEventListener("pointermove", e => { if (SL.drag != null) { SL.drag = pos(e); drawSlider(); } });
+  el.addEventListener("pointerup", e => pick(nearest(pos(e))));
+  el.addEventListener("keydown", e => { if (e.key === "ArrowLeft") pick(Math.max(0, SL.at - 1)); if (e.key === "ArrowRight") pick(Math.min(4, SL.at + 1)); });
+  drawSlider();
+})();
+
+/* ---- small drawing helpers ---- */
+function ringSvg(frac, text, colour, size = 120) {
+  const r = size / 2 - 10, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac));
+  return `<svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${css("--faint")}" stroke-width="10"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${colour}" stroke-width="10" stroke-linecap="round"
+      stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size/2} ${size/2})"/>
+    <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-size="${size/5}" font-weight="600" fill="${css("--text")}">${esc(text)}</text></svg>`;
+}
+const T = name => (D.trends || []).find(t => t.name === name);
+function trendLine(t, unit = "") {
+  if (!t) return `<span class="trend same">not enough sessions to compare</span>`;
+  const arrow = {up: "▲", down: "▼", same: "▶"}[t.change];
+  const cls = t.better === true ? "up" : t.better === false ? "down" : "same";
+  const word = t.better === true ? "better" : t.better === false ? "worse" : t.change === "same" ? "about the same" : t.change === "up" ? "more" : "less";
+  const what = D.range === 4 ? `newer half ${esc(t.now)} · older half ${esc(t.before)}` : `was ${esc(t.before)}${unit}`;
+  return `<span class="trend ${cls}">${arrow} ${what}: ${word}</span>`;
+}
+
+/* ---- the page ---- */
+function render() {
+  const m = $("#main");
+  if (!D.has) {
+    $("#nav").style.visibility = "hidden";
+    m.innerHTML = `<div class="card empty"><h2>Import your first sessions</h2>
+      <p class="sub">Connect the watch and import JustGoUp's sessions: this page then shows how your climbing is going.</p>
+      <button class="btn" onclick="importWatch()">Import from watch</button></div>`;
+    return;
+  }
+  $("#nav").style.visibility = "visible";
+  const S = D.sessions, a = D.summary;
+  let h = "";
+  /* 1 · Whoop: three big scores */
+  const sr = T("Send rate"), lv = T("Your level"), tp = T("Tries per send");
+  const last = S.length ? S[S.length - 1] : null;
+  h += `<section id="overview"><p class="sub">${esc(D.trend_text)}.</p><div class="grid g3">`;
+  h += `<div class="card ring">${ringSvg((a ? a.rate : 0) / 100, (a ? a.rate : 0) + "%", css("--flash"))}<b>Send rate</b>${trendLine(sr)}</div>`;
+  const lg = last && last.level_g != null ? last.level_g : null;
+  h += `<div class="card ring">${ringSvg(lg != null ? (lg + 1) / D.grades : 0, last && last.level ? last.level : "–", css("--level"))}<b>Your level</b>${trendLine(lv)}</div>`;
+  const eff = a && a.tries ? a.sent / a.tries : 0;
+  h += `<div class="card ring">${ringSvg(eff, a && a.sent ? (a.tries / a.sent).toFixed(1) : "–", css("--send"))}<b>Tries per send</b>${trendLine(tp)}</div>`;
+  h += `</div>`;
+  /* 2 · Strava / Oura: level line and totals */
+  h += `<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline">
+      <div><div class="label">Your level, ${esc(D.label === "All" ? "since " + fmtDate(D.since, {day:"2-digit",month:"short",year:"numeric"}) : "last " + D.label.replace("1 ", ""))}</div>
+      <div class="big">${esc(last && last.level ? last.level : "–")}</div></div><div class="label">as JustGoUp calculates it: the hardest grade flashed twice in 10 sessions</div></div>
+      ${levelChart(S)}
+      <div class="grid g4" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+      ${[["Sessions", a ? a.sessions : 0], ["Boulders", a ? a.boulders : 0], ["Sent", a ? `${a.sent} <span class="label">(${a.rate} %)</span>` : 0],
+         ["Hardest send", a ? a.hardest : "–"]].map(([k, v]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v}</div></div>`).join("")}
+      </div></div></section>`;
+  /* 3 · Apple: trend badges */
+  h += `<section id="trends"><h2>Trends</h2><p class="sub">${esc(D.trend_text)}.</p>`;
+  h += D.trends.length ? `<div class="grid g2">${D.trends.map(trendTile).join("")}</div>`
+                       : `<div class="card"><p class="sub" style="margin:0">Not enough sessions to compare: trends need at least 2 sessions in each stretch. Try a longer time range.</p></div>`;
+  h += `</section>`;
+  /* 4 · climbing: pyramid, calendar, climb times */
+  h += `<section id="grades"><h2>Grades</h2><p class="sub">Your grade pyramid and your climbing days.</p><div class="grid g2">
+    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent after falls</span><span><i style="background:var(--fell)"></i>Not sent</span></div>${pyramidChart(D.pyramid)}</div>
+    <div class="card" style="display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Climbing days · darker: more boulders sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></div>
+    <div class="card" style="margin-top:14px"><div class="label">Climb time per try · box: the middle half, line: the median, whiskers: 10 % to 90 % · number: tries</div>${spreadChart(D.spreads)}</div></section>`;
+  /* heart rate */
+  h += `<section id="heart"><h2>Heart rate</h2><p class="sub">Minutes in each zone, from your highest recorded heart rate (${D.max_hr || "–"} bpm): zone 1 from 50 %, 2 from 60 %, 3 from 70 %, 4 from 80 %, 5 from 90 %.</p>
+    <div class="card"><div class="legend">${[1,2,3,4,5].map(z => `<span><i style="background:var(--z${z})"></i>Zone ${z}</span>`).join("")}<span><i style="background:var(--z5);height:2px;width:14px"></i>Average heart rate</span></div>
+    <div class="scroll" id="hrscroll">${hrChart(S)}</div></div></section>`;
+  /* records and milestones */
+  h += `<section id="records"><h2>Records</h2><p class="sub">From every session, whatever the time range.</p><div class="grid g2">
+    <div class="card">${D.records.map(r => `<div class="row"><span>${esc(r.name)}</span><span><b>${esc(r.value)}</b> <span class="label">${fmtDate(r.date, {day:"2-digit",month:"short",year:"numeric"})}</span></span></div>`).join("")}</div>
+    <div class="card"><div class="label" style="margin-bottom:6px">Milestones: each new hardest grade</div>${D.milestones.map(x => `<div class="row"><span>${esc(x.text)}</span><span class="label">${fmtDate(x.date, {day:"2-digit",month:"short",year:"numeric"})}</span></div>`).join("")}</div></div></section>`;
+  /* projects */
+  h += `<section id="projects"><h2>Projects</h2><p class="sub">A project's tries linked across sessions (JustGoUp 1.0.7 or newer: mark a boulder as a project in the watch's Projects menu).</p>`;
+  h += D.projects.length ? `<div class="grid g3">${D.projects.map(projectCard).join("")}</div>` : `<div class="card"><p class="sub" style="margin:0">No projects yet.</p></div>`;
+  h += `</section>`;
+  /* sessions: stacked bars, then a card per session */
+  h += `<section id="sessions"><h2>Sessions</h2><p class="sub">Each session's tries. Click a session for its details.</p>
+    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent after falls</span><span><i style="background:var(--fell)"></i>Fell</span></div>
+    <div class="scroll" id="barscroll">${triesChart(S)}</div></div>
+    <div class="card" style="margin-top:14px;padding:12px"><div class="label" style="margin:0 4px 8px">${S.length} session(s), newest first</div>
+    <div class="grid" style="height:520px;overflow-y:auto;padding:2px 4px;align-content:start">${S.slice().reverse().map(sessionCard).join("") || `<p class="sub">No sessions in this time range.</p>`}</div></div></section>`;
+  m.innerHTML = h;
+  for (const id of ["#barscroll", "#hrscroll"]) { const el = $(id); if (el) el.scrollLeft = el.scrollWidth; }
+  drawCalendar();
+}
+
+const SLOT = 72;                                       /* px per session; more than 10 scroll */
+function slotW(n) { const w = Math.max(600, ($("#main").clientWidth || 1000) - 90); return n > 10 ? SLOT : w / Math.max(n, 1); }
+
+function levelChart(S) {
+  const pts = S.map((s, i) => [i, s.level_g]).filter(p => p[1] != null);
+  if (pts.length < 2) return `<p class="sub">Your level shows here after a few sessions with flashes.</p>`;
+  const w = 1000, ht = 120, lo = Math.min(...pts.map(p => p[1])) - 1, hi = Math.max(...pts.map(p => p[1])) + 1;
+  const X = i => 10 + i * (w - 20) / Math.max(S.length - 1, 1), Y = g => ht - 14 - (ht - 34) * (g - lo) / (hi - lo);
+  let d = `M${X(pts[0][0])} ${Y(pts[0][1])}`;
+  for (let k = 1; k < pts.length; k++) {                 /* smooth: horizontal tangents */
+    const [i0, g0] = pts[k - 1], [i1, g1] = pts[k], mx = (X(i0) + X(i1)) / 2;
+    d += ` C${mx} ${Y(g0)} ${mx} ${Y(g1)} ${X(i1)} ${Y(g1)}`;
+  }
+  const lvl = css("--level"); let labels = "", lastName = null;
+  pts.forEach(([i, g]) => { const n = S[i].level; if (n !== lastName) { labels += `<text x="${X(i)}" y="${Y(g) - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="${lvl}">${esc(n)}</text>`; lastName = n; } });
+  return `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" preserveAspectRatio="none" style="overflow:visible;margin-top:6px">
+    <path d="${d} L${X(pts[pts.length-1][0])} ${ht} L${X(pts[0][0])} ${ht} Z" fill="${lvl}" opacity=".10"/>
+    <path d="${d}" fill="none" stroke="${lvl}" stroke-width="3" vector-effect="non-scaling-stroke"/>
+    <circle cx="${X(pts[pts.length-1][0])}" cy="${Y(pts[pts.length-1][1])}" r="5" fill="${lvl}"/>${labels}</svg>`;
+}
+
+function triesChart(S) {
+  if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
+  const sw = slotW(S.length), ht = 210, base = ht - 26, room = base - 22, top = Math.max(...S.map(s => s.tries), 1), bw = Math.min(34, sw * .55);
+  let h = `<svg width="${sw * S.length}" height="${ht}">`;
+  S.forEach((s, i) => {
+    let y = base; const x = i * sw + sw / 2 - bw / 2;
+    for (const [k, c] of [["flashed", "--flash"], ["sent_late", "--send"], ["fell", "--fell"]]) {
+      const hh = room * s[k] / top; if (hh > 0) h += `<rect x="${x}" y="${y - hh}" width="${bw}" height="${hh}" rx="3" fill="${css(c)}"/>`; y -= hh;
+    }
+    h += `<text x="${x + bw/2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${s.tries}</text>
+          <text x="${x + bw/2}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
+  });
+  return h + "</svg>";
+}
+
+function sessionCard(s) {
+  const colour = s.flashed ? "var(--flash)" : s.sent ? "var(--send)" : "var(--fell)", r = s.hr;
+  const det = [["Send rate", s.rate + " %"], ["Flashed", s.flashed], ["Hardest flash", s.flash_grade], ["Your level after it", s.level || "–"],
+    ["Average heart rate", r && r.avg ? r.avg + " bpm" : "–"], ["Max heart rate", r && r.max ? r.max + " bpm" : "–"],
+    ["Drop in 60 s after a try", r && r.recovery != null ? r.recovery + " bpm" : "–"],
+    ["Aerobic / anaerobic", r && (r.ae != null || r.an != null) ? `${r.ae ?? "–"} / ${r.an ?? "–"}` : "–"],
+    ["Body Battery", r && (r.bb[0] != null || r.bb[1] != null) ? `${r.bb[0] ?? "–"} → ${r.bb[1] ?? "–"}` : "–"]];
+  return `<div class="card" onclick="this.classList.toggle('open')"><div class="session"><div class="stripe" style="background:${colour}"></div>
+    <div style="flex:1"><div style="font-weight:600">${fmtDate(s.date, {weekday:"short",day:"2-digit",month:"short",year:"numeric"})} · ${esc(s.place || "no place")}</div>
+    <div class="label">${s.boulders} boulders · ${s.sent} sent · ${s.tries} tries · hardest ${esc(s.hardest)} · ${s.minutes} min</div></div>
+    <span class="label">▾</span></div>
+    <div class="details grid g3">${det.map(([k, v]) => `<div><div class="label">${k}</div><div style="font-weight:600">${esc(v)}</div></div>`).join("")}
+      <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn2" onclick="event.stopPropagation();openEdit('${s.id}')">Edit session</button></div></div></div>`;
+}
+
+function trendTile(t) {
+  const arrow = {up: "↑", down: "↓", same: "→"}[t.change];
+  const bg = t.better === true ? "var(--good-bg)" : t.better === false ? "var(--bad-bg)" : "var(--faint)";
+  const fg = t.better === true ? "var(--good)" : t.better === false ? "var(--bad)" : "var(--muted)";
+  return `<div class="card tile"><div class="badge" style="background:${bg};color:${fg}">${arrow}</div>
+    <div><div class="label">${esc(t.name)}</div><div style="font-size:22px;font-weight:600">${esc(t.now)} <span class="label">was ${esc(t.before)}</span></div></div></div>`;
+}
+
+function pyramidChart(P) {
+  if (!P.length) return `<p class="sub">No sessions in this time range.</p>`;
+  const w = 480, rh = 26, ht = P.length * rh + 6, widest = Math.max(...P.map(r => r.flashed + r.sent + r.not_sent), 1), room = w - 50 - 60, mid = 50 + room / 2;
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}">`;
+  P.forEach((r, i) => {
+    const y = 3 + i * rh, tot = r.flashed + r.sent + r.not_sent; let x = mid - room * tot / widest / 2;
+    h += `<text x="40" y="${y + 15}" text-anchor="end" font-size="12" font-weight="600" fill="${css("--text")}">${esc(r.grade)}</text>`;
+    for (const [k, c] of [["flashed", "--flash"], ["sent", "--send"], ["not_sent", "--fell"]]) {
+      const ww = room * r[k] / widest; if (ww > 0) h += `<rect x="${x}" y="${y}" width="${ww}" height="${rh - 6}" fill="${css(c)}"/>`; x += ww;
+    }
+    h += `<text x="${x + 6}" y="${y + 14}" font-size="11" fill="${css("--muted")}">${r.flashed + r.sent}/${tot}</text>`;
+  });
+  return h + "</svg>";
+}
+
+function drawCalendar() {
+  const el = $("#cal"); if (!el) return;
+  el.innerHTML = calendar(D.sessions, el.clientWidth, el.clientHeight);
+}
+function calendar(S, W, H) {
+  if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
+  const sent = {}; S.forEach(s => sent[s.date] = (sent[s.date] || 0) + s.sent);
+  const end = new Date(D.today + "T12:00:00"), start = new Date(S[0].date + "T12:00:00");
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));  /* the Monday before */
+  const weeks = Math.floor((end - start) / 864e5 / 7) + 1, g = 4, maxS = Math.max(...Object.values(sent), 1);
+  /* cells fill the card: cw wide, c high (never under 10 px; more weeks than fit: it scrolls) */
+  const cw = Math.max(10, (W - 34) / weeks - g), c = Math.max(10, (H - 20) / 7 - g);
+  let h = `<div class="scroll"><svg width="${Math.max(W, weeks * (cw + g) + 34)}" height="${7 * (c + g) + 20}">`;
+  ["Mon", "", "Wed", "", "Fri", "", "Sun"].forEach((d, r) => d && (h += `<text x="0" y="${r * (c + g) + c / 2 + 4}" font-size="11" fill="${css("--muted")}">${d}</text>`));
+  let lastMonth = -1;
+  for (let w = 0; w < weeks; w++) for (let r = 0; r < 7; r++) {
+    const d = new Date(start); d.setDate(start.getDate() + w * 7 + r); if (d > end) continue;
+    const iso = d.toISOString().slice(0, 10), v = sent[iso];
+    const fill = v == null ? css("--faint") : `rgba(85,170,85,${(.35 + .65 * v / maxS).toFixed(2)})`;
+    h += `<rect x="${34 + w * (cw + g)}" y="${r * (c + g)}" width="${cw}" height="${c}" rx="${Math.max(3, Math.min(cw, c) / 6)}" fill="${fill}"><title>${fmtDate(iso, {day:"2-digit",month:"short"})}${v != null ? ": " + v + " sent" : ""}</title></rect>`;
+    if (r === 0 && d.getMonth() !== lastMonth) { lastMonth = d.getMonth(); h += `<text x="${34 + w * (cw + g)}" y="${7 * (c + g) + 14}" font-size="11" fill="${css("--muted")}">${d.toLocaleDateString("en-GB", {month:"short"})}</text>`; }
+  }
+  return h + "</svg></div>";
+}
+
+function spreadChart(B) {
+  if (!B.length) return `<p class="sub">No sessions in this time range.</p>`;
+  const w = 1000, ht = 230, left = 46, base = ht - 40, room = base - 12;
+  let top = Math.max(...B.map(b => b.high), 1); const step = top <= 150 ? 30 : top <= 300 ? 60 : 120; top = (Math.floor(top / step) + 1) * step;
+  const Y = v => base - room * Math.min(v, top) / top, sw = (w - left - 10) / B.length, bw = Math.min(36, sw * .45);
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}">`;
+  for (let t = 0; t <= top; t += step) h += `<line x1="${left}" y1="${Y(t)}" x2="${w}" y2="${Y(t)}" stroke="${css("--line")}"/><text x="${left - 8}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}</text>`;
+  B.forEach((b, i) => {
+    const x = left + i * sw + sw / 2;
+    h += `<line x1="${x}" y1="${Y(b.low)}" x2="${x}" y2="${Y(b.high)}" stroke="${css("--muted")}"/>
+      <rect x="${x - bw/2}" y="${Y(b.q3)}" width="${bw}" height="${Math.max(2, Y(b.q1) - Y(b.q3))}" rx="4" fill="${css("--fell")}"/>
+      <line x1="${x - bw/2}" y1="${Y(b.median)}" x2="${x + bw/2}" y2="${Y(b.median)}" stroke="${css("--send")}" stroke-width="3"/>
+      <text x="${x}" y="${base + 18}" text-anchor="middle" font-size="12" font-weight="600" fill="${css("--text")}">${esc(b.grade)}</text>
+      <text x="${x}" y="${base + 33}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${b.n}</text>`;
+  });
+  return h + "</svg>";
+}
+
+function hrChart(S) {
+  const rows = S.filter(s => s.hr);
+  if (!rows.length) return `<p class="sub">No heart-rate data in this time range.</p>`;
+  const sw = slotW(rows.length), ht = 240, band = 60, base = ht - 26, room = base - band - 20;
+  const tall = Math.max(...rows.map(s => s.hr.zones.reduce((a, b) => a + b, 0)), 1), bw = Math.min(34, sw * .55);
+  const avgs = rows.map(s => s.hr.avg).filter(Boolean), lo = Math.min(...avgs) - 5, hi = Math.max(...avgs) + 5;
+  const Y = v => band - 12 - (band - 32) * (v - lo) / (hi - lo), red = css("--z5");
+  let h = `<svg width="${sw * rows.length}" height="${ht}">`, pts = [];
+  rows.forEach((s, i) => {
+    const x = i * sw + sw / 2; let y = base, tot = 0;
+    s.hr.zones.forEach((m, z) => { const hh = room * m / tall; tot += m; if (hh > 0) h += `<rect x="${x - bw/2}" y="${y - hh}" width="${bw}" height="${hh}" fill="${css("--z" + (z + 1))}"/>`; y -= hh; });
+    h += `<text x="${x}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${tot} min</text>
+          <text x="${x}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
+    if (s.hr.avg) pts.push([x, Y(s.hr.avg), s.hr.avg]);
+  });
+  if (pts.length > 1) h += `<polyline points="${pts.map(p => p[0] + "," + p[1]).join(" ")}" fill="none" stroke="${red}" stroke-width="2" stroke-dasharray="2 4"/>`;
+  pts.forEach(([x, y, v]) => h += `<circle cx="${x}" cy="${y}" r="3.5" fill="${red}"/><text x="${x}" y="${y - 9}" text-anchor="middle" font-size="11" font-weight="600" fill="${red}">${v}</text>`);
+  return h + "</svg>";
+}
+
+function projectCard(p) {
+  const done = p.sent != null;
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(p.colour)} project</b>
+    <span class="label" style="padding:2px 10px;border-radius:999px;background:${done ? "var(--good-bg)" : "var(--faint)"};color:${done ? "var(--good)" : "var(--muted)"}">${done ? "Sent" : "Open"}</span></div>
+    <div class="label">${esc(p.place)} · ${esc(p.grade)}</div>
+    <div class="grid g3" style="margin-top:12px"><div><div class="label">Tries</div><div class="big" style="font-size:22px">${p.tries}</div></div>
+    <div><div class="label">Days</div><div class="big" style="font-size:22px">${p.days.length}</div></div>
+    <div><div class="label">${done ? "Sent on" : "Since"}</div><div style="font-weight:600;margin-top:4px">${fmtDate(done ? p.sent : p.first)}</div></div></div></div>`;
+}
+window.addEventListener("resize", () => D && render());
+</script>
+</body>
+</html>

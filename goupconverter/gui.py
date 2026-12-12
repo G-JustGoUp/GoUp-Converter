@@ -4,6 +4,7 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 import tkinter.font as tkfont
 from pathlib import Path
@@ -20,9 +21,10 @@ from .theme import BG, FG, FIELD, HINT_BG, MUTED, RED, SELECT
 HINTS = {
     "Import from watch": "Takes the new sessions from the connected watch, builds each one\n"
                          "with one route per boulder and copies it back to the watch.\n"
-                         "Sync the watch afterwards to send them to Garmin Connect.",
+                         "Sync the watch afterwards to send them to Garmin Connect.\n"
+                         "Needs the watch connected.",
     "Edit sessions": "Correct sessions before they go to Garmin Connect: a boulder's grade,\n"
-                     "Sent or Fell, or a boulder that was split in two.",
+                     "Sent or Fell, or a boulder that was split in two. Needs the watch connected.",
     "Show activities": "Opens the folder with a copy of every activity file built so far.",
     "Export": "Saves the sessions not exported yet as a CSV file\n"
               "(one row per attempt) and a JSON file.",
@@ -76,6 +78,8 @@ class App:
             pass
         self.q = queue.Queue()
         self.edit_busy = False                                    # the watch is being read
+        self.editor = None
+        self.attached = None                                      # a watch on USB (None: can't tell)
         tk.Label(root, text="GoUp Converter", font=("Helvetica", 18, "bold"), bg=BG, fg=FG).pack(pady=(14, 2))
         tk.Label(root, text=STEPS, justify="left", bg=BG, fg=FG).pack(padx=16, pady=6, anchor="w")
         row = tk.Frame(root, bg=BG)
@@ -88,7 +92,7 @@ class App:
         for col, (text, command, weight) in enumerate(buttons):
             b = tk.Button(row, text=text, command=command, **({"font": bold} if weight == "bold" else {}))
             b.grid(row=0, column=col, padx=4, sticky="ew")
-            row.grid_columnconfigure(col, uniform="main")             # all four the same width
+            row.grid_columnconfigure(col, uniform="main")             # all the same width
             Hint(b, HINTS[text])
             if col == 0:
                 self.button = b
@@ -106,6 +110,7 @@ class App:
         root.after(100, self.poll)
         updater.clean_old()
         threading.Thread(target=self.check_update, daemon=True).start()
+        threading.Thread(target=self.watch_usb, daemon=True).start()
 
     # updates ---------------------------------------------------------------
     def check_update(self):
@@ -157,8 +162,7 @@ class App:
         while not self.q.empty():
             item = self.q.get()
             if item is None:
-                self.button.config(state="normal")
-                self.edit_button.config(state="normal")
+                self.edit_state()
                 if self.update_info:
                     self.update_button.config(state="normal")
                 continue
@@ -167,6 +171,10 @@ class App:
                 if kind == "quit":
                     self.root.destroy()
                     return
+                if kind == "watch":
+                    self.attached = info
+                    self.edit_state()
+                    continue
                 self.update_info = info
                 self.update_button.config(text=f"Update to {info['version']}")
                 self.update_button.pack(side="left", padx=8)
@@ -177,12 +185,34 @@ class App:
             self.out.config(state="disabled")
         self.root.after(100, self.poll)
 
+    def watch_usb(self):
+        """Every 2 s: is a watch plugged in? Import and Edit sessions need one."""
+        last = "unset"
+        while True:
+            now = self.attached if self.edit_busy else core.watch_attached()
+            if now != last:
+                self.q.put(("watch", now))
+                last = now
+            time.sleep(2)
+
+    def edit_state(self):
+        """Import and Edit sessions need a watch on USB and nothing else using it."""
+        on = "normal" if self.attached is not False and not self.edit_busy else "disabled"
+        self.button.config(state=on)
+        self.edit_button.config(state=on)
+
     def open_editor(self):
+        if self.editor and not self.editor.closed:              # already open: bring it forward
+            self.editor.w.deiconify()
+            self.editor.w.lift()
+            self.editor.w.focus_force()
+            return
         if self.edit_busy:
+            self.log("The watch is busy (an import, or a window that was just closed). Try again in a few seconds.")
             return
         self.edit_busy = True                                     # one program at a time on the watch
         self.button.config(state="disabled")
-        editor.EditWindow(self)
+        self.editor = editor.EditWindow(self)
         self.watch_free()
 
     def watch_free(self):
@@ -190,10 +220,10 @@ class App:
         if self.edit_busy:
             self.root.after(300, self.watch_free)
         else:
-            self.button.config(state="normal")
+            self.edit_state()
 
     def start(self):
-        if self.edit_busy:
+        if self.edit_busy or self.attached is False:
             return
         self.edit_busy = True
         self.edit_button.config(state="disabled")

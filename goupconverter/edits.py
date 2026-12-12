@@ -1,10 +1,13 @@
 """Corrections to sessions still on the watch: a boulder's grade, an attempt's
-Sent / Fell, and merging boulders climbed one after the other into one.
+Sent / Fell, merging boulders climbed one after the other into one, splitting a
+boulder in two, and deleting a try that wasn't one.
 
-The watch's data is never changed: edits are kept on this computer
-(edits.json in the data folder) and applied when the session is imported.
-Each edit is a step, so it can be undone; Reset goes back to the session as
-the watch recorded it.
+Edits are kept on this computer (edits.json in the data folder): applied
+when the session is imported, and written into the watch's settings file with
+Save to watch. Each edit is a step, so it can be undone, also after saving;
+Reset goes back to the session as the watch recorded it. A record: {"orig":
+attempts as recorded, "steps": [attempts after each edit], "saved": attempts
+last written to the watch}.
 
 An attempt in a session line: start, climb, end, grade index, result (F Flash,
 S Sent, X Fell), ended by, landing g, HR recovery, boulder number, then motion,
@@ -43,14 +46,33 @@ def join(parts, attempts):
     return "|".join(parts)
 
 
+def _ours(e, text):
+    """The record e is about this data: as recorded, or as saved to the watch."""
+    return bool(e) and text in (e["orig"], e.get("saved"))
+
+
 def current(state, line):
     """The line with this session's edits, or the line itself."""
     parts, _ = split(line)
     e = load(state).get(parts[1])
-    if not e or not e["steps"] or e["orig"] != parts[3]:      # nothing edited, or edits for other data
+    if not _ours(e, parts[3]):                               # nothing edited, or edits for other data
         return line
-    parts[3] = e["steps"][-1]
+    parts[3] = e["steps"][-1] if e["steps"] else e["orig"]
     return "|".join(parts)
+
+
+def unsaved(state, line):
+    """The session (line as the watch has it) has changes not written to the watch."""
+    return current(state, line) != line
+
+
+def mark_saved(state, line, new_line):
+    """new_line was written to the watch in place of line."""
+    all_edits = load(state)
+    e = all_edits.get(split(line)[0][1])
+    if _ours(e, split(line)[0][3]):
+        e["saved"] = split(new_line)[0][3]
+        _save(state, all_edits)
 
 
 def edited(state, sid):
@@ -63,7 +85,7 @@ def _push(state, line, new_attempts):
     parts, _ = split(line)
     all_edits = load(state)
     e = all_edits.get(parts[1])
-    if not e or e["orig"] != parts[3]:
+    if not _ours(e, parts[3]):
         e = all_edits[parts[1]] = {"orig": parts[3], "steps": []}
     now = e["steps"][-1] if e["steps"] else e["orig"]
     text = ";".join(",".join(a) for a in new_attempts)
@@ -82,7 +104,11 @@ def undo(state, sid):
 
 def reset(state, sid):
     all_edits = load(state)
-    if all_edits.pop(sid, None) is not None:
+    e = all_edits.get(sid)
+    if e and e.get("saved") not in (None, e["orig"]):     # saved: keep the original, to write it back
+        e["steps"] = []
+        _save(state, all_edits)
+    elif all_edits.pop(sid, None) is not None:
         _save(state, all_edits)
 
 
@@ -145,6 +171,48 @@ def merge(attempts, first_pos, last_pos):
             if attempts[i][BOULDER].isdigit():
                 attempts[i][BOULDER] = str(int(attempts[i][BOULDER]) - gone)
     _flash_rule(attempts, idx)
+    return attempts
+
+
+def delete(attempts, chosen):
+    """Removes the tries chosen (e.g. a "climb" logged while walking). A boulder left with
+    no tries goes, and the boulders after it are renumbered."""
+    if len(set(chosen)) >= len(attempts):
+        raise ValueError("a session needs at least one try; to drop the whole session, delete it on the watch")
+    attempts, chosen = [list(a) for a in attempts], set(chosen)
+    gone, out = 0, []
+    for _, ix in boulders(attempts):
+        left = [attempts[i] for i in ix if i not in chosen]
+        if not left:
+            gone += 1
+            continue
+        for a in left:
+            if a[BOULDER].isdigit():
+                a[BOULDER] = str(int(a[BOULDER]) - gone)
+        _flash_rule(left, range(len(left)))          # a deleted first try: the next one may be a Flash
+        out.extend(left)
+    return out
+
+
+def split_boulder(attempts, at):
+    """The boulder of try at becomes two: the tries before it, and from it on (a new
+    boulder, same grade). The boulders after it are renumbered."""
+    attempts = [list(a) for a in attempts]
+    for pos, (number, ix) in enumerate(boulders(attempts)):
+        if at in ix:
+            break
+    else:
+        raise ValueError("pick a try")
+    if at == ix[0]:
+        raise ValueError("pick the first try of the second boulder: the boulder is split before it")
+    if not number.isdigit():
+        raise ValueError("this session is too old to split boulders")
+    for i in range(at, len(attempts)):
+        attempts[i][BOULDER] = str(int(attempts[i][BOULDER]) + 1)
+    first = [i for i in ix if i < at]
+    second = [i for i in ix if i >= at]
+    _flash_rule(attempts, first)
+    _flash_rule(attempts, second)
     return attempts
 
 

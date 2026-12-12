@@ -1,0 +1,341 @@
+"""The app's one window: the dashboard (dashboard.html) in a native window (pywebview:
+WebKit on macOS, Edge WebView2 on Windows), with everything the converter does: import
+from the watch, Edit sessions, Export, Show activities, Help make it better, updates.
+
+The page calls Api's methods (window.pywebview.api.<name>()) and polls state() about
+once a second: the watch on USB, the job running (an import, reading or saving for Edit
+sessions, an update) with its log, a newer version, and a stamp that changes when the
+imported sessions change. One job uses the watch at a time."""
+import datetime
+import json
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+from . import __version__, core, edits, export, progress, sessions, share, updater
+
+
+def grade_names(line, circuits):
+    head = line.split("|")[2].split(",") if line.count("|") >= 2 else []
+    scale = int(head[15]) if len(head) > 15 and head[15].isdigit() else 0
+    return list(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else circuits)
+
+
+def open_folder(d):
+    d.mkdir(parents=True, exist_ok=True)
+    subprocess.Popen(["explorer" if sys.platform == "win32" else "open", str(d)])
+
+
+class Api:
+    def __init__(self):
+        self._window = None
+        self._attached = None                 # a watch on USB (None: can't tell)
+        self._job = None                      # {"kind", "lines", "done", "error"}
+        self._lock = threading.Lock()
+        self._stop = False                    # asks a job waiting for the watch to give up
+        self._update_info = None
+        self._ed = {"found": [], "circuits": [], "status": "", "loading": False, "local": False}
+        threading.Thread(target=self._watch_usb, daemon=True).start()
+        threading.Thread(target=self._check_update, daemon=True).start()
+        updater.clean_old()
+
+    # ---- background --------------------------------------------------------------------
+    def _watch_usb(self):
+        while True:
+            if not self._busy():
+                self._attached = core.watch_attached()
+            time.sleep(2)
+
+    def _check_update(self):
+        try:
+            self._update_info = updater.check()
+        except Exception:
+            pass                             # offline or GitHub unreachable: try next start
+
+    def _busy(self):
+        return bool(self._job and not self._job["done"])
+
+    def _run(self, kind, work):
+        """Starts work(log) as the one job; False if another job is running."""
+        with self._lock:
+            if self._busy():
+                return False
+            self._stop = False
+            self._job = {"kind": kind, "lines": [], "done": False, "error": None}
+        job = self._job
+
+        def go():
+            try:
+                work(lambda text: job["lines"].append(str(text)))
+            except Exception as e:
+                job["error"] = str(e)
+                job["lines"].append(f"Problem: {e}")
+            finally:
+                job["done"] = True
+        threading.Thread(target=go, daemon=True).start()
+        return True
+
+    # ---- what the page polls -----------------------------------------------------------
+    def state(self, since=0):
+        j = self._job
+        job = dict(j, lines=j["lines"][int(since):], total=len(j["lines"])) if j else None
+        return {"watch": self._attached, "busy": self._busy(), "job": job, "stamp": self.stamp(),
+                "update": self._update_info and self._update_info["version"], "version": __version__,
+                "edit": {"status": self._ed["status"], "loading": self._ed["loading"]}}
+
+    def stamp(self):
+        """Changes whenever sessions are imported or corrected."""
+        state = core.data_dir()
+        files = list((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []
+        return f"{len(files)}:{max((f.stat().st_mtime for f in files), default=0)}"
+
+    def data(self, i):
+        return progress.dashboard_data(int(i))
+
+    # ---- import ------------------------------------------------------------------------
+    def start_import(self):
+        if self._attached is False:
+            return "No watch connected: connect it by USB first."
+
+        def work(log):
+            watch = None
+            try:
+                log("Connecting to the watch...")
+                watch = core.open_watch(log=log, stop=lambda: self._stop)
+                core.run(watch, log=log)
+            finally:
+                if watch:
+                    watch.close()
+        return "" if self._run("import", work) else "The watch is busy: wait for the current job to finish."
+
+    def cancel_wait(self):
+        """Stops a job that is still waiting for the watch (nothing has been read or written)."""
+        self._stop = True
+
+    # ---- Edit sessions -----------------------------------------------------------------
+    def edit_load(self):
+        if self._attached is False:
+            return "No watch connected: connect it by USB first."
+        self._ed.update(found=[], loading=True, local=False, status="Reading the sessions on the watch...")
+
+        def work(log):
+            watch = None
+            try:
+                watch = core.open_watch(log=lambda t: (log(t), self._ed.update(status=t)), stop=lambda: self._stop)
+                self._read_found(watch)
+            except Exception as e:
+                self._ed["status"] = f"Couldn't read the watch: {e}"
+                raise
+            finally:
+                self._ed["loading"] = False
+                if watch:
+                    watch.close()
+        if not self._run("edit", work):
+            self._ed["loading"] = False
+            return "The watch is busy: wait for the current job to finish."
+        return ""
+
+    def edit_load_local(self, sid):
+        """An imported session (no longer on the watch), corrected on this computer: the
+        dashboard, Export and sharing use the corrected version; Garmin Connect keeps the
+        activity it already has."""
+        f = core.data_dir() / "sessions" / f"{sid}.json"
+        rec = json.loads(f.read_text())
+        s = sessions.parse_line(rec["line"], rec.get("circuits"))
+        s["watch_line"] = rec["line"]
+        self._ed.update(found=[s], circuits=rec.get("circuits") or [], loading=False, local=True,
+                        status="An imported session: Save keeps your corrections on this computer (dashboard, Export). "
+                               "Garmin Connect keeps the activity it already has.")
+        return ""
+
+    def _save_local(self):
+        state = core.data_dir()
+        n = 0
+        for s in self._ed["found"]:
+            want = edits.current(state, s["watch_line"])
+            if want == s["watch_line"]:
+                continue
+            f = state / "sessions" / f"{s['id']}.json"
+            rec = json.loads(f.read_text())
+            rec["line"] = want
+            f.write_text(json.dumps(rec))
+            edits.mark_saved(state, s["watch_line"], want)
+            s["watch_line"] = want
+            n += 1
+        self._ed["status"] = "Saved on this computer." if n else "Nothing to save."
+        return ""
+
+    def _read_found(self, watch):
+        _, settings = core.read_watch(watch)
+        done = core.imported_ids()
+        self._ed["found"] = [s for s in core.sessions_in(settings) if s["id"] not in done]
+        self._ed["circuits"] = core.circuits_of(settings)
+        n = len(self._ed["found"])
+        self._ed["status"] = (f"{n} session(s) waiting on the watch." if n else
+                             "No sessions waiting on the watch: there is nothing to edit.")
+
+    def _watch_line(self, sid):
+        return next(s["watch_line"] for s in self._ed["found"] if s["id"] == sid)
+
+    def edit_list(self):
+        state = core.data_dir()
+        out = []
+        for s in self._ed["found"]:
+            t = datetime.datetime.fromtimestamp(s["start"] + s["tz"], datetime.timezone.utc)
+            out.append({"id": s["id"], "date": f"{t:%a %d %b %H:%M}", "place": s["place"] or "no place",
+                        "tries": len(s["attempts"]),
+                        "mark": "changed, not saved" if edits.unsaved(state, s["watch_line"]) else
+                                "edited, saved" if edits.edited(state, s["id"]) else ""})
+        return {"sessions": out, "status": self._ed["status"], "loading": self._ed["loading"],
+                "local": self._ed.get("local", False),
+                "unsaved": any(x["mark"] == "changed, not saved" for x in out)}
+
+    def edit_session(self, sid):
+        state, raw = core.data_dir(), self._watch_line(sid)
+        s = sessions.parse_line(edits.current(state, raw), self._ed["circuits"])
+        _, fields = edits.split(s["line"])
+        att, boulders = s["attempts"], []
+        for pos, (_, idx) in enumerate(edits.boulders(fields)):
+            proj = att[idx[0]]["project"]
+            boulders.append({"pos": pos, "grade": att[idx[0]]["grade"], "project": proj and proj["colour"],
+                             "sent": any(att[i]["result"] != "Fell" for i in idx),
+                             "tries": [{"i": i, "result": att[i]["result"], "ended": att[i]["ended_by"],
+                                        "climb": round(att[i]["climb_ms"] / 1000)} for i in idx]})
+        return {"id": sid, "boulders": boulders, "grades": grade_names(s["line"], self._ed["circuits"]),
+                "edited": edits.edited(state, sid), "unsaved": edits.unsaved(state, raw)}
+
+    def edit_do(self, sid, action, args):
+        """action: grade (boulder position, grade name), sent / fell / delete (try indexes),
+        merge (first and last boulder position), split (try index), undo, reset."""
+        state, raw = core.data_dir(), self._watch_line(sid)
+        try:
+            if action == "undo":
+                edits.undo(state, sid)
+            elif action == "reset":
+                edits.reset(state, sid)
+            elif action == "grade":
+                names = grade_names(edits.current(state, raw), self._ed["circuits"])
+                edits.apply(state, raw, edits.set_grade, int(args[0]), names.index(args[1]))
+            elif action in ("sent", "fell"):
+                edits.apply(state, raw, edits.set_result, [int(i) for i in args], action == "sent")
+            elif action == "delete":
+                edits.apply(state, raw, edits.delete, [int(i) for i in args])
+            elif action == "merge":
+                edits.apply(state, raw, edits.merge, int(args[0]), int(args[1]))
+            elif action == "split":
+                edits.apply(state, raw, edits.split_boulder, int(args[0]))
+        except ValueError as e:
+            return {"error": str(e)[:1].upper() + str(e)[1:] + "."}
+        return self.edit_session(sid)
+
+    def edit_save(self):
+        if self._ed.get("local"):
+            return self._save_local()
+
+        def work(log):
+            watch = None
+            try:
+                watch = core.open_watch(log=log, stop=lambda: self._stop)
+                n = core.save_edits(watch, log=log)
+                self._read_found(watch)
+                self._ed["status"] = (f"Saved: {n} session(s) changed on the watch." if n
+                                     else "The watch already has all your changes.")
+            except Exception as e:
+                self._ed["status"] = (f"Couldn't save to the watch: {str(e).rstrip('.')}. Your changes are still "
+                                     "kept on this computer and used at the next import.")
+                raise
+            finally:
+                if watch:
+                    watch.close()
+        return "" if self._run("save", work) else "The watch is busy: wait for the current job to finish."
+
+    # ---- the other actions -------------------------------------------------------------
+    def show_activities(self):
+        open_folder(core.data_dir() / "activities")
+
+    def export(self):
+        paths = export.write(core.data_dir())
+        if not paths:
+            kept = core.data_dir() / "sessions"
+            return ("Nothing new to export: every imported session is already in an earlier export."
+                    if kept.exists() and any(kept.glob("*.json"))
+                    else "Nothing to export yet: import sessions from the watch first.")
+        open_folder(paths[0].parent)
+        return (f"Exported {paths[2]} new session(s): {paths[0].name} (one row per attempt) "
+                f"and {paths[1].name}.")
+
+    def share_info(self):
+        records = core.unshared()
+        if not records:
+            kept = core.data_dir() / "sessions"
+            return {"empty": "All imported sessions are already shared. New ones can be shared after their import."
+                    if kept.exists() and any(kept.glob("*.json")) else
+                    "Nothing to share yet. A session can be shared once its import has finished, "
+                    "with the activity copied to the watch."}
+        rows = []
+        for r in records:
+            a = share.anonymise(r["session"])
+            codes = [e[1] for e in a["events"]]
+            logged = bool(codes)              # sessions from before JustGoUp 1.0.2 have no event log
+            rows.append({"family": r["family"], "minutes": a["minutes"], "attempts": len(a["attempts"]),
+                         "auto": sum(1 for x in a["attempts"] if x[2] == "landing"),
+                         "false": codes.count("K") if logged else None, "caught": codes.count("I") if logged else None})
+        head, rest = share.NEVER.split("DO NOT", 1)
+        return {"fields": [list(f) for f in share.FIELDS], "never": [head, "DO NOT", rest], "rows": rows,
+                "raw": "\n\n".join(json.dumps(s, ensure_ascii=False, indent=1)
+                                   for s in share.build(records, __version__))}
+
+    def share_send(self):
+        records = core.unshared()
+        try:
+            for s in share.build(records, __version__):
+                share.send(s)
+        except Exception as e:
+            return f"Sending failed: {e}. Nothing is marked as shared; try again later."
+        core.mark_shared([r["id"] for r in records])
+        return ""
+
+    # ---- updates -----------------------------------------------------------------------
+    def update_question(self):
+        info = self._update_info
+        plan = updater.plan()
+        if not plan:
+            return {"can": False, "text": f"Version {info['version']} is available. This copy can't update itself "
+                                          "(it isn't the packaged app). Open the download page?"}
+        target, how = plan
+        extra = {"admin": " macOS asks for an administrator password to replace it.",
+                 "new": f" It goes to {target.parent}, as this copy's folder can't be changed."}.get(how, "")
+        return {"can": True, "text": f"Update to version {info['version']}?{extra} The app restarts when it's done."}
+
+    def open_download_page(self):
+        import webbrowser
+        webbrowser.open(self._update_info["page"])
+
+    def start_update(self):
+        info, plan = self._update_info, updater.plan()
+
+        def work(log):
+            try:
+                log(f"Downloading version {info['version']}...")
+                new = updater.download(info, log=log)
+                log("Installing...")
+                target = updater.install_planned(new, *plan)
+                log(f"Done ({target}). Restarting...")
+                updater.launch(target)
+                time.sleep(1)
+                self._window.destroy()
+            except Exception as e:
+                raise RuntimeError(f"Update failed ({e}). This version keeps working; "
+                                   f"the new one is also at {info['page']}")
+        return "" if self._run("update", work) else "The watch is busy: wait for the current job to finish."
+
+
+def main():
+    import webview
+    html = (Path(__file__).with_name("dashboard.html")).read_text(encoding="utf-8")
+    api = Api()
+    api._window = webview.create_window(f"GoUp Converter {__version__}", html=html, js_api=api,
+                                       width=1180, height=900, min_size=(900, 640))
+    webview.start()
