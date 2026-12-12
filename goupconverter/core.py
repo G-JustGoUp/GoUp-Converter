@@ -317,6 +317,51 @@ def save_edits(watch, log=lambda *_: None):
     return len(changed)
 
 
+def rebuild_activity(line, circuits=None, watch=None, log=lambda *_: None):
+    """An imported session corrected in Edit sessions: its activity file is built again
+    in the activities folder and, with the watch connected and the file still in
+    GARMIN/Activity (Garmin Connect gets it at the next sync), replaced there too.
+    Returns "watch" if the watch's copy was replaced, "local" otherwise."""
+    state = data_dir()
+    s = sessions.parse_line(line, circuits)
+    name = sessions.local_name(s)
+    out = state / "activities"
+    out.mkdir(parents=True, exist_ok=True)
+    old = out / name
+    ident = sessions.watch_identity(old.read_bytes()) if old.exists() else None
+    on_watch = watch is not None and any(n == name for n, _ in watch.list(ACTIVITY))
+    if ident is None and watch is not None:
+        ident = identity(watch, log)
+    data, rows = routes.convert(sessions.build(s, ident), boulders=[a["problem"] for a in s["attempts"]])
+    old.write_bytes(data)
+    old.with_suffix(".txt").write_text(sessions.timeline(s))
+    log(f"{name[:16].replace('-', ' ', 2)}: rebuilt with your corrections, saved on this computer.")
+    if not on_watch:
+        return "local"
+    if on_watch_ok(watch, name, data):
+        log(f"{name} on the watch already has these corrections.")
+        return "watch"
+    log(f"Replacing {name} on the watch ({len(data) // 1024} KB)...")
+    original = watch.read(f"{ACTIVITY}/{name}")
+    watch.delete(f"{ACTIVITY}/{name}")             # MTP can't overwrite: delete, then write
+    try:
+        watch.write(ACTIVITY, name, data)
+        if on_watch_ok(watch, name, data):
+            log("The copy on the watch is correct.")
+            return "watch"
+        problem = "the watch did not keep the new file"
+    except Exception as e:
+        problem = f"writing it failed ({e})"
+    try:                                             # put the original back
+        if any(n == name for n, _ in watch.list(ACTIVITY)):
+            watch.delete(f"{ACTIVITY}/{name}")
+        watch.write(ACTIVITY, name, original)
+    except Exception:
+        pass
+    raise RuntimeError(f"Replacing {name} on the watch failed: {problem}. The watch keeps the original; "
+                       "the corrected file is in the activities folder.")
+
+
 def unshared(state=None):
     """Imported sessions not shared yet: [{"id", "session", "family"}]."""
     state = state or data_dir()

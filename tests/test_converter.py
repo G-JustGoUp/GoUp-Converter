@@ -572,10 +572,52 @@ def test_edit_imported_session():
             saved = json.loads(f.read_text())["line"]
             assert saved != EDIT_LINE and [a["problem"] for a in mi.parse_line(saved)["attempts"]] == [0, 1, 2, 3, 4]
             assert not api.edit_list()["unsaved"]
+            name = mi.local_name(mi.parse_line(saved))
+            fit = Path(tmp) / "activities" / name                               # activity file rebuilt
+            assert fit.exists() and len(routes.convert(mi.build(mi.parse_line(saved)), boulders=[0, 1, 2, 3, 4])[1]) == 5
             api.edit_do("6b3000aa", "undo", [])                                  # undo after saving
             assert api.edit_list()["unsaved"]
         finally:
             core.data_dir, updater.check, core.watch_attached = original, check, attached
+
+
+def test_rebuild_activity_on_watch():
+    """A corrected imported session whose file still waits on the watch: replaced there;
+    a file no longer on the watch is only rebuilt on the computer; a failed write keeps the original."""
+    from goupconverter import core, edits
+    with tempfile.TemporaryDirectory() as tmp:
+        original = core.data_dir
+        core.data_dir = lambda: Path(tmp)
+        try:
+            name = mi.local_name(mi.parse_line(EDIT_LINE))
+            old = routes.convert(mi.build(mi.parse_line(EDIT_LINE)))[0]
+            w = FakeWatch()
+            w.files[f"{core.ACTIVITY}/{name}"] = old
+            edits.apply(tmp, EDIT_LINE, edits.merge, 0, 1)
+            fixed = edits.current(tmp, EDIT_LINE)
+            assert core.rebuild_activity(fixed, watch=w) == "watch"
+            new = w.files[f"{core.ACTIVITY}/{name}"]
+            assert new != old and new == (Path(tmp) / "activities" / name).read_bytes()
+            assert core.rebuild_activity(fixed, watch=w) == "watch"                # already corrected
+            del w.files[f"{core.ACTIVITY}/{name}"]
+            assert core.rebuild_activity(fixed, watch=w) == "local"
+            w2 = FakeWatch()
+            real_write, calls = w2.write, []
+            def write_once_fails(folder, name, data):                         # USB error on the new file only
+                calls.append(name)
+                if len(calls) == 1:
+                    raise OSError("USB error")
+                real_write(folder, name, data)
+            w2.write = write_once_fails
+            w2.files[f"{core.ACTIVITY}/{name}"] = old
+            try:
+                core.rebuild_activity(fixed, watch=w2)
+                assert False
+            except RuntimeError:
+                pass
+            assert w2.files[f"{core.ACTIVITY}/{name}"] == old
+        finally:
+            core.data_dir = original
 
 
 def test_routes_follow_boulder_numbers():

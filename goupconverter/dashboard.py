@@ -146,13 +146,16 @@ class Api:
         s = sessions.parse_line(rec["line"], rec.get("circuits"))
         s["watch_line"] = rec["line"]
         self._ed.update(found=[s], circuits=rec.get("circuits") or [], loading=False, local=True,
-                        status="An imported session: Save keeps your corrections on this computer (dashboard, Export). "
-                               "Garmin Connect keeps the activity it already has.")
+                        status="An imported session: Save keeps your corrections on this computer and rebuilds its "
+                               "activity file. If the watch hasn't synced it yet, connect the watch first: "
+                               "Save then corrects it there too, before it goes to Garmin Connect.")
         return ""
 
     def _save_local(self):
+        """Keeps the corrections on this computer and builds the activity file again; with
+        the watch connected, the file still waiting on it for the next sync is replaced too."""
         state = core.data_dir()
-        n = 0
+        changed = []
         for s in self._ed["found"]:
             want = edits.current(state, s["watch_line"])
             if want == s["watch_line"]:
@@ -163,8 +166,37 @@ class Api:
             f.write_text(json.dumps(rec))
             edits.mark_saved(state, s["watch_line"], want)
             s["watch_line"] = want
-            n += 1
-        self._ed["status"] = "Saved on this computer." if n else "Nothing to save."
+            changed.append((want, rec.get("circuits")))
+        if not changed:
+            self._ed["status"] = "Nothing to save."
+            return ""
+        if not core.watch_attached():
+            for line, circuits in changed:
+                core.rebuild_activity(line, circuits)
+            self._ed["status"] = ("Saved on this computer, with its activity file. Connect the watch and save again "
+                                 "to correct the file waiting on the watch, if it hasn't synced yet.")
+            return ""
+
+        def work(log):
+            watch = None
+            try:
+                watch = core.open_watch(log=log, stop=lambda: self._stop)
+                where = [core.rebuild_activity(line, circuits, watch, log) for line, circuits in changed]
+                self._ed["status"] = ("Saved on this computer and on the watch: Garmin Connect gets the corrected "
+                                     "activity at the next sync (if the watch already synced it, Connect keeps "
+                                     "the earlier one)." if "watch" in where else
+                                     "Saved on this computer, with its activity file. The watch doesn't have this "
+                                     "activity file any more, so Garmin Connect keeps the activity it has.")
+            except Exception as e:
+                self._ed["status"] = f"Saved on this computer. {str(e).rstrip('.')}."
+                raise
+            finally:
+                if watch:
+                    watch.close()
+        if not self._run("save", work):
+            for line, circuits in changed:
+                core.rebuild_activity(line, circuits)
+            self._ed["status"] = "Saved on this computer. The watch is busy: save again later to correct its copy."
         return ""
 
     def _read_found(self, watch):
