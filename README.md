@@ -9,13 +9,13 @@ watch. The watch uploads it to Garmin Connect at its next sync.
 
 ## Download
 
-Version 0.3.0 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
+Version 0.3.1 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
 
 | Computer | Download |
 |---|---|
-| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.3.0-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.0/GoUp-Converter-0.3.0-mac-arm64.zip) |
-| Mac with Intel | [GoUp-Converter-0.3.0-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.0/GoUp-Converter-0.3.0-mac-intel.zip) |
-| Windows | [GoUp-Converter-0.3.0-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.0/GoUp-Converter-0.3.0-windows.zip) |
+| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.3.1-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.1/GoUp-Converter-0.3.1-mac-arm64.zip) |
+| Mac with Intel | [GoUp-Converter-0.3.1-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.1/GoUp-Converter-0.3.1-mac-intel.zip) |
+| Windows | [GoUp-Converter-0.3.1-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.1/GoUp-Converter-0.3.1-windows.zip) |
 
 Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is Apple silicon. Installing: see [Install](#install) below.
 
@@ -25,11 +25,11 @@ Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is 
    saves sessions as Garmin activities straight away, without routes.)
 2. Climb and save your sessions as usual. The watch keeps about 25 sessions for the converter.
 3. Connect the watch to your computer by USB (the header says *Watch connected*), open GoUp Converter and
-   click **Import from watch**. A panel shows each session as it's built and copied back to the watch.
+   click the import button (**Import from watch**, top right). A panel shows each session as it's built and copied back to the watch.
 4. Unplug the watch and sync it with the Garmin Connect app: the sessions appear with their routes.
 
 Imported sessions are removed from the watch. A copy of every activity file stays on your computer
-(**Show activities**, in the **•••** menu). Nothing is sent anywhere: the app only talks to your watch.
+(**Show activities folder**, in the **•••** menu). Nothing is sent anywhere: the app only talks to your watch.
 
 **Edit sessions** (in the **•••** menu) corrects sessions before they're imported: the sessions waiting on the watch on the left,
 a session's boulders and tries on the right. Change a boulder's grade, mark tries Sent or Fell, merge
@@ -39,9 +39,9 @@ can be undone.
 **Save to watch** writes the corrections into the sessions on the watch (a backup of the watch's file is kept
 on the computer); saved or not, the next import uses them, so the activity files have them too.
 
-GoUp Converter is one window: the **dashboard**, with **Import from watch** and a **•••** menu (**Edit
-sessions**, **Show activities**, **Export**, **Help make it better**, and **Update** when there is a new
-version) at the top. The dashboard shows every imported session, for the last month, 3 or 6 months, year,
+GoUp Converter is one window: the **dashboard**, with the import button (**Import from watch**, a box with
+an arrow pointing in), the share button (**Help make it better**) and a **•••** menu (**Edit sessions**, **Show activities folder**, **Export to CSV/JSON**, and **Update** when
+there is a new version) at the top. The dashboard shows every imported session, for the last month, 3 or 6 months, year,
 or all of it (the slider at the top), and updates by itself after an import. One scrolling page:
 - **Overview:** send rate, your level and tries per send, each with its trend, your level as a line, and
   your totals.
@@ -62,7 +62,7 @@ or all of it (the slider at the top), and updates by itself after an import. One
   and **Edit session** to correct an imported session (kept on this computer, for the dashboard and
   Export; Garmin Connect keeps the activity it already has).
 
-**Export** writes the sessions imported since the last export to a CSV file (one row per attempt: date, place, boulder,
+**Export to CSV/JSON** writes the sessions imported since the last export to a CSV file (one row per attempt: date, place, boulder,
 grade, result, climb time, landing impact, heart rate) and a JSON file (sessions with their attempts),
 for spreadsheets or your own analysis. Each export has only new sessions, so nothing appears twice. From the terminal: `python -m goupconverter --export`.
 

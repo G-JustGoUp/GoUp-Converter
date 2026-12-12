@@ -75,14 +75,22 @@ svg text{font-family:inherit}
   <h1 id="title">Dashboard</h1>
   <span id="watch" class="pill"></span><span style="flex:1"></span>
   <div id="slider" class="slider" tabindex="0" title="Time range"></div>
-  <button id="importBtn" class="btn" onclick="importWatch()">Import from watch</button>
+  <button id="importBtn" class="btn" onclick="importWatch()" aria-label="Import from watch" style="padding:8px 14px;display:flex;align-items:center">
+   <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 7H3.5A1.5 1.5 0 0 0 2 8.5v9A1.5 1.5 0 0 0 3.5 19h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 14.5 7H12"/>
+    <path d="M9 1.5v11M5.5 9 9 12.5 12.5 9"/></svg></button>
+  <button id="shareBtn" class="btn2" onclick="openShare()" aria-label="Help make it better"
+    title="Help make it better: share anonymised session data with the developer, so JustGoUp gets better at detecting landings (fewer false stops and missed landings)."
+    style="padding:7px 12px;display:flex;align-items:center">
+   <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 7H3.5A1.5 1.5 0 0 0 2 8.5v9A1.5 1.5 0 0 0 3.5 19h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 14.5 7H12"/>
+    <path d="M9 12.5V1.5M5.5 5 9 1.5 12.5 5"/></svg></button>
   <button class="btn2" onclick="toggleMenu(event)" aria-label="More" style="padding:8px 14px">•••</button>
  </div>
  <div id="menu" class="menu">
   <div onclick="openEdit()">Edit sessions</div>
-  <div onclick="call('show_activities')">Show activities</div>
-  <div onclick="doExport()">Export</div>
-  <div onclick="openShare()">Help make it better</div>
+  <div onclick="call('show_activities')">Show activities folder</div>
+  <div onclick="doExport()">Export to CSV/JSON</div>
   <div id="updItem" style="display:none;border-top:1px solid var(--line)" onclick="doUpdate()"></div>
  </div>
  <nav id="nav">
@@ -134,8 +142,8 @@ async function tick() {
   else { w.textContent = ""; w.style.cssText = ""; }
   const ib = $("#importBtn");
   ib.disabled = ST.busy || ST.watch === false || view !== "dash";
-  ib.title = ST.watch === false ? "Connect the watch by USB first." : ST.busy ? "The watch is busy." :
-    "Takes the new sessions from the watch, builds each one with one route per boulder and copies it back to the watch. Sync the watch afterwards to send them to Garmin Connect.";
+  ib.title = ST.watch === false ? "Import from watch: connect the watch by USB first." : ST.busy ? "Import from watch: the watch is busy." :
+    "Import from watch: takes the new sessions from the watch, builds each one with one route per boulder and copies it back to the watch. Sync the watch afterwards to send them to Garmin Connect.";
   const u = $("#updItem"); u.style.display = ST.update ? "block" : "none"; u.textContent = ST.update ? `Update to ${ST.update}` : "";
   drawJob();
   if (view === "dash" && ST.stamp !== stamp) load();
@@ -150,6 +158,7 @@ function setView(v) {
   $("#share").style.display = v === "share" ? "block" : "none";
   $("#nav").style.display = v === "dash" ? "flex" : "none";
   $("#slider").style.visibility = v === "dash" ? "visible" : "hidden";
+  $("#shareBtn").style.display = v === "dash" ? "flex" : "none";
   $("#back").style.display = v === "dash" ? "none" : "inline";
   $("#title").textContent = {dash: "Dashboard", edit: "Edit sessions", share: "Help make it better"}[v];
   window.scrollTo(0, 0);

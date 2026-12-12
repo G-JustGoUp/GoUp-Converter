@@ -1,6 +1,6 @@
 """The app's one window: the dashboard (dashboard.html) in a native window (pywebview:
 WebKit on macOS, Edge WebView2 on Windows), with everything the converter does: import
-from the watch, Edit sessions, Export, Show activities, Help make it better, updates.
+from the watch, Edit sessions, Export to CSV/JSON, Show activities folder, Help make it better, updates.
 
 The page calls Api's methods (window.pywebview.api.<name>()) and polls state() about
 once a second: the watch on USB, the job running (an import, reading or saving for Edit

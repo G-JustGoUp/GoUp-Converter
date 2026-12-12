@@ -184,7 +184,7 @@ def run(watch, log=print, dry_run=False, out_dir=None):
                 log(f"{name[:16].replace('-', ' ', 2)}: with your corrections from Edit sessions.")
             log(f"{name[:16].replace('-', ' ', 2)}: {len(s['attempts'])} attempts, "
                 f"{len(rows)} routes, {sent} completed")
-            log("Saved on this computer (Show activities).")
+            log("Saved on this computer (Show activities folder).")
             if dry_run:
                 continue
             try:

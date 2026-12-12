@@ -25,8 +25,8 @@ HINTS = {
                          "Needs the watch connected.",
     "Edit sessions": "Correct sessions before they go to Garmin Connect: a boulder's grade,\n"
                      "Sent or Fell, or a boulder that was split in two. Needs the watch connected.",
-    "Show activities": "Opens the folder with a copy of every activity file built so far.",
-    "Export": "Saves the sessions not exported yet as a CSV file\n"
+    "Show activities folder": "Opens the folder with a copy of every activity file built so far.",
+    "Export to CSV/JSON": "Saves the sessions not exported yet as a CSV file\n"
               "(one row per attempt) and a JSON file.",
     "Help make it better": "Share anonymised session data with the developer, so JustGoUp\n"
                            "gets better at detecting landings: fewer false stops and missed landings.",
@@ -85,8 +85,8 @@ class App:
         row = tk.Frame(root, bg=BG)
         row.pack(pady=4)
         buttons = (("Import from watch", self.start, "bold"), ("Edit sessions", self.open_editor, "normal"),
-                   ("Show activities", self.show_folder, "normal"),
-                   ("Export", self.export, "normal"), ("Help make it better", self.open_share, "bold"))
+                   ("Show activities folder", self.show_folder, "normal"),
+                   ("Export to CSV/JSON", self.export, "normal"), ("Help make it better", self.open_share, "bold"))
         bold = tkfont.nametofont("TkDefaultFont").copy()            # the system button font, bold
         bold.configure(weight="bold")
         for col, (text, command, weight) in enumerate(buttons):
@@ -251,7 +251,7 @@ class App:
             text = ("Nothing new to export: every imported session is already in an earlier export."
                     if kept.exists() and any(kept.glob("*.json"))
                     else "Nothing to export yet: import sessions from the watch first.")
-            messagebox.showinfo("Export", text, parent=self.root)
+            messagebox.showinfo("Export to CSV/JSON", text, parent=self.root)
             return
         self.log(f"Exported {paths[2]} new session(s): {paths[0].name} (one row per attempt) and {paths[1].name}.")
         subprocess.Popen(["explorer" if sys.platform == "win32" else "open", str(paths[0].parent)])
