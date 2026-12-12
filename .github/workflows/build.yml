@@ -70,6 +70,11 @@ jobs:
             --icon goupconverter/icon.png \
             --add-binary "lib/kalam.dylib:lib" --add-binary "lib/libusb.dylib:lib" \
             --osx-bundle-identifier io.github.g-justgoup.goupconverter run.py
+          # the version About GoUp Converter shows (PyInstaller leaves 0.0.0), then sign again
+          plist="dist/GoUp Converter.app/Contents/Info.plist"
+          plutil -replace CFBundleShortVersionString -string "$VER" "$plist"
+          plutil -replace CFBundleVersion -string "$VER" "$plist"
+          codesign --force --deep -s - "dist/GoUp Converter.app"
           cp README.md THIRD_PARTY.md dist/
           cd dist && ditto -c -k --keepParent "GoUp Converter.app" "GoUp-Converter-${{ env.VER }}-mac-${{ matrix.arch }}.zip"
       - uses: actions/upload-artifact@v5
