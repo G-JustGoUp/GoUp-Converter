@@ -117,7 +117,7 @@ async function load() {
   render();
 }
 /* ---- the window: state polled every second, the watch, jobs, menus, dialogs ---- */
-let ST = {}, view = "dash", jobHidden = true, showLog = false;
+let ST = {}, view = "dash", jobHidden = true, showLog = false, updAsked = false;
 async function call(name, ...args) { closeMenu(); return await api()[name](...args); }
 function modal(text, buttons) {
   return new Promise(res => {
@@ -145,6 +145,7 @@ async function tick() {
   ib.title = ST.watch === false ? "Import from watch: connect the watch by USB first." : ST.busy ? "Import from watch: the watch is busy." :
     "Import from watch: takes the new sessions from the watch, builds each one with one route per boulder and copies it back to the watch. Sync the watch afterwards to send them to Garmin Connect.";
   const u = $("#updItem"); u.style.display = ST.update ? "block" : "none"; u.textContent = ST.update ? `Update to ${ST.update}` : "";
+  if (ST.update && !updAsked && !ST.busy && view === "dash") { updAsked = true; doUpdate(true); }
   drawJob();
   if (view === "dash" && ST.stamp !== stamp) load();
   if (view === "edit") tickEdit();
@@ -203,10 +204,12 @@ function prettyLog(l) {
 }
 /* ---- the other actions ---- */
 async function doExport() { info(await call("export")); }
-async function doUpdate() {
+/* atStart: the pop-up shown once each time the app starts and finds a newer version */
+async function doUpdate(atStart) {
   const q = await call("update_question");
-  if (!q.can) { if (await modal(q.text, [["Cancel", false], ["Open the download page", true, true]])) api().open_download_page(); return; }
-  if (!await modal(q.text, [["Cancel", false], ["Update", true, true]])) return;
+  const text = atStart && q.can ? `A new version of GoUp Converter is available. ${q.text}` : q.text, no = atStart ? "Later" : "Cancel";
+  if (!q.can) { if (await modal(text, [[no, false], ["Open the download page", true, true]])) api().open_download_page(); return; }
+  if (!await modal(text, [[no, false], ["Update", true, true]])) return;
   const r = await api().start_update(); if (r) return info(r);
   jobHidden = false; showLog = true; tick();
 }

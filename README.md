@@ -9,13 +9,13 @@ watch. The watch uploads it to Garmin Connect at its next sync.
 
 ## Download
 
-Version 0.3.1 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
+Version 0.3.2 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
 
 | Computer | Download |
 |---|---|
-| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.3.1-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.1/GoUp-Converter-0.3.1-mac-arm64.zip) |
-| Mac with Intel | [GoUp-Converter-0.3.1-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.1/GoUp-Converter-0.3.1-mac-intel.zip) |
-| Windows | [GoUp-Converter-0.3.1-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.1/GoUp-Converter-0.3.1-windows.zip) |
+| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.3.2-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.2/GoUp-Converter-0.3.2-mac-arm64.zip) |
+| Mac with Intel | [GoUp-Converter-0.3.2-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.2/GoUp-Converter-0.3.2-mac-intel.zip) |
+| Windows | [GoUp-Converter-0.3.2-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.2/GoUp-Converter-0.3.2-windows.zip) |
 
 Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is Apple silicon. Installing: see [Install](#install) below.
 
