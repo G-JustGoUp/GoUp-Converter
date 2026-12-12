@@ -217,16 +217,17 @@ async function openShare() {
   const d = await call("share_info");
   if (d.empty) return info(d.empty);
   setView("share");
-  $("#share").innerHTML = `<div class="card"><p style="margin-top:0">Your sessions can help improve JustGoUp's landing detection: false stops, missed landings.
+  $("#share").innerHTML = `<div class="card"><div style="display:flex;gap:16px;align-items:flex-start;justify-content:space-between">
+    <p style="margin-top:0">Your sessions can help improve JustGoUp's landing detection: false stops, missed landings.
     This is everything that would be sent, and why. Nothing is sent until you click Send.</p>
+    <div style="display:flex;gap:8px;flex:none"><button class="btn2" onclick="leaveView()">Cancel</button>
+    <button class="btn" id="sendBtn" onclick="sendShare()">Send</button></div></div>
     <h2>What is sent, and why</h2>${d.fields.map(([f, why]) => `<div class="row"><span style="flex:0 0 38%">${esc(f)}</span><span class="label" style="flex:1">${esc(why)}</span></div>`).join("")}
     <p>${esc(d.never[0])}<b style="color:var(--bad)">${d.never[1]}</b>${esc(d.never[2])}</p>
     <h2>Your data: ${d.rows.length} session(s)</h2>
     <div class="row label"><span>#</span><span>Watch family</span><span>Minutes</span><span>Attempts</span><span>Auto-stops</span><span>False stops</span><span>Caught impacts</span></div>
     ${d.rows.map((r, n) => `<div class="row"><span>${n + 1}</span><span>${esc(r.family)}</span><span>${r.minutes}</span><span>${r.attempts}</span><span>${r.auto}</span><span>${r.false ?? "–"}</span><span>${r.caught ?? "–"}</span></div>`).join("")}
-    <p class="label">Exactly what is sent:</p><div class="log" style="max-height:300px;color:var(--text)">${esc(d.raw)}</div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn2" onclick="leaveView()">Cancel</button>
-    <button class="btn" id="sendBtn" onclick="sendShare()">Send</button></div></div>`;
+    <p class="label">Exactly what is sent:</p><div class="log" style="max-height:300px;color:var(--text)">${esc(d.raw)}</div></div>`;
 }
 async function sendShare() {
   $("#sendBtn").disabled = true;
