@@ -350,10 +350,17 @@ def trend_text(all_sessions, days, today=None):
     if days is not None:
         span = label.removeprefix("1 ")                     # "1 month" -> "month"
         return f"The last {span} compared with the {span} before"
+    (new, old) = halves(all_sessions, today)
+    return (f"{new} compared with {old}: your whole history, split into two equal halves")
+
+
+def halves(all_sessions, today=None):
+    """All's two compared spans, as dates: ("Since 10 Nov", "09 Oct–09 Nov")."""
+    today = today or datetime.date.today()
     recent, _ = trend_windows(all_sessions, None, today)
     cut = today - datetime.timedelta(days=recent - 1)
-    return (f"Since {cut:%d %b %Y} compared with the time before (since {day(all_sessions[0]):%d %b %Y}): "
-            "the newer half of your history against the older half")
+    first, last = day(all_sessions[0]), cut - datetime.timedelta(days=1)
+    return f"Since {cut:%d %b}", f"{first:%d %b}–{last:%d %b}"
 
 
 def dashboard_data(i, state=None, today=None):
@@ -374,6 +381,7 @@ def dashboard_data(i, state=None, today=None):
         "label": label, "since": iso(day(all_s[0])), "today": iso(today),
         "summary": _row(group) if group else None,
         "trends": trends(all_s, today, recent, base), "trend_text": trend_text(all_s, days, today),
+        "halves": halves(all_s, today),
         "grades": len(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else []) or 24,
         "max_hr": top, "pyramid": pyramid(group), "spreads": spreads(group),
         "records": [{"name": n, "value": v, "date": iso(d)} for n, v, d in records(all_s)],
