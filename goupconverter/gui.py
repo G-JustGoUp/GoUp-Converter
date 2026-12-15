@@ -1,4 +1,4 @@
-"""The GoUp Converter window: one button, and what happened."""
+"""The JustDashboards converter window: one button, and what happened."""
 import json
 import queue
 import subprocess
@@ -67,7 +67,7 @@ class Hint:
 class App:
     def __init__(self, root):
         self.root = root
-        root.title("GoUp Converter")
+        root.title("JustDashboards")
         root.minsize(520, 380)
         root.configure(bg=BG)
         theme.apply(root)
@@ -80,7 +80,7 @@ class App:
         self.edit_busy = False                                    # the watch is being read
         self.editor = None
         self.attached = None                                      # a watch on USB (None: can't tell)
-        tk.Label(root, text="GoUp Converter", font=("Helvetica", 18, "bold"), bg=BG, fg=FG).pack(pady=(14, 2))
+        tk.Label(root, text="JustDashboards", font=("Helvetica", 18, "bold"), bg=BG, fg=FG).pack(pady=(14, 2))
         tk.Label(root, text=STEPS, justify="left", bg=BG, fg=FG).pack(padx=16, pady=6, anchor="w")
         row = tk.Frame(root, bg=BG)
         row.pack(pady=4)

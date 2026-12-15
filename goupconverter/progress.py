@@ -58,6 +58,17 @@ def _hardest(items):
     return " · ".join(best[k][1] for k in sorted(best)) or "–"
 
 
+def hm(minutes):
+    """90 -> "1h 30m", 45 -> "45m"."""
+    m = round(minutes)
+    return f"{m // 60}h {m % 60:02d}m" if m >= 60 else f"{m}m"
+
+
+def wall_s(s):
+    """Seconds on the wall in a session: every try's climb time."""
+    return sum(a.get("climb_ms") or 0 for a in s["attempts"]) / 1000
+
+
 def _row(group):
     bs = [(s, b) for s in group for b in boulders_of(s)]
     sent = [(s, b) for s, b in bs if any(a["result"] != "Fell" for a in b)]
@@ -67,7 +78,8 @@ def _row(group):
             "rate": round(100 * len(sent) / len(bs)) if bs else 0,
             "hardest": _hardest((s["scale"], b[0]["g"], b[0]["grade"]) for s, b in sent),
             "flash_grade": _hardest((s["scale"], b[0]["g"], b[0]["grade"]) for s, b in flashed),
-            "minutes": round(sum(s["active"] for s in group) / 60)}
+            "minutes": round(sum(s["active"] for s in group) / 60),
+            "wall": round(sum(wall_s(s) for s in group) / 60, 1)}
 
 
 def weeks(all_sessions):
@@ -194,7 +206,8 @@ def trends(all_sessions, today=None, recent_days=28, base_days=84):
         return {"weekly": len(group) / (days / 7), "rate": 100 * r["sent"] / r["boulders"] if r["boulders"] else 0,
                 "flash": 100 * r["flashes"] / r["boulders"] if r["boulders"] else 0,
                 "tries": r["tries"] / r["sent"] if r["sent"] else None,
-                "minutes": sum(s["active"] for s in group) / 60 / len(group)}
+                "minutes": sum(s["active"] for s in group) / 60 / len(group),
+                "wall": sum(wall_s(s) for s in group) / 60 / len(group)}
     n, b = per(recent, recent_days), per(base, base_days)
     add("Sessions a week", n["weekly"], b["weekly"], lambda v: f"{v:.1f}")
     add("Send rate", n["rate"], b["rate"], lambda v: f"{v:.0f} %")
@@ -211,7 +224,8 @@ def trends(all_sessions, today=None, recent_days=28, base_days=84):
     last_base = lv[idx[base[-1]["id"]]] if base[-1]["id"] in idx else None
     if lv[idx[recent[-1]["id"]]] and last_base:
         add("Your level", lv[idx[recent[-1]["id"]]][0], last_base[0], lambda v: grade_name(scale, int(v)), flat=0)
-    add("Minutes a session", n["minutes"], b["minutes"], lambda v: f"{v:.0f}", higher_is_better=None)
+    add("Session duration", n["minutes"], b["minutes"], hm, higher_is_better=None)
+    add("Time on the wall a session", n["wall"], b["wall"], hm, higher_is_better=None)
     return out
 
 
@@ -240,7 +254,8 @@ def records(all_sessions):
     best("Most boulders tried in a session", lambda r: r["boulders"], str)
     best("Most tries in a session", lambda r: r["tries"], str)
     best("Best send rate (10+ boulders)", lambda r: r["rate"], lambda v: f"{v} %", lambda r: r["boulders"] >= 10)
-    best("Longest session", lambda r: r["minutes"], lambda v: f"{v} min")
+    best("Longest session", lambda r: r["minutes"], hm)
+    best("Most time on the wall in a session", lambda r: r["wall"], hm)
     for label, pick in (("Hardest send", top_send),
                         ("Hardest flash", lambda s: max(((b[0]["g"], b[0]["grade"]) for b in boulders_of(s)
                                                          if b[0]["result"] == "Flash"), default=None))):
@@ -293,7 +308,7 @@ def pyramid(group):
 
 def spreads(group):
     """Climb time of every try per grade, easiest first: [{"grade", "n", "low" (10th percentile),
-    "q1", "median", "q3", "high" (90th)}] in seconds."""
+    "q1", "median", "q3", "high" (90th), "min", "max"}] in seconds."""
     times = {}
     for s in group:
         for a in s["attempts"]:
@@ -305,7 +320,7 @@ def spreads(group):
         q1, med, q3 = statistics.quantiles(v, n=4, method="inclusive") if len(v) > 1 else (v[0],) * 3
         deciles = statistics.quantiles(v, n=10, method="inclusive") if len(v) > 1 else (v[0],) * 9
         out.append({"grade": name, "n": len(v), "low": deciles[0], "q1": q1, "median": med, "q3": q3,
-                    "high": deciles[-1]})
+                    "high": deciles[-1], "min": v[0], "max": v[-1]})
     return out
 
 
@@ -396,7 +411,7 @@ def dashboard_data(i, state=None, today=None):
             "id": s["id"], "date": iso(day(s)), "place": s["place"] or "", "boulders": r["boulders"],
             "tries": r["tries"], "sent": r["sent"], "flashed": r["flashes"], "sent_late": r["sent"] - r["flashes"],
             "fell": r["tries"] - r["sent"], "rate": r["rate"], "hardest": r["hardest"],
-            "flash_grade": r["flash_grade"], "minutes": r["minutes"],
+            "flash_grade": r["flash_grade"], "minutes": r["minutes"], "wall": r["wall"],
             "level": l[1] if l else None, "level_g": l[0] if l else None,
             "hr": dict(h, bb=list(h["bb"])) if h else None})
     return out

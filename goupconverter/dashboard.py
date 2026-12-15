@@ -232,15 +232,34 @@ class Api:
         for pos, (_, idx) in enumerate(edits.boulders(fields)):
             proj = att[idx[0]]["project"]
             boulders.append({"pos": pos, "grade": att[idx[0]]["grade"], "project": proj and proj["colour"],
+                             "project_id": proj and proj["id"],
                              "sent": any(att[i]["result"] != "Fell" for i in idx),
                              "tries": [{"i": i, "result": att[i]["result"], "ended": att[i]["ended_by"],
                                         "climb": round(att[i]["climb_ms"] / 1000)} for i in idx]})
         return {"id": sid, "boulders": boulders, "grades": grade_names(s["line"], self._ed["circuits"]),
+                "projects": self._projects_at(s), "colours": sessions.PROJECT_COLOURS,
                 "edited": edits.edited(state, sid), "unsaved": edits.unsaved(state, raw)}
+
+    def _others(self, s):
+        """The imported sessions at s's place, without s itself, then s as edited."""
+        return [o for o in progress.load() if o["place"] == s["place"] and o["id"] != s["id"]] + [s]
+
+    def _projects_at(self, s):
+        """The projects at the session's place (this session's included), to add a boulder
+        to: id, colour, latest grade, tries."""
+        found = {}
+        for o in self._others(s):
+            for a in o["attempts"]:
+                p = a.get("project")
+                if p:
+                    e = found.setdefault(p["id"], {"id": p["id"], "colour": p["colour"], "tries": 0})
+                    e["grade"], e["tries"] = a["grade"], e["tries"] + 1
+        return sorted(found.values(), key=lambda e: e["id"])
 
     def edit_do(self, sid, action, args):
         """action: grade (boulder position, grade name), sent / fell / delete (try indexes),
-        merge (first and last boulder position), split (try index), undo, reset."""
+        merge (first and last boulder position), split (try index), project (boulder position,
+        then "new" and a colour, a project's id, or "" for not a project), undo, reset."""
         state, raw = core.data_dir(), self._watch_line(sid)
         try:
             if action == "undo":
@@ -258,6 +277,23 @@ class Api:
                 edits.apply(state, raw, edits.merge, int(args[0]), int(args[1]))
             elif action == "split":
                 edits.apply(state, raw, edits.split_boulder, int(args[0]))
+            elif action == "project":                   # boulder position, then "new", an id or "" (not a project)
+                s = sessions.parse_line(edits.current(state, raw), self._ed["circuits"])
+                pos, pick = int(args[0]), str(args[1])
+                if pick == "new":
+                    colour = sessions.PROJECT_COLOURS.index(args[2])
+                    value = f"{edits.new_project_id(self._others(s), s['place'])}.{colour}"
+                elif pick:                              # one of the place's projects: its grade too, as on the watch
+                    p = next(p for p in self._projects_at(s) if p["id"] == int(pick))
+                    value = f"{p['id']}.{sessions.PROJECT_COLOURS.index(p['colour'])}"
+                    names = grade_names(s["line"], self._ed["circuits"])
+                    if p["grade"] in names:
+                        g = names.index(p["grade"])
+                        edits.apply(state, raw, lambda at: edits.set_grade(edits.set_project(at, pos, value), pos, g))
+                        return self.edit_session(sid)
+                else:
+                    value = ""
+                edits.apply(state, raw, edits.set_project, pos, value)
         except ValueError as e:
             return {"error": str(e)[:1].upper() + str(e)[1:] + "."}
         return self.edit_session(sid)
@@ -368,6 +404,6 @@ def main():
     import webview
     html = (Path(__file__).with_name("dashboard.html")).read_text(encoding="utf-8")
     api = Api()
-    api._window = webview.create_window(f"GoUp Converter {__version__}", html=html, js_api=api,
+    api._window = webview.create_window(f"JustDashboards {__version__}", html=html, js_api=api,
                                        width=1180, height=900, min_size=(900, 640))
     webview.start()

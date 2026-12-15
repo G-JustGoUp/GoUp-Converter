@@ -1,4 +1,6 @@
-# GoUp Converter
+# JustDashboards
+
+*Formerly GoUp Converter. The app file is still called* GoUp Converter *so that downloads and updates keep working.*
 
 Puts your **JustGoUp** bouldering sessions into Garmin Connect **with one route per boulder**:
 the Routes tab, route count, hardest grade and climbing time, like Garmin's own climbing activity.
@@ -9,13 +11,13 @@ watch. The watch uploads it to Garmin Connect at its next sync.
 
 ## Download
 
-Version 0.3.3 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
+Version 0.3.4 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
 
 | Computer | Download |
 |---|---|
-| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.3.3-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.3/GoUp-Converter-0.3.3-mac-arm64.zip) |
-| Mac with Intel | [GoUp-Converter-0.3.3-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.3/GoUp-Converter-0.3.3-mac-intel.zip) |
-| Windows | [GoUp-Converter-0.3.3-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.3/GoUp-Converter-0.3.3-windows.zip) |
+| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.3.4-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.4/GoUp-Converter-0.3.4-mac-arm64.zip) |
+| Mac with Intel | [GoUp-Converter-0.3.4-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.4/GoUp-Converter-0.3.4-mac-intel.zip) |
+| Windows | [GoUp-Converter-0.3.4-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.4/GoUp-Converter-0.3.4-windows.zip) |
 
 Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is Apple silicon. Installing: see [Install](#install) below.
 
@@ -24,7 +26,7 @@ Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is 
 1. On the watch, in JustGoUp: **Settings › Save to › GoUp**. (The default, *Garmin Connect*,
    saves sessions as Garmin activities straight away, without routes.)
 2. Climb and save your sessions as usual. The watch keeps about 25 sessions for the converter.
-3. Connect the watch to your computer by USB (the header says *Watch connected*), open GoUp Converter and
+3. Connect the watch to your computer by USB (the header says *Watch connected*), open JustDashboards and
    click the import button (**Import from watch**, top right). A panel shows each session as it's built and copied back to the watch.
 4. Unplug the watch and sync it with the Garmin Connect app: the sessions appear with their routes.
 
@@ -34,22 +36,25 @@ Imported sessions are removed from the watch. A copy of every activity file stay
 **Edit sessions** (in the **•••** menu) corrects sessions before they're imported: the sessions waiting on the watch on the left,
 a session's boulders and tries on the right. Change a boulder's grade, mark tries Sent or Fell, merge
 boulders climbed one after the other (e.g. one boulder split in two by mistake), split a boulder in two
-(two boulders recorded as one), or delete a try that wasn't one (e.g. logged while walking). Every change
-can be undone.
+(two boulders recorded as one), delete a try that wasn't one (e.g. logged while walking), or make a boulder
+a project with **Project ▾** (a new one in its hold colour, or one of the place's projects, so its tries are linked
+across sessions in the dashboard's **Projects**). Every change can be undone.
 **Save to watch** writes the corrections into the sessions on the watch (a backup of the watch's file is kept
 on the computer); saved or not, the next import uses them, so the activity files have them too.
 
-GoUp Converter is one window: the **dashboard**, with the import button (**Import from watch**, a box with
+JustDashboards is one window: the **dashboard**, with the import button (**Import from watch**, a box with
 an arrow pointing in), the share button (**Help make it better**) and a **•••** menu (**Edit sessions**, **Show activities folder**, **Export to CSV/JSON**, and **Update** when
 there is a new version) at the top. The dashboard shows every imported session, for the last month, 3 or 6 months, year,
 or all of it (the slider at the top), and updates by itself after an import. One scrolling page:
 - **Overview:** send rate, your level and tries per send, each with its trend, your level as a line, and
   your totals.
-- **Trends:** the chosen time range against the same length of time before it (All: the newer half of
-  your history against the older half), with an arrow for each: sessions a week, send rate, flash rate,
-  tries per send, your typical hardest send, your level and minutes a session.
+- **Trends:** the chosen time range against the same length of time before it (All: your history split
+  into two equal halves, with their dates), with an arrow for each: sessions a week, send rate, flash rate,
+  tries per send, your typical hardest send, your level, session duration and time on the wall a session.
 - **Grades:** your grade pyramid (boulders flashed, sent and not sent per grade), a calendar of your
   climbing days, and how long your tries take at each grade.
+- **Time on the wall:** every try's climb time added up: in total, a session, as a share of the session
+  and a try, with one bar per session (time on the wall inside the session's duration).
 - **Heart rate:** minutes in each heart-rate zone per session (zones from your highest recorded heart
   rate) with your average as a dotted line; each session's card has its average and max, the drop in the
   minute after a try, JustGoUp's aerobic and anaerobic estimates and Body Battery.
@@ -59,8 +64,9 @@ or all of it (the slider at the top), and updates by itself after an import. One
   day and number of tries it took to send it.
 - **Sessions** (last): one stacked bar per session (its tries: flashed, sent after falls, fell); the chart
   scrolls past 10 sessions. Below it, a list of session cards: click one for its details and heart rate,
-  and **Edit session** to correct an imported session (kept on this computer, for the dashboard and
-  Export; Garmin Connect keeps the activity it already has).
+  and **Edit session** to correct an imported session (kept on this computer, and its activity file
+  rebuilt; with the watch connected, the file waiting on the watch is corrected too, before it syncs to
+  Garmin Connect).
 
 **Export to CSV/JSON** writes the sessions imported since the last export to a CSV file (one row per attempt: date, place, boulder,
 grade, result, climb time, landing impact, heart rate) and a JSON file (sessions with their attempts),

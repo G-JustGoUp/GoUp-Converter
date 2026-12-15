@@ -1,4 +1,4 @@
-# Third-party software in GoUp Converter
+# Third-party software in JustDashboards
 
 - **fitparse** (MIT licence), reading FIT files: https://github.com/dtcooper/python-fitparse
 - **kalam**, from OpenMTP (MIT licence), the macOS USB (MTP) connection: https://github.com/ganeshrvel/openmtp

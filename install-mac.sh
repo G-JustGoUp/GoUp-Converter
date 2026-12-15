@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs (or updates) GoUp Converter on a Mac:
+# Installs (or updates) JustDashboards (the app "GoUp Converter") on a Mac:
 #   curl -fsSL https://raw.githubusercontent.com/G-JustGoUp/GoUp-Converter/main/install-mac.sh | sh
 # Downloads the newest release for this Mac (Apple silicon or Intel) into Applications.
 # Downloaded with curl, the app isn't marked as coming from a browser, so macOS opens
@@ -17,8 +17,14 @@ trap 'rm -rf "$tmp"' EXIT
 echo "Downloading $(basename "$url")..."
 curl -fL --progress-bar "$url" -o "$tmp/goup.zip"
 ditto -x -k "$tmp/goup.zip" "$tmp"
-[ -d "$tmp/GoUp Converter.app" ] || { echo "The download has no app in it."; exit 1; }
-rm -rf "$dest/GoUp Converter.app"
-ditto "$tmp/GoUp Converter.app" "$dest/GoUp Converter.app"
-echo "Installed: $dest/GoUp Converter.app"
-[ -n "$GOUP_NO_OPEN" ] || open "$dest/GoUp Converter.app"
+# the app is "JustDashboards" from 0.3.5, "GoUp Converter" before
+app=""
+for name in "JustDashboards" "GoUp Converter"; do
+  [ -d "$tmp/$name.app" ] && { app="$name.app"; break; }
+done
+[ -n "$app" ] || { echo "The download has no app in it."; exit 1; }
+rm -rf "$dest/$app"
+ditto "$tmp/$app" "$dest/$app"
+[ "$app" = "GoUp Converter.app" ] || rm -rf "$dest/GoUp Converter.app"     # the copy under the old name
+echo "Installed: $dest/$app"
+[ -n "$GOUP_NO_OPEN" ] || open "$dest/$app"

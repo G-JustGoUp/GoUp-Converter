@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GoUp Converter tests: python tests/test_converter.py (from places/converter)"""
+"""JustDashboards tests: python tests/test_converter.py (from places/converter)"""
 import json
 import struct
 import sys
@@ -542,6 +542,8 @@ def test_progress_dashboards():
     r = {label: (value, d) for label, value, d in progress.records(all_s)}
     assert r["Hardest send"] == ("6C", datetime.date(2026, 3, 2)) and r["Hardest flash"][0] == "6B"
     assert r["Most weeks in a row with a session"][0] == "2 weeks"
+    assert progress.hm(80) == "1h 20m" and progress.hm(45) == "45m" and progress.hm(120) == "2h 00m"
+    assert "Most time on the wall in a session" in r and r["Longest session"][0].endswith("m")
     m = [text for _, text in progress.milestones(all_s)]
     assert m[0] == "First 6C send" and m[-1] == "First 6A send" and "First 6A+ send" in m
     p = progress.pyramid(all_s)
@@ -704,6 +706,47 @@ def test_replace_line_keeps_pieces():
         assert False
     except ValueError:
         pass
+
+
+def test_edit_project():
+    from goupconverter import edits
+    with tempfile.TemporaryDirectory() as tmp:
+        now = lambda: mi.parse_line(edits.current(tmp, EDIT_LINE))["attempts"]
+        edits.apply(tmp, EDIT_LINE, edits.set_project, 2, "100.4")         # the flashed boulder: new Red project
+        a = now()
+        assert a[3]["project"] == {"id": 100, "colour": "Red"} and a[3]["result"] == "Sent"   # no Flash for a project
+        assert [x["project"] for x in a[:3]] == [None, None, None] and a[4]["project"]["id"] == 2
+        edits.apply(tmp, EDIT_LINE, edits.set_project, 0, "2.4")           # boulder 1 joins project 2
+        assert [x["project"] and x["project"]["id"] for x in now()[:2]] == [2, 2]
+        edits.apply(tmp, EDIT_LINE, edits.set_project, 2, "")              # not a project again: a Flash
+        assert now()[3]["project"] is None and now()[3]["result"] == "Flash"
+        assert ",".join(edits.split(edits.current(tmp, EDIT_LINE))[1][3]) == "300,180,319,7,F,B,0,-1,2"   # no empty fields left
+        s = mi.parse_line(EDIT_LINE)
+        s["place"] = "Boulderhaus"
+        assert edits.new_project_id([s], "Boulderhaus") == 100 and edits.new_project_id([s], "Elsewhere") == 100
+        s["attempts"][0]["project"] = {"id": 100, "colour": "Red"}
+        assert edits.new_project_id([s], "Boulderhaus") == 101
+
+
+def test_update_to_renamed_app():
+    """An update whose app has the new name installs under it, next to where the old one was."""
+    import shutil
+    from unittest import mock
+    from goupconverter import updater
+    with tempfile.TemporaryDirectory() as d:
+        apps, dl = Path(d) / "Applications", Path(d) / "dl"
+        (apps / "GoUp Converter.app" / "Contents").mkdir(parents=True)
+        (dl / "JustDashboards.app" / "Contents").mkdir(parents=True)
+        (dl / "JustDashboards.app" / "Contents" / "new").write_text("0.3.5")
+        with mock.patch.object(updater.shutil, "copy2", shutil.copytree):     # Windows copies a file, here a folder
+            got = updater.install(dl / "JustDashboards.app", apps / "GoUp Converter.app")
+        assert got == apps / "JustDashboards.app" and (got / "Contents" / "new").read_text() == "0.3.5"
+        assert not (apps / "GoUp Converter.app").exists() and (apps / "GoUp Converter.app.old").exists()
+        with mock.patch.object(updater, "installed_path", lambda: got):
+            updater.clean_old()
+        assert sorted(p.name for p in apps.iterdir()) == ["JustDashboards.app"]
+        same = updater.destination(dl / "GoUp Converter.app", apps / "GoUp Converter.app")
+        assert same == apps / "GoUp Converter.app"                    # 0.3.4 keeps the old name
 
 
 if __name__ == "__main__":

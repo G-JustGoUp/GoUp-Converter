@@ -1,4 +1,4 @@
-"""Updates GoUp Converter from its GitHub releases.
+"""Updates JustDashboards from its GitHub releases.
 
 At start the app asks GitHub for the newest release (nothing is sent but the
 app's version in the User-Agent). If it is newer, the window offers to update:
@@ -10,6 +10,10 @@ browser, so macOS and Windows open it without their "unknown app" warnings.
 
 The running app is renamed, not deleted (macOS and Windows both allow that);
 the new version removes the renamed copy at its next start.
+
+The app's file was "GoUp Converter" up to 0.3.4 and is "JustDashboards" from 0.3.5:
+an update takes the name in the download, so a renamed version installs under its
+new name next to where the old one was, and the old one goes.
 
 Where the running copy's folder can't be written to: a Mac copy opened with
 the download mark (macOS runs it from a hidden read-only folder) is updated at
@@ -32,6 +36,7 @@ from . import __version__
 API = "https://api.github.com/repos/G-JustGoUp/GoUp-Converter/releases/latest"
 UA = {"User-Agent": f"GoUp-Converter/{__version__}"}
 OLD = ".old"
+NAMES = ("JustDashboards", "GoUp Converter")     # the app's file name since 0.3.5, and before it
 
 
 def parse(v):
@@ -128,7 +133,7 @@ def download(info, log=print):
     out = tmp / "new"
     if sys.platform == "darwin":                  # ditto keeps the app's permissions and signature
         subprocess.run(["ditto", "-x", "-k", str(zpath), str(out)], check=True)
-        new = out / "GoUp Converter.app"
+        new = next((out / f"{n}.app" for n in NAMES if (out / f"{n}.app").exists()), out / f"{NAMES[0]}.app")
         # A copy that was itself downloaded in a browser passes macOS's download mark on
         # to what it downloads; the update is checked against GitHub's SHA-256 above, so
         # it may open without the "could not verify" message (as Sparkle updaters do)
@@ -136,30 +141,43 @@ def download(info, log=print):
     else:
         with zipfile.ZipFile(zpath) as z:
             z.extractall(out)
-        new = out / "GoUp Converter.exe"
+        new = next((out / f"{n}.exe" for n in NAMES if (out / f"{n}.exe").exists()), out / f"{NAMES[0]}.exe")
     if not new.exists():
         raise RuntimeError("the download has no app in it")
     return new
 
 
+def _remove(p):
+    if p.is_dir():
+        shutil.rmtree(p)
+    elif p.exists():
+        p.unlink()
+
+
+def destination(new, target):
+    """Where the new version goes: target's folder, under the name the download has."""
+    return target.with_name(new.name)
+
+
 def install(new, target):
-    """Moves the running version aside, puts the new one in its place. Returns the new path."""
-    old = target.with_name(target.name + OLD)
-    if old.exists():
-        shutil.rmtree(old) if old.is_dir() else old.unlink()
+    """Moves the running version aside, puts the new one in its place (under the download's
+    name). Returns the new path."""
+    old, dest = target.with_name(target.name + OLD), destination(new, target)
+    _remove(old)
+    if dest != target:
+        _remove(dest)                              # an earlier copy under the new name
     target.rename(old)
     try:
         if sys.platform == "darwin":
-            subprocess.run(["ditto", str(new), str(target)], check=True)
-            subprocess.run(["xattr", "-dr", "com.apple.quarantine", str(target)], check=False)
+            subprocess.run(["ditto", str(new), str(dest)], check=True)
+            subprocess.run(["xattr", "-dr", "com.apple.quarantine", str(dest)], check=False)
         else:
-            shutil.copy2(new, target)
+            shutil.copy2(new, dest)
     except Exception:
-        if target.exists():
-            shutil.rmtree(target) if target.is_dir() else target.unlink()
+        _remove(dest)
         old.rename(target)                         # put the running version back
         raise
-    return target
+    return dest
 
 
 def launch(target):
@@ -174,14 +192,11 @@ def clean_old():
     target = installed_path()
     if not target:
         return
-    old = target.with_name(target.name + OLD)
-    try:
-        if old.is_dir():
-            shutil.rmtree(old)
-        elif old.exists():
-            old.unlink()
-    except OSError:
-        pass                                       # still in use: next start
+    for n in NAMES:                                # also the copy left under the old name
+        try:
+            _remove(target.with_name(n + target.suffix + OLD))
+        except OSError:
+            pass                                   # still in use: next start
 
 
 def writable(folder):
@@ -226,30 +241,34 @@ def plan():
 def install_admin(new, target):
     """macOS: replaces an app in a folder only an administrator can write to."""
     import shlex
-    t, o, n = (shlex.quote(str(p)) for p in (target, target.with_name(target.name + OLD), new))
+    dest = destination(new, target)
+    t, o, n, d = (shlex.quote(str(p)) for p in (target, target.with_name(target.name + OLD), new, dest))
     # the renamed copy is removed here too: a standard user couldn't remove it at the next start
-    script = (f"rm -rf {o} && mv {t} {o} && {{ ditto {n} {t} || {{ rm -rf {t}; mv {o} {t}; exit 1; }}; }} && "
-              f"{{ xattr -dr com.apple.quarantine {t}; rm -rf {o}; true; }}")
+    script = ((f"rm -rf {d} && " if dest != target else "") +
+              f"rm -rf {o} && mv {t} {o} && {{ ditto {n} {d} || {{ rm -rf {d}; mv {o} {t}; exit 1; }}; }} && "
+              f"{{ xattr -dr com.apple.quarantine {d}; rm -rf {o}; true; }}")
     applescript = 'do shell script "{}" with administrator privileges'.format(
         script.replace("\\", "\\\\").replace('"', '\\"'))
     r = subprocess.run(["osascript", "-e", applescript], capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError("the administrator password wasn't given" if "-128" in r.stderr
                            else (r.stderr.strip() or "the install didn't finish"))
-    return target
+    return dest
 
 
 def install_new(new, target):
     """Installs into the user's own app folder (replacing an earlier copy there)."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists():
-        return install(new, target)
+    dest = destination(new, target)
+    for there in (target, dest):
+        if there.exists():
+            return install(new, there)
     if sys.platform == "darwin":
-        subprocess.run(["ditto", str(new), str(target)], check=True)
-        subprocess.run(["xattr", "-dr", "com.apple.quarantine", str(target)], check=False)
+        subprocess.run(["ditto", str(new), str(dest)], check=True)
+        subprocess.run(["xattr", "-dr", "com.apple.quarantine", str(dest)], check=False)
     else:
-        shutil.copy2(new, target)
-    return target
+        shutil.copy2(new, dest)
+    return dest
 
 
 def install_planned(new, target, how):

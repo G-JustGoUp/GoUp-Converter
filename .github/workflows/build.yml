@@ -1,8 +1,8 @@
-# Builds GoUp Converter for macOS (Apple silicon and Intel) and Windows.
+# Builds JustDashboards (app file still "GoUp Converter") for macOS (Apple silicon and Intel) and Windows.
 # Every push runs the tests only. The builds run when a tag "v*" is pushed (e.g. v0.1.0),
 # and attach to its GitHub release, or when started by hand (Actions > Run workflow;
 # download them from the run's "Artifacts").
-name: GoUp Converter
+name: JustDashboards
 
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
       - name: Create the release (tags only); the builds attach their files to it
         if: startsWith(github.ref, 'refs/tags/v')
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "${GITHUB_REF_NAME}" --title "GoUp Converter ${GITHUB_REF_NAME#v}" --notes-file README.md
+        run: gh release create "${GITHUB_REF_NAME}" --title "JustDashboards ${GITHUB_REF_NAME#v}" --notes-file README.md
 
   macos:
     needs: test
@@ -72,7 +72,7 @@ jobs:
             --icon goupconverter/icon.png \
             --add-binary "lib/kalam.dylib:lib" --add-binary "lib/libusb.dylib:lib" \
             --osx-bundle-identifier io.github.g-justgoup.goupconverter run.py
-          # the version About GoUp Converter shows (PyInstaller leaves 0.0.0), then sign again
+          # the version About GoUp Converter (the bundle's name) shows (PyInstaller leaves 0.0.0), then sign again
           plist="dist/GoUp Converter.app/Contents/Info.plist"
           plutil -replace CFBundleShortVersionString -string "$VER" "$plist"
           plutil -replace CFBundleVersion -string "$VER" "$plist"

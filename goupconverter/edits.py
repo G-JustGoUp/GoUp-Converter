@@ -1,6 +1,6 @@
 """Corrections to sessions still on the watch: a boulder's grade, an attempt's
 Sent / Fell, merging boulders climbed one after the other into one, splitting a
-boulder in two, and deleting a try that wasn't one.
+boulder in two, deleting a try that wasn't one, and marking a boulder as a project.
 
 Edits are kept on this computer (edits.json in the data folder): applied
 when the session is imported, and written into the watch's settings file with
@@ -214,6 +214,39 @@ def split_boulder(attempts, at):
     _flash_rule(attempts, first)
     _flash_rule(attempts, second)
     return attempts
+
+
+def set_project(attempts, boulder_pos, project):
+    """Marks a boulder's tries as a project's ("id.colour", as the watch writes it), or
+    "" for not a project. A project's first try today is never a Flash."""
+    attempts = [list(a) for a in attempts]
+    bs = boulders(attempts)
+    if not 0 <= boulder_pos < len(bs):
+        raise ValueError("pick a boulder")
+    idx = bs[boulder_pos][1]
+    for i in idx:
+        a = attempts[i]
+        if project:
+            a.extend([""] * (PROJECT + 1 - len(a)))
+            a[PROJECT] = project
+        elif len(a) > PROJECT:
+            del a[PROJECT:]
+            while len(a) > 9 and a[-1] == "":            # no empty motion / pressure fields left behind
+                a.pop()
+    if project:                                          # Flash -> Sent; the flash rule never makes it a Flash again
+        for i in idx[:1]:
+            if attempts[i][RESULT] == "F":
+                attempts[i][RESULT] = "S"
+    _flash_rule(attempts, idx)
+    return attempts
+
+
+def new_project_id(all_sessions, place):
+    """An id for a project made here: from 100 up, so it never meets one the watch
+    numbers 1, 2, 3... for the same place."""
+    used = [a["project"]["id"] for s in all_sessions if s["place"] == place
+            for a in s["attempts"] if a.get("project")]
+    return max([99] + used) + 1
 
 
 def apply(state, line, edit, *args):

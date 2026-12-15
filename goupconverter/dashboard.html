@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>GoUp Converter</title>
+<title>JustDashboards</title>
 <style>
 :root{--bg:#f4f4f2;--card:#fff;--line:rgba(0,0,0,.08);--text:#1b1b1b;--muted:#6b6b6b;--faint:#d9d9d6;
 --flash:#55AA55;--send:#AA5500;--fell:#B8B8B8;--level:#2f7fd8;--good:#3f9a3f;--bad:#c23b3b;--good-bg:rgba(85,170,85,.14);
@@ -59,13 +59,17 @@ svg text{font-family:inherit}
 .ed{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
 .slist div.s{padding:10px 12px;border-radius:10px;cursor:pointer}.slist div.s:hover{background:var(--faint)}
 .slist div.s.on{background:rgba(47,127,216,.18)}
+#tip{position:fixed;z-index:20;pointer-events:none;display:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.5;white-space:pre;box-shadow:0 4px 16px rgba(0,0,0,.35)}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#epane .tools{position:sticky;top:-18px;z-index:2;background:var(--card);margin:-18px -20px 12px;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
 .bcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
 .bcard.on{border-color:var(--level);box-shadow:0 0 0 1px var(--level)}
 .chip{display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;margin:6px 6px 0 0;cursor:pointer;border:1px solid transparent}
 .chip.on{border-color:var(--level);box-shadow:0 0 0 1px var(--level)}
 .gmenu{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 0;max-height:300px;overflow:auto;z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 .gmenu div{padding:5px 18px;cursor:pointer}.gmenu div:hover{background:var(--faint)}
+.gmenu div.hd{cursor:default;white-space:nowrap;color:var(--muted);font-size:12px;padding-top:8px}.gmenu div.hd:hover{background:none}
+.gmenu i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -94,12 +98,13 @@ svg text{font-family:inherit}
   <div id="updItem" style="display:none;border-top:1px solid var(--line)" onclick="doUpdate()"></div>
  </div>
  <nav id="nav">
-  <a href="#overview">Overview</a><a href="#trends">Trends</a><a href="#grades">Grades</a>
+  <a href="#overview">Overview</a><a href="#trends">Trends</a><a href="#grades">Grades</a><a href="#wall">Time on the wall</a>
   <a href="#heart">Heart rate</a><a href="#records">Records</a><a href="#projects">Projects</a><a href="#sessions">Sessions</a>
  </nav>
 </header>
 <div id="job" class="panel" style="display:none"></div>
 <main id="edit" style="display:none"></main>
+<div id="tip"></div>
 <main id="share" style="display:none"></main>
 <div id="modal" class="modal"><div class="card"><div id="mtext" style="margin-bottom:16px;white-space:pre-wrap"></div><div id="mbtns" style="display:flex;gap:8px;justify-content:flex-end"></div></div></div>
 <main id="main"><p class="sub">Loading…</p></main>
@@ -108,8 +113,18 @@ let D = null, range = 4, stamp = null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmtDate = (iso, opt) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", opt || {day:"2-digit", month:"short"});
+const fmtHM = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`; };
+const fmtMS = sec => { sec = Math.round(sec); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
+/* a hover box for chart items with data-tip (the window's own tooltips don't show in every web view) */
+document.addEventListener("mousemove", e => {
+  const t = $("#tip"), el = e.target.closest && e.target.closest("[data-tip]");
+  if (!el) { t.style.display = "none"; return; }
+  t.textContent = el.dataset.tip; t.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8), y = e.clientY + 16 + t.offsetHeight > innerHeight ? e.clientY - t.offsetHeight - 10 : e.clientY + 16;
+  t.style.left = x + "px"; t.style.top = y + "px";
+});
 function api() { return window.pywebview && window.pywebview.api; }
 async function load() {
   D = await api().data(range);
@@ -179,7 +194,7 @@ function drawJob() {
   let frac = j.done ? 1 : 0.04, step = "";
   for (const l of lines) { const m = l.match(/Session (\d+) of (\d+)/); if (m) { frac = (m[1] - 0.5) / m[2]; step = `${m[1]} of ${m[2]}`; } }
   if (j.done) frac = 1;
-  const what = {import: "Importing from the watch", update: "Updating GoUp Converter", save: "Saving your changes to the watch"}[j.kind];
+  const what = {import: "Importing from the watch", update: "Updating JustDashboards", save: "Saving your changes to the watch"}[j.kind];
   const title = !j.done ? `${what}${step ? " · session " + step : ""}` : j.error ? `${what}: stopped` : `${what}: done`;
   const done = lines.filter(l => / attempts, \d+ routes, \d+ completed/.test(l));
   const waiting = !j.done && /Waiting for the watch|Connecting/.test(last);
@@ -207,7 +222,7 @@ async function doExport() { info(await call("export")); }
 /* atStart: the pop-up shown once each time the app starts and finds a newer version */
 async function doUpdate(atStart) {
   const q = await call("update_question");
-  const text = atStart && q.can ? `A new version of GoUp Converter is available. ${q.text}` : q.text, no = atStart ? "Later" : "Cancel";
+  const text = atStart && q.can ? `A new version of JustDashboards is available. ${q.text}` : q.text, no = atStart ? "Later" : "Cancel";
   if (!q.can) { if (await modal(text, [[no, false], ["Open the download page", true, true]])) api().open_download_page(); return; }
   if (!await modal(text, [[no, false], ["Update", true, true]])) return;
   const r = await api().start_update(); if (r) return info(r);
@@ -248,9 +263,9 @@ async function openEdit(sid) {
   $("#edit").innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin:0 0 14px"><p class="sub" id="estatus" style="margin:0;flex:1"></p>
     <span id="etools2"></span></div><div class="ed"><div class="card slist" id="slist" style="height:620px;overflow:auto;padding:8px"></div>
     <div class="card" id="epane" style="height:620px;overflow:auto"></div></div>
-    <p class="label" style="margin-top:10px">Select a boulder to change its grade, or two or more next to each other to merge them. Select tries to mark them Sent or Fell
+    <p class="label" style="margin-top:10px">Select a boulder to change its grade or make it a project (or add it to one of the place's projects), or two or more next to each other to merge them. Select tries to mark them Sent or Fell
     or delete them (a "climb" that wasn't one), or one try to split its boulder in two there: that try starts the second boulder.
-    ${sid ? "Save keeps your corrections for this imported session on this computer: the dashboard and Export use them."
+    ${sid ? "Save keeps your corrections for this imported session on this computer (the dashboard and Export use them) and rebuilds its activity file; with the watch connected, the file still waiting on the watch is corrected too."
           : "Save to watch writes your changes into the sessions on the watch. Until then they are kept on this computer; either way the next import uses them."}</p>`;
   tickEdit();
 }
@@ -280,7 +295,7 @@ function drawPane() {
   const d = EDIT.data;
   $("#epane").innerHTML = `<div class="tools" id="tools"></div>` + d.boulders.map(b => `
     <div class="bcard ${EDIT.b.has(b.pos) ? "on" : ""}" onclick="pickBoulder(event, ${b.pos})">
-      <b>Boulder ${b.pos + 1} · ${esc(b.grade)}</b>${b.project ? ` <span class="label">· ${esc(b.project)} project</span>` : ""}
+      <b>Boulder ${b.pos + 1} · ${esc(b.grade)}</b>${b.project ? ` <span class="label">· <i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PCOL[b.project]}"></i> ${esc(b.project)} project</span>` : ""}
       <span class="label">· ${b.sent ? "sent" : "not sent"} · ${b.tries.length} ${b.tries.length === 1 ? "try" : "tries"}</span><div>
       ${b.tries.map((t, n) => `<span class="chip ${EDIT.t.has(t.i) ? "on" : ""}" style="${tryColour(t.result)}" onclick="pickTry(event, ${t.i})"
         title="Ended by ${esc(t.ended.toLowerCase())}">Try ${n + 1} · ${t.result} · ${Math.floor(t.climb / 60)}:${String(t.climb % 60).padStart(2, "0")}</span>`).join("")}</div></div>`).join("");
@@ -293,11 +308,12 @@ function drawTools() {
   const d = EDIT.data, bs = [...EDIT.b].sort((x, y) => x - y), ts = [...EDIT.t], busy = ST.busy;
   const onlyTries = ts.length && !bs.length, first = ts.length === 1 && !bs.length && d.boulders.some(b => b.tries[0].i === ts[0]);
   const can = {grade: bs.length === 1 && !ts.length, sent: onlyTries, fell: onlyTries, merge: bs.length >= 2 && !ts.length,
-               split: ts.length === 1 && !bs.length && !first, delete: onlyTries, undo: d.edited, reset: d.edited};
+               split: ts.length === 1 && !bs.length && !first, delete: onlyTries, undo: d.edited, reset: d.edited,
+               project: bs.length === 1 && !ts.length};
   const gname = can.grade ? d.boulders[bs[0]].grade + " ▾" : "Grade ▾";
   const b = (id, label, ok, primary) => `<button class="${primary ? "btn" : "btn2"}" ${ok && !busy ? "" : "disabled"} onclick="act(event, '${id}')">${label}</button>`;
   el.innerHTML = b("grade", gname, can.grade) + b("sent", "Sent", can.sent) + b("fell", "Fell", can.fell) + b("merge", "Merge boulders", can.merge)
-    + b("split", "Split boulder", can.split) + b("delete", "Delete try", can.delete);
+    + b("split", "Split boulder", can.split) + b("delete", "Delete try", can.delete) + b("project", "Project ▾", can.project);
   const t2 = $("#etools2");
   t2.innerHTML = b("undo", "Undo", can.undo) + " " + b("reset", "Reset session", can.reset) + " " + b("save", EDIT.local ? "Save" : "Save to watch", true, true);
   t2.lastChild.disabled = busy || !EDIT.listKey || !EDIT.listKey.includes("changed, not saved");
@@ -306,6 +322,7 @@ async function act(e, what) {
   e.stopPropagation();
   const id = EDIT.sel, bs = [...EDIT.b].sort((x, y) => x - y), ts = [...EDIT.t].sort((x, y) => x - y);
   if (what === "grade") return gradeMenu(e.target, bs[0]);
+  if (what === "project") return projectMenu(e.target, bs[0]);
   if (what === "save") { const r = await api().edit_save(); if (r) info(r); EDIT.listKey = null; tickEdit(); return; }
   if (what === "reset" && !await modal("Undo all changes to this session?", [["Cancel", false], ["Reset session", true, true]])) return;
   if (what === "merge" && bs.some((p, k) => k && p !== bs[k - 1] + 1))
@@ -326,6 +343,28 @@ function gradeMenu(btn, pos) {
   m.onclick = async ev => {
     ev.stopPropagation(); const g = ev.target.textContent; m.remove();
     const res = await api().edit_do(EDIT.sel, "grade", [pos, g]); if (res.error) return info(res.error);
+    EDIT.data = res; drawPane(); EDIT.listKey = null; tickEdit();
+  };
+  document.body.appendChild(m);
+}
+/* the projects' hold colours, as the watch draws them */
+const PCOL = {Yellow:"#ffff55", Green:"#55ff55", Orange:"#ffaa00", Blue:"#55aaff", Red:"#ff5555", Purple:"#aa55ff", Pink:"#ff55aa", White:"#ffffff", Black:"#808080"};
+/* a boulder becomes a new project (pick its hold colour), joins one of the place's projects, or stops being one */
+function projectMenu(btn, pos) {
+  closeMenu();
+  const d = EDIT.data, b = d.boulders[pos], m = document.createElement("div"), r = btn.getBoundingClientRect();
+  m.id = "gmenu"; m.className = "gmenu"; m.style.minWidth = "240px"; m.style.maxHeight = "420px";
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - 256)) + "px"; m.style.top = (r.bottom + window.scrollY + 4) + "px";
+  const dot = c => `<i style="background:${PCOL[c] || "var(--faint)"}"></i>`;
+  const others = d.projects.filter(p => p.id !== b.project_id);
+  m.innerHTML = `<div class="hd">New project · its hold colour</div>`
+    + d.colours.map(c => `<div data-p="new" data-c="${esc(c)}">${dot(c)}${esc(c)}</div>`).join("")
+    + (others.length ? `<div class="hd">Add to a project here</div>` + others.map(p =>
+        `<div data-p="${p.id}">${dot(p.colour)}${esc(p.colour)} · ${esc(p.grade)} · ${p.tries} ${p.tries === 1 ? "try" : "tries"}</div>`).join("") : "")
+    + (b.project ? `<div class="hd"></div><div data-p="">Not a project</div>` : "");
+  m.onclick = async ev => {
+    ev.stopPropagation(); const it = ev.target.closest("[data-p]"); if (!it) return; m.remove();
+    const res = await api().edit_do(EDIT.sel, "project", [pos, it.dataset.p, it.dataset.c || ""]); if (res.error) return info(res.error);
     EDIT.data = res; drawPane(); EDIT.listKey = null; tickEdit();
   };
   document.body.appendChild(m);
@@ -434,6 +473,16 @@ function render() {
     <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent after falls</span><span><i style="background:var(--fell)"></i>Not sent</span></div>${pyramidChart(D.pyramid)}</div>
     <div class="card" style="display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Climbing days · darker: more boulders sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></div>
     <div class="card" style="margin-top:14px"><div class="label">Climb time per try · box: the middle half, line: the median, whiskers: 10 % to 90 % · number: tries</div>${spreadChart(D.spreads)}</div></section>`;
+  /* time on the wall */
+  const wall = S.reduce((t, s) => t + s.wall, 0), dur = S.reduce((t, s) => t + s.minutes, 0);
+  h += `<section id="wall"><h2>Time on the wall</h2><p class="sub">Every try's climb time, from leaving the ground to landing, against the whole session.</p>
+    <div class="card"><div class="grid g4" style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)">
+      ${[["On the wall", fmtHM(wall)], ["A session", S.length ? fmtHM(wall / S.length) : "–"],
+         ["Share of the session", dur ? `${Math.round(100 * wall / dur)} %` : "–"],
+         ["A try", a && a.tries ? fmtMS(60 * wall / a.tries) : "–"]]
+        .map(([k, v]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v}</div></div>`).join("")}</div>
+    <div class="legend"><span><i style="background:var(--level)"></i>On the wall</span><span><i style="background:var(--faint)"></i>Session duration</span></div>
+    <div class="scroll" id="wallscroll">${wallChart(S)}</div></div></section>`;
   /* heart rate */
   h += `<section id="heart"><h2>Heart rate</h2><p class="sub">Minutes in each zone, from your highest recorded heart rate (${D.max_hr || "–"} bpm): zone 1 from 50 %, 2 from 60 %, 3 from 70 %, 4 from 80 %, 5 from 90 %.</p>
     <div class="card"><div class="legend">${[1,2,3,4,5].map(z => `<span><i style="background:var(--z${z})"></i>Zone ${z}</span>`).join("")}<span><i style="background:var(--z5);height:2px;width:14px"></i>Average heart rate</span></div>
@@ -443,7 +492,7 @@ function render() {
     <div class="card">${D.records.map(r => `<div class="row"><span>${esc(r.name)}</span><span><b>${esc(r.value)}</b> <span class="label">${fmtDate(r.date, {day:"2-digit",month:"short",year:"numeric"})}</span></span></div>`).join("")}</div>
     <div class="card"><div class="label" style="margin-bottom:6px">Milestones: each new hardest grade</div>${D.milestones.map(x => `<div class="row"><span>${esc(x.text)}</span><span class="label">${fmtDate(x.date, {day:"2-digit",month:"short",year:"numeric"})}</span></div>`).join("")}</div></div></section>`;
   /* projects */
-  h += `<section id="projects"><h2>Projects</h2><p class="sub">A project's tries linked across sessions (JustGoUp 1.0.7 or newer: mark a boulder as a project in the watch's Projects menu).</p>`;
+  h += `<section id="projects"><h2>Projects</h2><p class="sub">A project's tries linked across sessions (mark a boulder as a project in the watch's Projects menu, JustGoUp 1.0.7 or newer, or here with Edit session › Project).</p>`;
   h += D.projects.length ? `<div class="grid g3">${D.projects.map(projectCard).join("")}</div>` : `<div class="card"><p class="sub" style="margin:0">No projects yet.</p></div>`;
   h += `</section>`;
   /* sessions: stacked bars, then a card per session */
@@ -453,7 +502,7 @@ function render() {
     <div class="card" style="margin-top:14px;padding:12px"><div class="label" style="margin:0 4px 8px">${S.length} session(s), newest first</div>
     <div class="grid" style="height:520px;overflow-y:auto;padding:2px 4px;align-content:start">${S.slice().reverse().map(sessionCard).join("") || `<p class="sub">No sessions in this time range.</p>`}</div></div></section>`;
   m.innerHTML = h;
-  for (const id of ["#barscroll", "#hrscroll"]) { const el = $(id); if (el) el.scrollLeft = el.scrollWidth; }
+  for (const id of ["#barscroll", "#hrscroll", "#wallscroll"]) { const el = $(id); if (el) el.scrollLeft = el.scrollWidth; }
   drawCalendar();
 }
 
@@ -478,6 +527,20 @@ function levelChart(S) {
     <circle cx="${X(pts[pts.length-1][0])}" cy="${Y(pts[pts.length-1][1])}" r="5" fill="${lvl}"/>${labels}</svg>`;
 }
 
+/* one bar per session: its whole duration, with the time on the wall inside it */
+function wallChart(S) {
+  if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
+  const sw = slotW(S.length), ht = 210, base = ht - 26, room = base - 22, top = Math.max(...S.map(s => s.minutes), 1), bw = Math.min(34, sw * .55);
+  let h = `<svg width="${sw * S.length}" height="${ht}">`;
+  S.forEach((s, i) => {
+    const x = i * sw + sw / 2 - bw / 2, hd = room * s.minutes / top, hw = room * s.wall / top;
+    h += `<rect x="${x}" y="${base - hd}" width="${bw}" height="${hd}" rx="3" fill="${css("--faint")}"><title>${fmtHM(s.minutes)} session</title></rect>
+          <rect x="${x}" y="${base - hw}" width="${bw}" height="${Math.max(hw, 1)}" rx="3" fill="${css("--level")}"><title>${fmtHM(s.wall)} on the wall</title></rect>
+          <text x="${x + bw/2}" y="${base - hd - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${fmtHM(s.wall)}</text>
+          <text x="${x + bw/2}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
+  });
+  return h + "</svg>";
+}
 function triesChart(S) {
   if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
   const sw = slotW(S.length), ht = 210, base = ht - 26, room = base - 22, top = Math.max(...S.map(s => s.tries), 1), bw = Math.min(34, sw * .55);
@@ -502,7 +565,7 @@ function sessionCard(s) {
     ["Body Battery", r && (r.bb[0] != null || r.bb[1] != null) ? `${r.bb[0] ?? "–"} → ${r.bb[1] ?? "–"}` : "–"]];
   return `<div class="card" onclick="this.classList.toggle('open')"><div class="session"><div class="stripe" style="background:${colour}"></div>
     <div style="flex:1"><div style="font-weight:600">${fmtDate(s.date, {weekday:"short",day:"2-digit",month:"short",year:"numeric"})} · ${esc(s.place || "no place")}</div>
-    <div class="label">${s.boulders} boulders · ${s.sent} sent · ${s.tries} tries · hardest ${esc(s.hardest)} · ${s.minutes} min</div></div>
+    <div class="label">${s.boulders} boulders · ${s.sent} sent · ${s.tries} tries · hardest ${esc(s.hardest)} · ${fmtHM(s.minutes)} · ${fmtHM(s.wall)} on the wall</div></div>
     <span class="label">▾</span></div>
     <div class="details grid g3">${det.map(([k, v]) => `<div><div class="label">${k}</div><div style="font-weight:600">${esc(v)}</div></div>`).join("")}
       <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn2" onclick="event.stopPropagation();openEdit('${s.id}')">Edit session</button></div></div></div>`;
@@ -534,6 +597,7 @@ function pyramidChart(P) {
 function drawCalendar() {
   const el = $("#cal"); if (!el) return;
   el.innerHTML = calendar(D.sessions, el.clientWidth, el.clientHeight);
+  const sc = $("#calScroll"); if (sc) sc.scrollTop = sc.scrollHeight;
 }
 function calendar(S, W, H) {
   if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
@@ -543,18 +607,20 @@ function calendar(S, W, H) {
   if (four < start) start.setTime(four.getTime());
   start.setDate(start.getDate() - ((start.getDay() + 6) % 7));  /* the Monday before */
   const weeks = Math.floor((end - start) / 864e5 / 7) + 1, g = 4, maxS = Math.max(...Object.values(sent), 1);
-  /* cells fill the card: cw wide, c high (never under 10 px; more weeks than fit: it scrolls) */
-  const cw = Math.max(10, (W - 34) / weeks - g), c = Math.max(10, (H - 20) / 7 - g);
-  let h = `<div class="scroll"><svg width="${Math.max(W, weeks * (cw + g) + 34)}" height="${7 * (c + g) + 20}">`;
-  ["Mon", "", "Wed", "", "Fri", "", "Sun"].forEach((d, r) => d && (h += `<text x="0" y="${r * (c + g) + c / 2 + 4}" font-size="11" fill="${css("--muted")}">${d}</text>`));
+  /* one row a week (oldest at the top), one column a day; cells fill the card: cw wide, c high
+     (rows never under 22 px; more weeks than fit: it scrolls, opened at the newest week) */
+  const L = 40, T = 0, HD = 22, cw = Math.max(10, (W - L) / 7 - g), c = Math.max(22, (H - HD) / weeks - g);
+  let h = `<svg width="${W}" height="${HD}" style="display:block">`;                  /* the day names stay put while the weeks scroll */
+  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d, k) => h += `<text x="${L + k * (cw + g)}" y="14" font-size="11" fill="${css("--muted")}">${d}</text>`);
+  h += `</svg><div id="calScroll" style="overflow-y:auto;max-height:${H - HD}px"><svg width="${W}" height="${weeks * (c + g)}" style="display:block">`;
   let lastMonth = -1;
-  for (let w = 0; w < weeks; w++) for (let r = 0; r < 7; r++) {
-    const d = new Date(start); d.setDate(start.getDate() + w * 7 + r); if (d > end) continue;
-    const iso = d.toISOString().slice(0, 10), v = sent[iso];
+  for (let w = 0; w < weeks; w++) for (let k = 0; k < 7; k++) {
+    const d = new Date(start); d.setDate(start.getDate() + w * 7 + k); if (d > end) continue;
+    const iso = d.toISOString().slice(0, 10), v = sent[iso], x = L + k * (cw + g), y = T + w * (c + g);
     const fill = v == null ? css("--faint") : `rgba(85,170,85,${(.35 + .65 * v / maxS).toFixed(2)})`;
-    h += `<rect x="${34 + w * (cw + g)}" y="${r * (c + g)}" width="${cw}" height="${c}" rx="${Math.max(3, Math.min(cw, c) / 6)}" fill="${fill}"><title>${fmtDate(iso, {day:"2-digit",month:"short"})}${v != null ? ": " + v + " sent" : ""}</title></rect>`;
-    if (cw >= 18 && c >= 14) h += `<text x="${34 + w * (cw + g) + 6}" y="${r * (c + g) + Math.min(c / 2, 12) + 4}" font-size="11" fill="${v == null ? css("--muted") : "#fff"}" pointer-events="none">${d.getDate()}</text>`;
-    if (r === 0 && d.getMonth() !== lastMonth) { lastMonth = d.getMonth(); h += `<text x="${34 + w * (cw + g)}" y="${7 * (c + g) + 14}" font-size="11" fill="${css("--muted")}">${d.toLocaleDateString("en-GB", {month:"short"})}</text>`; }
+    h += `<rect x="${x}" y="${y}" width="${cw}" height="${c}" rx="${Math.max(3, Math.min(cw, c) / 6)}" fill="${fill}"><title>${fmtDate(iso, {day:"2-digit",month:"short"})}${v != null ? ": " + v + " sent" : ""}</title></rect>`;
+    if (cw >= 18 && c >= 14) h += `<text x="${x + 6}" y="${y + Math.min(c / 2, 12) + 4}" font-size="11" fill="${v == null ? css("--muted") : "#fff"}" pointer-events="none">${d.getDate()}</text>`;
+    if (d.getMonth() !== lastMonth && (k === 0 || d.getDate() === 1)) { lastMonth = d.getMonth(); h += `<text x="0" y="${y + Math.min(c / 2, 12) + 4}" font-size="11" fill="${css("--muted")}">${d.toLocaleDateString("en-GB", {month:"short"})}</text>`; }
   }
   return h + "</svg></div>";
 }
@@ -568,11 +634,13 @@ function spreadChart(B) {
   for (let t = 0; t <= top; t += step) h += `<line x1="${left}" y1="${Y(t)}" x2="${w}" y2="${Y(t)}" stroke="${css("--line")}"/><text x="${left - 8}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}</text>`;
   B.forEach((b, i) => {
     const x = left + i * sw + sw / 2;
-    h += `<line x1="${x}" y1="${Y(b.low)}" x2="${x}" y2="${Y(b.high)}" stroke="${css("--muted")}"/>
+    const tip = `${b.grade} · ${b.n} ${b.n === 1 ? "try" : "tries"}\nShortest ${fmtMS(b.min)} · longest ${fmtMS(b.max)}\nMedian ${fmtMS(b.median)} · middle half ${fmtMS(b.q1)}–${fmtMS(b.q3)}`;
+    h += `<g data-tip="${esc(tip)}" style="cursor:default"><rect x="${left + i * sw}" y="0" width="${sw}" height="${ht}" fill="transparent"/>
+      <line x1="${x}" y1="${Y(b.low)}" x2="${x}" y2="${Y(b.high)}" stroke="${css("--muted")}"/>
       <rect x="${x - bw/2}" y="${Y(b.q3)}" width="${bw}" height="${Math.max(2, Y(b.q1) - Y(b.q3))}" rx="4" fill="${css("--fell")}"/>
       <line x1="${x - bw/2}" y1="${Y(b.median)}" x2="${x + bw/2}" y2="${Y(b.median)}" stroke="${css("--send")}" stroke-width="3"/>
       <text x="${x}" y="${base + 18}" text-anchor="middle" font-size="12" font-weight="600" fill="${css("--text")}">${esc(b.grade)}</text>
-      <text x="${x}" y="${base + 33}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${b.n}</text>`;
+      <text x="${x}" y="${base + 33}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${b.n}</text></g>`;
   });
   return h + "</svg>";
 }
@@ -588,7 +656,7 @@ function hrChart(S) {
   rows.forEach((s, i) => {
     const x = i * sw + sw / 2; let y = base, tot = 0;
     s.hr.zones.forEach((m, z) => { const hh = room * m / tall; tot += m; if (hh > 0) h += `<rect x="${x - bw/2}" y="${y - hh}" width="${bw}" height="${hh}" fill="${css("--z" + (z + 1))}"/>`; y -= hh; });
-    h += `<text x="${x}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${tot} min</text>
+    h += `<text x="${x}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${fmtHM(tot)}</text>
           <text x="${x}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
     if (s.hr.avg) pts.push([x, Y(s.hr.avg), s.hr.avg]);
   });

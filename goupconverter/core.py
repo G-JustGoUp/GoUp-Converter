@@ -25,7 +25,7 @@ def data_dir():
         base = Path.home() / "Library" / "Application Support"
     else:
         base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
-    d = base / "GoUp Converter"
+    d = base / "GoUp Converter"                 # the data folder keeps its name since the rename to JustDashboards
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -112,7 +112,7 @@ def sessions_in(settings, log=lambda *_: None, edited=True):
             s = sessions.parse_line(edits.current(data_dir(), ln) if edited else ln, circuits)
         except (ValueError, IndexError, KeyError) as e:
             log(f"Skipped a session this version can't read ({str(e)[:60]}). It stays on the watch; "
-                "a newer GoUp Converter may read it.")
+                "a newer JustDashboards may read it.")
             continue
         s["complete"] = complete
         s["watch_line"] = ln
