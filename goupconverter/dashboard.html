@@ -309,7 +309,6 @@ function drawSync() {
     <h2>Also back up (each off until you turn it on)</h2>
     ${SY.toggles.map(t => `<div class="row" style="align-items:center"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
       ${sw("sy_" + t.key, t.on, "syncToggle(this)")}</div>`).join("")}
-    <p class="label">Switching one off deletes that data from every session already on justdostuff.eu, at once.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my backup on the web</button>
       <button class="btn2" onclick="api().sync_now();setTimeout(refreshSync,1500)" ${SY.on ? "" : "disabled"}>Back up now</button>
@@ -320,6 +319,7 @@ function drawSync() {
 const syncShare = () => Object.fromEntries(SY.toggles.map(t => [t.key, $("#sy_" + t.key).checked]));
 async function refreshSync() { if (view !== "sync") return; SY = await api().sync_info(); drawSync(); }
 async function syncMain(el) {
+  if (!el.checked && !await modal("Turn Sync2Stuff off?\n\nNew and corrected sessions are no longer backed up. What is already on JustDoStuff.eu stays until you delete it (or 12 months after the last backup), and everything stays on your computer.", [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
   el.disabled = true;
   const r = el.checked ? await api().sync_turn_on(syncShare()) : await api().sync_turn_off();
   if (r) { el.checked = !el.checked; info(r); }
@@ -327,7 +327,7 @@ async function syncMain(el) {
 }
 async function syncToggle(el) {
   const t = SY.toggles.find(t => "sy_" + t.key === el.id);
-  if (!el.checked && SY.account && !await modal(`Switch off ${t.name}? It is deleted from every session on justdostuff.eu, now.`, [["Cancel", false], ["Switch off", true, true]])) { el.checked = true; return; }
+  if (!el.checked && !await modal(`Switch off ${t.name}?\n\nSwitching off deletes ${t.name} from all sessions on JustDoStuff.eu. It stays on your computer.`, [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
   el.disabled = true;
   const r = await api().sync_set(syncShare());
   if (r) { el.checked = !el.checked; info(r); }
