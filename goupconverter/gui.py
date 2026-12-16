@@ -71,7 +71,7 @@ class App:
         root.minsize(520, 380)
         root.configure(bg=BG)
         theme.apply(root)
-        try:   # the climber icon in the title bar / taskbar
+        try:   # the JustDashboards icon in the title bar / taskbar
             self.icon = tk.PhotoImage(file=str(Path(__file__).with_name("icon.png")))
             root.iconphoto(True, self.icon)
         except tk.TclError:
