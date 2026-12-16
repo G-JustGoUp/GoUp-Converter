@@ -296,7 +296,7 @@ def milestones(all_sessions):
 
 def pyramid(group):
     """Boulders per grade, hardest first: [{"grade", "flashed", "sent", "not_sent"}];
-    sent = sent after falls."""
+    sent = sent after one or more falls (the dashboard calls them Flashed, Sent and Tried)."""
     rows = {}
     for s in group:
         for b in boulders_of(s):
@@ -436,7 +436,7 @@ def dashboard_data(i, state=None, today=None, start=None, end=None):
         out["sessions"].append({
             "id": s["id"], "date": iso(day(s)), "place": s["place"] or "", "boulders": r["boulders"],
             "tries": r["tries"], "sent": r["sent"], "flashed": r["flashes"], "sent_late": r["sent"] - r["flashes"],
-            "fell": r["tries"] - r["sent"], "rate": r["rate"], "hardest": r["hardest"],
+            "fell": r["tries"] - r["sent"], "tried": r["boulders"] - r["sent"], "rate": r["rate"], "hardest": r["hardest"],
             "flash_grade": r["flash_grade"], "minutes": r["minutes"], "wall": r["wall"],
             "level": l[1] if l else None, "level_g": l[0] if l else None,
             "hr": dict(h, bb=list(h["bb"])) if h else None})

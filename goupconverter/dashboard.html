@@ -5,10 +5,12 @@
 <title>JustDashboards</title>
 <style>
 :root{--bg:#f4f4f2;--card:#fff;--line:rgba(0,0,0,.08);--text:#1b1b1b;--muted:#6b6b6b;--faint:#d9d9d6;
---flash:#55AA55;--send:#AA5500;--fell:#B8B8B8;--level:#2f7fd8;--good:#3f9a3f;--bad:#c23b3b;--good-bg:rgba(85,170,85,.14);
+/* outcomes of a boulder, the same names and colours as on the watch: Flashed (sent on the first try),
+   Sent (sent after one or more falls), Tried (not sent) */
+--flash:#55AA55;--send:#AA5500;--tried:#B8B8B8;--level:#2f7fd8;--good:#3f9a3f;--bad:#c23b3b;--good-bg:rgba(85,170,85,.14);
 --bad-bg:rgba(204,51,51,.12);--z1:#AAAAAA;--z2:#3D8FD1;--z3:#55AA55;--z4:#E69138;--z5:#CC3333}
 @media (prefers-color-scheme:dark){:root{--bg:#0e0e0e;--card:#1a1a1a;--line:rgba(255,255,255,.07);--text:#f2f2f2;
---muted:#9a9a9a;--faint:#2c2c2c;--fell:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
+--muted:#9a9a9a;--faint:#2c2c2c;--tried:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -352,7 +354,7 @@ async function openEdit(sid) {
   $("#edit").innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin:0 0 14px"><p class="sub" id="estatus" style="margin:0;flex:1"></p>
     <span id="etools2"></span></div><div class="ed"><div class="card slist" id="slist" style="height:620px;overflow:auto;padding:8px"></div>
     <div class="card" id="epane" style="height:620px;overflow:auto"></div></div>
-    <p class="label" style="margin-top:10px">Select a boulder to change its grade or make it a project (or add it to one of the place's projects), or two or more next to each other to merge them. Select tries to mark them Sent or Fell
+    <p class="label" style="margin-top:10px">Select a boulder to change its grade or make it a project (or add it to one of the place's projects), or two or more next to each other to merge them. Select tries to mark them Sent or Tried (fell)
     or delete them (a "climb" that wasn't one), or one try to split its boulder in two there: that try starts the second boulder.
     ${sid ? "Save keeps your corrections for this imported session on this computer (the dashboard and Export use them) and rebuilds its activity file; with the watch connected, the file still waiting on the watch is corrected too."
           : "Save to watch writes your changes into the sessions on the watch. Until then they are kept on this computer; either way the next import uses them."}</p>`;
@@ -379,15 +381,16 @@ async function pickSession(id, keep) {
   document.querySelectorAll("#slist .s").forEach(el => el.classList.toggle("on", el.getAttribute("onclick").includes(id)));
   drawPane();
 }
+const OUTCOME = {Flash: "Flashed", Sent: "Sent", Fell: "Tried"};   /* a try's result as the dashboard names it */
 const tryColour = r => r === "Flash" ? "background:rgba(85,170,85,.22);color:var(--good)" : r === "Sent" ? "background:rgba(170,85,0,.22);color:#d07a2a" : "background:var(--faint);color:var(--muted)";
 function drawPane() {
   const d = EDIT.data;
   $("#epane").innerHTML = `<div class="tools" id="tools"></div>` + d.boulders.map(b => `
     <div class="bcard ${EDIT.b.has(b.pos) ? "on" : ""}" onclick="pickBoulder(event, ${b.pos})">
       <b>Boulder ${b.pos + 1} · ${esc(b.grade)}</b>${b.project ? ` <span class="label">· <i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PCOL[b.project]}"></i> ${esc(b.project)} project</span>` : ""}
-      <span class="label">· ${b.sent ? "sent" : "not sent"} · ${b.tries.length} ${b.tries.length === 1 ? "try" : "tries"}</span><div>
+      <span class="label">· ${b.tries.some(t => t.result === "Flash") ? "flashed" : b.sent ? "sent" : "tried"} · ${b.tries.length} ${b.tries.length === 1 ? "try" : "tries"}</span><div>
       ${b.tries.map((t, n) => `<span class="chip ${EDIT.t.has(t.i) ? "on" : ""}" style="${tryColour(t.result)}" onclick="pickTry(event, ${t.i})"
-        title="Ended by ${esc(t.ended.toLowerCase())}">Try ${n + 1} · ${t.result} · ${Math.floor(t.climb / 60)}:${String(t.climb % 60).padStart(2, "0")}</span>`).join("")}</div></div>`).join("");
+        title="Ended by ${esc(t.ended.toLowerCase())}">Try ${n + 1} · ${OUTCOME[t.result] || t.result} · ${Math.floor(t.climb / 60)}:${String(t.climb % 60).padStart(2, "0")}</span>`).join("")}</div></div>`).join("");
   drawTools();
 }
 function pickBoulder(e, pos) { EDIT.t.clear(); EDIT.b.has(pos) ? EDIT.b.delete(pos) : EDIT.b.add(pos); drawPane(); }
@@ -401,7 +404,7 @@ function drawTools() {
                project: bs.length === 1 && !ts.length};
   const gname = can.grade ? d.boulders[bs[0]].grade + " ▾" : "Grade ▾";
   const b = (id, label, ok, primary) => `<button class="${primary ? "btn" : "btn2"}" ${ok && !busy ? "" : "disabled"} onclick="act(event, '${id}')">${label}</button>`;
-  el.innerHTML = b("grade", gname, can.grade) + b("sent", "Sent", can.sent) + b("fell", "Fell", can.fell) + b("merge", "Merge boulders", can.merge)
+  el.innerHTML = b("grade", gname, can.grade) + b("sent", "Sent", can.sent) + b("fell", "Tried", can.fell) + b("merge", "Merge boulders", can.merge)
     + b("split", "Split boulder", can.split) + b("delete", "Delete try", can.delete) + b("project", "Project ▾", can.project);
   const t2 = $("#etools2");
   t2.innerHTML = b("undo", "Undo", can.undo) + " " + b("reset", "Reset session", can.reset) + " " + b("save", EDIT.local ? "Save" : "Save to watch", true, true);
@@ -607,7 +610,7 @@ function render() {
   h += `</section>`;
   /* 4 · climbing: pyramid, calendar, climb times */
   h += `<section id="grades"><h2>Grades</h2><p class="sub">Your grade pyramid and your climbing days.</p><div class="grid g2">
-    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent after falls</span><span><i style="background:var(--fell)"></i>Not sent</span></div>${pyramidChart(D.pyramid)}</div>
+    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${pyramidChart(D.pyramid)}</div>
     <div class="card" style="display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Climbing days · darker: more boulders sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></div>
     <div class="card" style="margin-top:14px"><div class="label">Climb time per try · box: the middle half, line: the median, whiskers: 10 % to 90 % · number: tries</div>${spreadChart(D.spreads)}</div></section>`;
   /* time on the wall */
@@ -633,8 +636,8 @@ function render() {
   h += D.projects.length ? `<div class="grid g3">${D.projects.map(projectCard).join("")}</div>` : `<div class="card"><p class="sub" style="margin:0">No projects yet.</p></div>`;
   h += `</section>`;
   /* sessions: stacked bars, then a card per session */
-  h += `<section id="sessions"><h2>Sessions</h2><p class="sub">Each session's tries. Click a session for its details.</p>
-    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent after falls</span><span><i style="background:var(--fell)"></i>Fell</span></div>
+  h += `<section id="sessions"><h2>Sessions</h2><p class="sub">Each session's boulders: flashed, sent or tried. Click a session for its details.</p>
+    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>
     <div class="scroll" id="barscroll">${triesChart(S)}</div></div>
     <div class="card" style="margin-top:14px;padding:12px"><div class="label" style="margin:0 4px 8px">${S.length} session(s), newest first</div>
     <div class="grid" style="height:520px;overflow-y:auto;padding:2px 4px;align-content:start">${S.slice().reverse().map(sessionCard).join("") || `<p class="sub">No sessions in this time range.</p>`}</div></div></section>`;
@@ -683,14 +686,14 @@ function wallChart(S) {          /* per session: its duration (grey) and time on
 }
 function triesChart(S) {
   if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
-  const sw = slotW(S.length), ht = 210, base = ht - 26, room = base - 22, top = Math.max(...S.map(s => s.tries), 1), bw = Math.min(34, sw * .55);
+  const sw = slotW(S.length), ht = 210, base = ht - 26, room = base - 22, top = Math.max(...S.map(s => s.boulders), 1), bw = Math.min(34, sw * .55);
   let h = `<svg width="${sw * S.length}" height="${ht}">`;
   S.forEach((s, i) => {
     let y = base; const x = i * sw + sw / 2 - bw / 2;
-    for (const [k, c] of [["flashed", "--flash"], ["sent_late", "--send"], ["fell", "--fell"]]) {
+    for (const [k, c] of [["flashed", "--flash"], ["sent_late", "--send"], ["tried", "--tried"]]) {
       const hh = room * s[k] / top; if (hh > 0) h += `<rect x="${x}" y="${y - hh}" width="${bw}" height="${hh}" rx="3" fill="${css(c)}"/>`; y -= hh;
     }
-    h += `<text x="${x + bw/2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${s.tries}</text>
+    h += `<text x="${x + bw/2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${s.boulders}</text>
           <text x="${x + bw/2}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
   });
   return h + "</svg>";
@@ -698,7 +701,7 @@ function triesChart(S) {
 
 let HAS = {hr: true, bb: true, place: true};
 function sessionCard(s) {
-  const colour = s.flashed ? "var(--flash)" : s.sent ? "var(--send)" : "var(--fell)", r = s.hr;
+  const colour = s.flashed ? "var(--flash)" : s.sent ? "var(--send)" : "var(--tried)", r = s.hr;
   const det = [["Send rate", s.rate + " %"], ["Flashed", s.flashed], ["Hardest flash", s.flash_grade], ["Your level after it", s.level || "–"]];
   if (HAS.hr) det.push(["Average heart rate", r && r.avg ? r.avg + " bpm" : "–"], ["Max heart rate", r && r.max ? r.max + " bpm" : "–"],
     ["Drop in 60 s after a try", r && r.recovery != null ? r.recovery + " bpm" : "–"],
@@ -727,7 +730,7 @@ function pyramidChart(P) {
   P.forEach((r, i) => {
     const y = 3 + i * rh, tot = r.flashed + r.sent + r.not_sent; let x = mid - room * tot / widest / 2;
     h += `<text x="40" y="${y + 15}" text-anchor="end" font-size="12" font-weight="600" fill="${css("--text")}">${esc(r.grade)}</text>`;
-    for (const [k, c] of [["flashed", "--flash"], ["sent", "--send"], ["not_sent", "--fell"]]) {
+    for (const [k, c] of [["flashed", "--flash"], ["sent", "--send"], ["not_sent", "--tried"]]) {
       const ww = room * r[k] / widest; if (ww > 0) h += `<rect x="${x}" y="${y}" width="${ww}" height="${rh - 6}" fill="${css(c)}"/>`; x += ww;
     }
     h += `<text x="${x + 6}" y="${y + 14}" font-size="11" fill="${css("--muted")}">${r.flashed + r.sent}/${tot}</text>`;
@@ -778,7 +781,7 @@ function spreadChart(B) {
     const tip = `${b.grade} · ${b.n} ${b.n === 1 ? "try" : "tries"}\nShortest ${fmtMS(b.min)} · longest ${fmtMS(b.max)}\nMedian ${fmtMS(b.median)} · middle half ${fmtMS(b.q1)}–${fmtMS(b.q3)}`;
     h += `<g data-tip="${esc(tip)}" style="cursor:default"><rect x="${left + i * sw}" y="0" width="${sw}" height="${ht}" fill="transparent"/>
       <line x1="${x}" y1="${Y(b.low)}" x2="${x}" y2="${Y(b.high)}" stroke="${css("--muted")}"/>
-      <rect x="${x - bw/2}" y="${Y(b.q3)}" width="${bw}" height="${Math.max(2, Y(b.q1) - Y(b.q3))}" rx="4" fill="${css("--fell")}"/>
+      <rect x="${x - bw/2}" y="${Y(b.q3)}" width="${bw}" height="${Math.max(2, Y(b.q1) - Y(b.q3))}" rx="4" fill="${css("--tried")}"/>
       <line x1="${x - bw/2}" y1="${Y(b.median)}" x2="${x + bw/2}" y2="${Y(b.median)}" stroke="${css("--send")}" stroke-width="3"/>
       <text x="${x}" y="${base + 18}" text-anchor="middle" font-size="12" font-weight="600" fill="${css("--text")}">${esc(b.grade)}</text>
       <text x="${x}" y="${base + 33}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${b.n}</text></g>`;
