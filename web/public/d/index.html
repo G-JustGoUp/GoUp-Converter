@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>My sessions · JustDoStuff</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fafafa; --card: #fff; --line: #e5e5ea; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --bg: #0d0d0f; --card: #1a1a1d; --line: #2c2c2e; } }
+  body { margin: 0; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 24px 64px; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 28px; }
+  header a { color: inherit; text-decoration: none; font-weight: 700; font-size: 20px; }
+  button { font: inherit; background: none; border: 1px solid var(--line); color: var(--fg); padding: 6px 14px; border-radius: 8px; cursor: pointer; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 20px; margin-top: 20px; }
+  .row { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+  .row:first-child { border-top: 0; }
+  .row a { color: inherit; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header><a href="/">JustDoStuff</a> <button id="signout" hidden>Sign out</button></header>
+
+  <section id="busy"><p class="muted">Signing in…</p></section>
+
+  <section id="out" hidden>
+    <h1>Open this page from JustDashboards</h1>
+    <p class="muted" id="why">Your dashboards open from the app on your computer: ••• › Open my dashboards.
+       Each link works once, so a copied link can't open your data.</p>
+  </section>
+
+  <section id="in" hidden>
+    <h1>My sessions</h1>
+    <p class="muted" id="count"></p>
+    <div class="card" id="list"></div>
+    <p class="muted">Dashboards arrive here with JustDashboards 0.4.0.</p>
+  </section>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var SPORT = { boulder: "Bouldering", climb: "Climbing", run: "Running" };
+  function show(id) { ["busy", "out", "in"].forEach(function (s) { $(s).hidden = s !== id; }); }
+  function api(path, opts) {
+    return fetch("/api/" + path, Object.assign({ credentials: "same-origin", headers: { "Content-Type": "application/json" } }, opts || {}));
+  }
+  function load() {
+    return api("me/sessions").then(function (r) {
+      if (r.status === 401) { show("out"); return; }
+      return r.json().then(function (rows) {
+        $("signout").hidden = false;
+        $("count").textContent = rows.length + (rows.length === 1 ? " session" : " sessions") + " backed up";
+        $("list").innerHTML = "";
+        rows.forEach(function (s) {
+          var row = document.createElement("div"); row.className = "row";
+          var left = document.createElement("span"); left.textContent = s.date + " · " + (SPORT[s.sport] || s.sport);
+          var a = document.createElement("a"); a.textContent = "Download"; a.href = "/api/me/sessions/" + s.sport + "/" + s.session_id;
+          a.download = s.sport + "-" + s.date + "-" + s.session_id + ".json";
+          row.appendChild(left); row.appendChild(a); $("list").appendChild(row);
+        });
+        $("list").hidden = !rows.length;
+        show("in");
+      });
+    });
+  }
+  var code = location.hash.slice(1);
+  history.replaceState(null, "", location.pathname);   // the code leaves the address bar at once
+  var start = /^[0-9a-f]{32}$/i.test(code)
+    ? api("signin", { method: "POST", body: JSON.stringify({ code: code }) }).then(function (r) {
+        if (!r.ok) $("why").textContent = "This link was already used or has expired. Open it again from JustDashboards: ••• › Open my dashboards.";
+      })
+    : Promise.resolve();
+  start.then(load).catch(function () { $("why").textContent = "Couldn't reach justdostuff.eu. Try again in a moment."; show("out"); });
+  $("signout").onclick = function () { api("signout", { method: "POST" }).then(function () { $("signout").hidden = true; show("out"); }); };
+})();
+</script>
+</body>
+</html>

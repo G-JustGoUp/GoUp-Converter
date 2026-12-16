@@ -15,6 +15,8 @@ foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $id) {
     jds_delete_user($db, $c['data_dir'], $id, 'inactive');
     $n++;
 }
+$db->exec('DELETE FROM login_codes WHERE expires < NOW()');
+$db->exec('DELETE FROM web_sessions WHERE expires < NOW()');
 // leftovers of uploads that failed half-way
 foreach (glob($c['data_dir'] . '/*/*/*.tmp') ?: [] as $t) {
     if (filemtime($t) < time() - 86400) unlink($t);

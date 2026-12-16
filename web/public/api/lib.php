@@ -5,6 +5,9 @@ const JDS_SPORTS = ['boulder', 'climb', 'run'];
 const JDS_MAX_RECORD = 524288;          // 512 KB per session record
 const JDS_RETENTION_MONTHS = 12;        // deleted after this long without a sync
 const JDS_POLICY_VERSIONS = ['2026-12-16'];
+const JDS_CODE_SECONDS = 120;           // a one-time code from the app works this long
+const JDS_SESSION_DAYS = 7;             // a web sign-in lasts this long
+const JDS_COOKIE = 'jds_session';
 
 function jds_config(): ?array {
     $f = dirname(__DIR__, 2) . '/jds-config.php';   // public_html/api -> home folder
@@ -40,7 +43,15 @@ function jds_delete_user(PDO $db, string $dataDir, string $syncId, string $reaso
         }
         rmdir($dir);
     }
-    $db->prepare('DELETE FROM files WHERE sync_id = ?')->execute([$syncId]);
+    foreach (['files', 'login_codes', 'web_sessions'] as $t) {
+        $db->prepare("DELETE FROM $t WHERE sync_id = ?")->execute([$syncId]);
+    }
     $db->prepare('DELETE FROM users WHERE sync_id = ?')->execute([$syncId]);
     $db->prepare('INSERT INTO deletions (sync_id, deleted, reason) VALUES (?, CURDATE(), ?)')->execute([$syncId, $reason]);
+}
+
+// Sets or clears the sign-in cookie: only for /api, not readable by scripts, never sent from other sites.
+function jds_cookie(string $value, int $seconds): void {
+    setcookie(JDS_COOKIE, $value, ['expires' => $seconds > 0 ? time() + $seconds : 1, 'path' => '/api/',
+        'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']);
 }

@@ -4,7 +4,6 @@
 CREATE TABLE IF NOT EXISTS users (
   sync_id      CHAR(32)  NOT NULL PRIMARY KEY,   -- random, 128 bits, hex
   write_hash   CHAR(64)  NOT NULL,               -- SHA-256 of the write key (the key stays in the app)
-  view_hash    CHAR(64)  NOT NULL UNIQUE,        -- SHA-256 of the view token in the private link
   consent      VARCHAR(16) NOT NULL,             -- privacy policy version agreed to
   created      DATE      NOT NULL,
   last_sync    DATE      NOT NULL
@@ -28,4 +27,20 @@ CREATE TABLE IF NOT EXISTS deletions (
   sync_id      CHAR(32)  NOT NULL,
   deleted      DATE      NOT NULL,
   reason       VARCHAR(16) NOT NULL              -- user, inactive
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- One-time codes the app asks for to open the web page; each works once, for 2 minutes.
+CREATE TABLE IF NOT EXISTS login_codes (
+  code_hash    CHAR(64)  NOT NULL PRIMARY KEY,   -- SHA-256 of the code
+  sync_id      CHAR(32)  NOT NULL,
+  expires      DATETIME  NOT NULL,
+  FOREIGN KEY (sync_id) REFERENCES users (sync_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Web sign-ins made from a code; the browser keeps only the random ID, in a cookie.
+CREATE TABLE IF NOT EXISTS web_sessions (
+  id_hash      CHAR(64)  NOT NULL PRIMARY KEY,   -- SHA-256 of the cookie's value
+  sync_id      CHAR(32)  NOT NULL,
+  expires      DATETIME  NOT NULL,
+  FOREIGN KEY (sync_id) REFERENCES users (sync_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

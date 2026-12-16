@@ -1,14 +1,21 @@
 <?php
 // justdostuff.eu sync API (Sync2Stuff in JustDashboards). JSON in, JSON out.
 //
-//   POST   /api/register                       {sync_id, write_key, view_token, consent}
+// From the app (headers X-Sync-Id and X-Write-Key; keys are stored as SHA-256 only):
+//   POST   /api/register                       {sync_id, write_key, consent}   (no key headers)
 //   GET    /api/sessions                       -> [{sport, session_id, sha256}]   what the server has
-//   PUT    /api/sessions/<sport>/<session_id>  body: the session record (JSON)
+//   PUT    /api/sessions/<sport>/<session_id>  body: the session record (JSON with "date")
 //   DELETE /api/sessions/<sport>/<session_id>
 //   DELETE /api/account                        everything, at once
+//   POST   /api/login-code                     -> {code, url}: open url in the browser (works once, 2 min)
 //
-// Every call but register carries the headers X-Sync-Id and X-Write-Key. Keys are stored
-// as SHA-256 hashes only. (A custom header, because many shared hosts drop Authorization.)
+// From the web page (justdostuff.eu/d/#<code>):
+//   POST   /api/signin                         {code} -> sets the sign-in cookie (7 days)
+//   GET    /api/me/sessions                    -> [{sport, session_id, date}]
+//   GET    /api/me/sessions/<sport>/<id>       -> the session record
+//   POST   /api/signout
+//
+// Custom key headers, because many shared hosts drop Authorization.
 require __DIR__ . '/lib.php';
 
 $c = jds_config();
@@ -18,24 +25,83 @@ $method = $_SERVER['REQUEST_METHOD'];
 $path = trim(preg_replace('#^/api#', '', parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)), '/');
 $parts = $path === '' ? [] : explode('/', $path);
 
+function body_json(): ?array {
+    $b = json_decode(file_get_contents('php://input', false, null, 0, 4096), true);
+    return is_array($b) ? $b : null;
+}
+
+function session_path(array $parts, int $from): ?array {
+    if (count($parts) !== $from + 2) return null;
+    [$sport, $sid] = [$parts[$from], $parts[$from + 1]];
+    return in_array($sport, JDS_SPORTS, true) && preg_match('/^[0-9a-f]{1,16}$/', $sid) ? [$sport, $sid] : null;
+}
+
 try {
     $db = jds_db($c);
 
+    // ---- no key needed ----
     if ($method === 'POST' && $parts === ['register']) {
-        $b = json_decode(file_get_contents('php://input'), true);
-        if (!is_array($b) || !jds_hex($b['sync_id'] ?? '', 32) || !jds_hex($b['write_key'] ?? '', 64)
-            || !jds_hex($b['view_token'] ?? '', 32) || !in_array($b['consent'] ?? '', JDS_POLICY_VERSIONS, true)) {
+        $b = body_json();
+        if (!$b || !jds_hex($b['sync_id'] ?? '', 32) || !jds_hex($b['write_key'] ?? '', 64)
+            || !in_array($b['consent'] ?? '', JDS_POLICY_VERSIONS, true)) {
             jds_json(['error' => 'bad request'], 400); exit;
         }
-        $q = $db->prepare('INSERT IGNORE INTO users (sync_id, write_hash, view_hash, consent, created, last_sync)
-                           VALUES (?, ?, ?, ?, CURDATE(), CURDATE())');
-        $q->execute([strtolower($b['sync_id']), hash('sha256', strtolower($b['write_key'])),
-                     hash('sha256', strtolower($b['view_token'])), $b['consent']]);
+        $q = $db->prepare('INSERT IGNORE INTO users (sync_id, write_hash, consent, created, last_sync)
+                           VALUES (?, ?, ?, CURDATE(), CURDATE())');
+        $q->execute([strtolower($b['sync_id']), hash('sha256', strtolower($b['write_key'])), $b['consent']]);
         if ($q->rowCount() !== 1) { jds_json(['error' => 'exists'], 409); exit; }
         jds_json(['ok' => true], 201); exit;
     }
 
-    // Everything else needs the write key.
+    if ($method === 'POST' && $parts === ['signin']) {
+        $b = body_json();
+        $code = strtolower($b['code'] ?? '');
+        if (!jds_hex($code, 32)) { jds_json(['error' => 'bad code'], 400); exit; }
+        $h = hash('sha256', $code);
+        $q = $db->prepare('SELECT sync_id FROM login_codes WHERE code_hash = ? AND expires > NOW()');
+        $q->execute([$h]);
+        $sync = $q->fetchColumn();
+        $db->prepare('DELETE FROM login_codes WHERE code_hash = ?')->execute([$h]);   // once, used or not
+        if (!$sync) { jds_json(['error' => 'link used or expired: open it again from JustDashboards'], 401); exit; }
+        $sid = bin2hex(random_bytes(32));
+        $db->prepare('INSERT INTO web_sessions (id_hash, sync_id, expires) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? DAY))')
+           ->execute([hash('sha256', $sid), $sync, JDS_SESSION_DAYS]);
+        jds_cookie($sid, JDS_SESSION_DAYS * 86400);
+        jds_json(['ok' => true]); exit;
+    }
+
+    // ---- the web page: signed in with the cookie ----
+    if ($parts && $parts[0] === 'me' || $parts === ['signout']) {
+        $cookie = $_COOKIE[JDS_COOKIE] ?? '';
+        $sync = null;
+        if (jds_hex($cookie, 64)) {
+            $q = $db->prepare('SELECT sync_id FROM web_sessions WHERE id_hash = ? AND expires > NOW()');
+            $q->execute([hash('sha256', $cookie)]);
+            $sync = $q->fetchColumn() ?: null;
+        }
+        if ($parts === ['signout']) {
+            if (jds_hex($cookie, 64)) $db->prepare('DELETE FROM web_sessions WHERE id_hash = ?')->execute([hash('sha256', $cookie)]);
+            jds_cookie('', 0);
+            jds_json(['ok' => true]); exit;
+        }
+        if (!$sync) { jds_json(['error' => 'not signed in'], 401); exit; }
+        if ($method === 'GET' && $parts === ['me', 'sessions']) {
+            $q = $db->prepare('SELECT sport, session_id, session_date AS date FROM files WHERE sync_id = ?
+                               ORDER BY session_date DESC, session_id DESC');
+            $q->execute([$sync]);
+            jds_json($q->fetchAll()); exit;
+        }
+        if ($method === 'GET' && count($parts) > 1 && $parts[1] === 'sessions' && ($sp = session_path($parts, 2))) {
+            $file = "{$c['data_dir']}/$sync/{$sp[0]}/{$sp[1]}.json";
+            if (!is_file($file)) { jds_json(['error' => 'not found'], 404); exit; }
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+            readfile($file); exit;
+        }
+        jds_json(['error' => 'not found'], 404); exit;
+    }
+
+    // ---- the app: needs the write key ----
     $sync = strtolower($_SERVER['HTTP_X_SYNC_ID'] ?? '');
     $key = strtolower($_SERVER['HTTP_X_WRITE_KEY'] ?? '');
     $user = null;
@@ -49,6 +115,13 @@ try {
     }
     $db->prepare('UPDATE users SET last_sync = CURDATE() WHERE sync_id = ?')->execute([$sync]);
 
+    if ($method === 'POST' && $parts === ['login-code']) {
+        $code = bin2hex(random_bytes(16));
+        $db->prepare('INSERT INTO login_codes (code_hash, sync_id, expires) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? SECOND))')
+           ->execute([hash('sha256', $code), $sync, JDS_CODE_SECONDS]);
+        jds_json(['code' => $code, 'url' => "https://justdostuff.eu/d/#$code", 'expires_in' => JDS_CODE_SECONDS]); exit;
+    }
+
     if ($method === 'GET' && $parts === ['sessions']) {
         $q = $db->prepare('SELECT sport, session_id, sha256 FROM files WHERE sync_id = ? ORDER BY sport, session_id');
         $q->execute([$sync]);
@@ -60,11 +133,8 @@ try {
         jds_json(['ok' => true, 'deleted' => true]); exit;
     }
 
-    if (count($parts) === 3 && $parts[0] === 'sessions') {
-        [, $sport, $sid] = $parts;
-        if (!in_array($sport, JDS_SPORTS, true) || !preg_match('/^[0-9a-f]{1,16}$/', $sid)) {
-            jds_json(['error' => 'bad session path'], 400); exit;
-        }
+    if ($parts && $parts[0] === 'sessions' && ($sp = session_path($parts, 1))) {
+        [$sport, $sid] = $sp;
         $file = "{$c['data_dir']}/$sync/$sport/$sid.json";
 
         if ($method === 'PUT') {
@@ -72,7 +142,7 @@ try {
             if (strlen($body) > JDS_MAX_RECORD) { jds_json(['error' => 'too large'], 413); exit; }
             $rec = json_decode($body, true);
             $date = is_array($rec) ? ($rec['date'] ?? '') : '';
-            if (!is_array($rec) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !checkdate(
+            if (!is_array($rec) || !is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !checkdate(
                     (int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))) {
                 jds_json(['error' => 'not a session record (JSON with a "date": "YYYY-MM-DD")'], 422); exit;
             }

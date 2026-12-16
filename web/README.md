@@ -11,6 +11,8 @@ MariaDB (cPanel). Design: [JustDashboards web sync on justdostuff.eu](https://cl
 | `public/api/cron.php` | Daily cleanup: deletes data 12 months after its last sync |
 | `public/privacy.html` | The privacy policy the app links to |
 | `schema.sql` | The database tables, run once |
+| `migrations/` | Changes to a database made from an older `schema.sql`, run once each in order |
+| `public/d/` | The personal page: `justdostuff.eu/d/#<one-time code>` from JustDashboards |
 | `config.example.php` | Template for `~/jds-config.php` (database password; never in git) |
 | `../.cpanel.yml` | What cPanel runs on deploy |
 
@@ -36,6 +38,11 @@ files) sit outside it and are never served directly.
 
 **cPanel › Cron Jobs:** add a job **Once Per Day** with the command
 `php /home/justdost/public_html/api/cron.php`. It deletes users who haven't synced for 12 months.
+
+## Database changes
+
+A database created before one-time sign-in links needs `migrations/001-signin.sql` (phpMyAdmin › SQL, once).
+`/api/health.php` says `"ready": true` only when all five tables exist.
 
 ## Deploy a new version
 
