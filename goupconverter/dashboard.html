@@ -358,16 +358,48 @@ function drawSync() {
       <button class="btn2" onclick="api().sync_now();setTimeout(refreshSync,1500)" ${SY.on ? "" : "disabled"}>Back up now</button>
       <button class="btn2" onclick="api().open_privacy()">Privacy policy</button>
       <button class="btn2" style="color:var(--bad)" onclick="syncDelete()" ${SY.account ? "" : "disabled"}>Delete my data from justdostuff.eu</button>
-    </div></div>`;
+    </div></div>
+    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Recovery code</h2>${SY.account ? `
+      <p>If this computer is lost, or you reinstall it or JustDashboards, this code brings your backup back. Keep it
+      somewhere safe that isn't this computer, like a password manager or a note on your phone. Anyone with it can see and change your backup.</p>
+      <button class="btn2" onclick="syncShowCode()">Show my recovery code</button>` : `
+      <p>New computer, or reinstalled? Type the recovery code you saved, and your backup and its sessions come back to this computer.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="syCode" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"
+        style="font:inherit;font-family:ui-monospace,Menlo,monospace;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);min-width:260px"
+        onkeydown="if(event.key==='Enter')syncRecover()">
+      <button class="btn" id="syRecBtn" onclick="syncRecover()">Restore my backup</button></div>`}</div>`;
+}
+async function syncShowCode(first) {
+  const r = await api().sync_recovery_code(); if (r.error) return info(r.error);
+  const head = first ? "Sync2Stuff is on. Save your recovery code now:" : "Your recovery code:";
+  for (;;) {
+    const a = await modal(`${head}\n\n${r.code}\n\nIf this computer is lost, or you reinstall it, this code brings your backup back. Keep it somewhere safe that isn't this computer. Anyone with it can see and change your backup.`,
+      [["Copy", "copy"], ["Save as a file", "save"], ["Done", "", true]]);
+    if (!a) return;
+    await info(a === "copy" ? await api().sync_copy_code() : await api().sync_save_code());
+  }
+}
+async function syncRecover() {
+  const code = $("#syCode").value.trim(); if (!code) return $("#syCode").focus();
+  $("#syRecBtn").disabled = true; $("#syRecBtn").textContent = "Restoring…";
+  const r = await api().sync_recover(code);
+  await refreshSync();
+  if (r.error) { $("#syCode").value = code; return info(r.error); }
+  await info(`Your backup is connected to this computer, and Sync2Stuff is on.\n\n${r.restored} session(s) restored.` +
+    (r.old ? ` ${r.old} older one(s) couldn't be restored: they were backed up before version 0.3.7.` : "") +
+    `\n\nYour recovery code has changed, and the old one no longer works. Your new code:\n\n${r.code}\n\nSave it now (Sync2Stuff › Show my recovery code).`);
+  syncShowCode();
 }
 const syncShare = () => Object.fromEntries(SY.toggles.map(t => [t.key, $("#sy_" + t.key).checked]));
 async function refreshSync() { if (view !== "sync") return; SY = await api().sync_info(); drawSync(); }
 async function syncMain(el) {
   if (!el.checked && !await modal("Turn Sync2Stuff off?\n\nNew and corrected sessions are no longer backed up. What is already on JustDoStuff.eu stays until you delete it (or 12 months after the last backup), and everything stays on your computer.", [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
   el.disabled = true;
+  const first = el.checked && !SY.account;
   const r = el.checked ? await api().sync_turn_on(syncShare()) : await api().sync_turn_off();
   if (r) { el.checked = !el.checked; info(r); }
   el.disabled = false; await refreshSync(); setTimeout(refreshSync, 2000);
+  if (!r && first) syncShowCode(true);          /* once, when the backup is made */
 }
 async function syncToggle(el) {
   const t = SY.toggles.find(t => "sy_" + t.key === el.id);

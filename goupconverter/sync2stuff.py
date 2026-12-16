@@ -4,6 +4,8 @@ Off until the user turns it on (the Sync2Stuff button at the top of the dashboar
 uploaded as a session record (syncrecord.build): core data always, each optional kind of data only
 while its own toggle is on. The account is a random sync ID and a secret write key, kept in
 sync2stuff.json in the app's data folder; the server keeps only the key's hash. No name, email or login.
+The recovery code (from 0.3.7) brings the account and the backed-up sessions to a new computer or a fresh
+install: recover() trades it for a new write key and a new code, then restore() downloads the sessions.
 API: web/public/api/index.php. Privacy policy: https://justdostuff.eu/privacy.html"""
 import datetime
 import hashlib
@@ -62,14 +64,34 @@ def _call(method, path, s=None, body=None):
         raise SyncError(f"couldn't reach justdostuff.eu ({getattr(e, 'reason', e)})") from None
 
 
+CODE_ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"     # Crockford base32: no I, L, O, U
+CODE_LEN = 20                                         # 100 random bits
+
+
+def new_code():
+    return "".join(secrets.choice(CODE_ALPHA) for _ in range(CODE_LEN))
+
+
+def norm_code(text):
+    """What the user typed -> the 20-character code (dashes, spaces and case don't matter; O = 0, I/L = 1)."""
+    c = "".join(ch for ch in str(text).upper() if ch.isalnum()).translate(str.maketrans("OIL", "011"))
+    if len(c) != CODE_LEN or any(ch not in CODE_ALPHA for ch in c):
+        raise SyncError("that isn't a recovery code: it has 20 letters and digits, like 7K2Q-…")
+    return c
+
+
+def show_code(c):
+    return "-".join(c[i:i + 4] for i in range(0, len(c), 4)) if c else ""
+
+
 def turn_on(share, state=None):
     """Turns Sync2Stuff on with these toggles (registering this install the first time)."""
     s = settings(state)
     s["share"] = {k: bool(share.get(k)) for k in syncrecord.TOGGLES}
     if not s.get("sync_id"):
-        s["sync_id"], s["write_key"] = secrets.token_hex(16), secrets.token_hex(32)
+        s["sync_id"], s["write_key"], s["recovery"] = secrets.token_hex(16), secrets.token_hex(32), new_code()
         _call("POST", "/api/register", body={"sync_id": s["sync_id"], "write_key": s["write_key"],
-                                             "consent": POLICY, "share": s["share"]})
+                                             "consent": POLICY, "share": s["share"], "recovery": s["recovery"]})
     else:
         _call("PUT", "/api/share", s, s["share"])
     s.update(on=True, consent=POLICY, error=None)
@@ -120,7 +142,7 @@ def records(state=None, share=None):
             s = sessions.parse_line(rec["line"], rec.get("circuits"))
         except (ValueError, KeyError, IndexError):
             continue
-        r = syncrecord.build(s, share=share, family=rec.get("family"))
+        r = syncrecord.build(s, share=share, family=rec.get("family"), circuits=rec.get("circuits"))
         out[s["id"]] = json.dumps(r, separators=(",", ":"), ensure_ascii=False).encode()
     return out
 
@@ -164,6 +186,9 @@ def sync(state=None, log=lambda *_: None):
         if not s["on"] or not s.get("sync_id"):
             return 0
         try:
+            if not s.get("recovery"):                         # accounts from 0.3.6
+                s["recovery"] = new_code()
+                _call("PUT", "/api/recovery", s, {"code": s["recovery"]})
             have = {(r["sport"], r["session_id"]): r["sha256"] for r in _call("GET", "/api/sessions", s)}
             sent, recs = 0, records(state, s["share"])
             for sid, body in recs.items():
@@ -186,6 +211,68 @@ def sync(state=None, log=lambda *_: None):
         s["last"] = datetime.datetime.now().isoformat(timespec="minutes")
         _save(s, state)
         return sent
+
+
+def recovery_code(state=None):
+    """This account's recovery code, made (and sent to the server as a hash) if it has none yet: accounts
+    from 0.3.6 get theirs here, or at the next sync."""
+    s = settings(state)
+    if not s.get("sync_id"):
+        raise SyncError("Sync2Stuff isn't set up yet")
+    if not s.get("recovery"):
+        code = new_code()
+        _call("PUT", "/api/recovery", s, {"code": code})
+        s["recovery"] = code
+        _save(s, state)
+    return s["recovery"]
+
+
+def recover(code, state=None):
+    """Connects this install to the account of a recovery code. The server answers with a new write key
+    and a new recovery code: the old ones stop working. Then restore() brings the sessions back."""
+    s = settings(state)
+    if s.get("sync_id"):
+        raise SyncError("this computer already has a Sync2Stuff backup; delete it first to use a recovery code")
+    r = _call("POST", "/api/recover", body={"code": norm_code(code)})
+    s.update(on=True, sync_id=r["sync_id"], write_key=r["write_key"], recovery=r["recovery"], consent=POLICY,
+             share={k: bool((r.get("share") or {}).get(k)) for k in syncrecord.TOGGLES}, error=None)
+    s.pop("snapshot", None)
+    _save(s, state)
+    return s
+
+
+def restore(state=None, log=lambda *_: None):
+    """Downloads every backed-up session this computer doesn't have. Returns (restored, too old): sessions
+    backed up before 0.3.7 carry no "source" and can't be rebuilt (the next sync of 0.3.7 on the old computer adds it)."""
+    state = state or core.data_dir()
+    s = settings(state)
+    keep = state / "sessions"
+    keep.mkdir(parents=True, exist_ok=True)
+    got, old = [], 0
+    with _lock:
+        for r in _call("GET", "/api/sessions", s):
+            sid = r["session_id"]
+            if r["sport"] != "boulder" or (keep / f"{sid}.json").exists():
+                continue
+            src = _call("GET", f"/api/sessions/boulder/{sid}", s).get("source") or {}
+            if not isinstance(src.get("line"), str):
+                old += 1
+                continue
+            try:
+                sessions.parse_line(src["line"], src.get("circuits"))
+            except (ValueError, KeyError, IndexError):
+                old += 1
+                continue
+            (keep / f"{sid}.json").write_text(json.dumps({"line": src["line"], "family": src.get("family"),
+                                                          "circuits": src.get("circuits")}))
+            got.append(sid)
+    if got:                       # never share these again in "Help make it better", nor import them again
+        core.mark_shared(got, state)
+        f = state / "imported.json"
+        done = set(json.loads(f.read_text())) if f.exists() else set()
+        f.write_text(json.dumps(sorted(done | set(got))))
+    log(f"Sync2Stuff: {len(got)} session(s) restored.")
+    return len(got), old
 
 
 def login_url(state=None):

@@ -77,6 +77,47 @@ function jds_flags(PDO $db, string $syncId): array {
     return $out;
 }
 
+// Recovery codes: 20 characters of Crockford base32 (no I, L, O, U), 100 random bits; stored as SHA-256.
+const JDS_CODE_ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+function jds_is_code($c): bool {
+    return is_string($c) && preg_match('/^[0-9A-HJKMNP-TV-Z]{20}$/', $c) === 1;
+}
+
+function jds_new_code(): string {
+    $c = '';
+    for ($i = 0; $i < 20; $i++) $c .= JDS_CODE_ALPHA[random_int(0, 31)];
+    return $c;
+}
+
+// The session line inside a record ("source", from 0.3.7) with every field whose toggle is off blanked.
+// Same as goupconverter/syncrecord.py strip_line.
+const JDS_LINE_HEAD = ['heart_rate' => [3, 4, 5, 6, 7], 'body_battery' => [8, 9], 'stress' => [10, 11],
+                       'atmospheric' => [12, 13], 'skin_temp' => [14], 'location' => [16]];
+
+function jds_strip_line(string $line, array $flags): string {
+    $parts = explode('|', $line);
+    if (count($parts) > 2) {
+        $head = explode(',', $parts[2]);
+        foreach (JDS_LINE_HEAD as $k => $ix) {
+            if (empty($flags[$k])) foreach ($ix as $i) if ($i < count($head)) $head[$i] = '';
+        }
+        $parts[2] = implode(',', $head);
+    }
+    if (count($parts) > 3 && $parts[3] !== '') {
+        $tries = [];
+        foreach (explode(';', $parts[3]) as $a) {
+            $f = explode(',', $a);
+            if (empty($flags['heart_rate']) && count($f) > 7) $f[7] = '0';
+            if (empty($flags['atmospheric']) && count($f) > 10) $f[10] = '';
+            $tries[] = implode(',', $f);
+        }
+        $parts[3] = implode(';', $tries);
+    }
+    if (count($parts) > 4 && empty($flags['heart_rate'])) $parts[4] = '';
+    return implode('|', $parts);
+}
+
 // Removes every category that is off from a decoded session record; returns how many it removed.
 function jds_strip(array &$rec, array $flags): int {
     $n = 0;
@@ -85,6 +126,10 @@ function jds_strip(array &$rec, array $flags): int {
     }
     foreach (JDS_NEVER as [$a, $b]) {
         if (is_array($rec[$a] ?? null) && array_key_exists($b, $rec[$a])) { unset($rec[$a][$b]); $n++; }
+    }
+    if (is_array($rec['source'] ?? null) && is_string($rec['source']['line'] ?? null)) {
+        $line = jds_strip_line($rec['source']['line'], $flags);
+        if ($line !== $rec['source']['line']) { $rec['source']['line'] = $line; $n++; }
     }
     return $n;
 }

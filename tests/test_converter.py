@@ -308,6 +308,77 @@ def test_sync2stuff_uploads_only_what_changed():
     patch.stop()
 
 
+def test_sync_record_source_line_follows_the_toggles():
+    from goupconverter import syncrecord
+    off = syncrecord.strip_line(SHARE_LINE, {})
+    s = mi.parse_line(off)
+    assert s["avg_hr"] is None and s["bb_start"] is None and s["place"] == "" and not s["hr"]
+    assert s["out_temp"] is None and s["wrist"] is None and all(a["hrr"] == 0 and not a["pressure"] for a in s["attempts"])
+    assert s["active"] == 3720 and [a["grade"] for a in s["attempts"]] == [a["grade"] for a in mi.parse_line(SHARE_LINE)["attempts"]]
+    assert syncrecord.strip_line(SHARE_LINE, dict.fromkeys(syncrecord.TOGGLES, True)) == SHARE_LINE
+    rec = syncrecord.build(mi.parse_line(SHARE_LINE), share={"location": True}, family="fenix")
+    assert "Boulderhaus" in rec["source"]["line"] and rec["source"]["family"] == "fenix"
+
+
+def test_sync2stuff_recovery_code_restores_sessions():
+    from unittest import mock
+    from goupconverter import sync2stuff
+    old, new = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+    (old / "sessions").mkdir()
+    (old / "sessions" / "6b101ec7.json").write_text(json.dumps({"line": SHARE_LINE, "family": "fenix"}))
+    server = {"files": {}, "recovery": None, "key": None}
+
+    def fake(method, path, s=None, body=None):
+        if path == "/api/register":
+            server.update(recovery=body["recovery"], key=body["write_key"], id=body["sync_id"])
+        elif s and s["write_key"] != server["key"]:
+            raise sync2stuff.SyncError("401", 401)
+        elif path == "/api/recover":
+            if body["code"] != server["recovery"]:
+                raise sync2stuff.SyncError("404", 404)
+            server.update(recovery=sync2stuff.new_code(), key="b" * 64)
+            return {"sync_id": server["id"], "write_key": server["key"], "recovery": server["recovery"], "share": {"location": True}}
+        elif path == "/api/sessions":
+            return [{"sport": "boulder", "session_id": k, "sha256": ""} for k in server["files"]]
+        elif path.startswith("/api/sessions/") and method == "PUT":
+            server["files"][path.rsplit("/", 1)[1]] = body
+        elif path.startswith("/api/sessions/"):
+            return json.loads(server["files"][path.rsplit("/", 1)[1]])
+        return {}
+    with mock.patch.object(sync2stuff, "_call", fake):
+        sync2stuff.turn_on({"location": True}, old)
+        sync2stuff.sync(old)
+        code = sync2stuff.show_code(sync2stuff.settings(old)["recovery"])
+        assert len(code) == 24 and sync2stuff.norm_code(code.lower().replace("-", " ")) == server["recovery"]
+        sync2stuff.recover(code, new)
+        assert sync2stuff.settings(new)["on"] and sync2stuff.settings(new)["share"]["location"]
+        assert sync2stuff.restore(new) == (1, 0) and sync2stuff.restore(new) == (0, 0)
+        back = json.loads((new / "sessions" / "6b101ec7.json").read_text())
+        assert back["line"] == syncrecord_strip(SHARE_LINE, {"location": True}) and back["family"] == "fenix"
+        assert "6b101ec7" in json.loads((new / "shared.json").read_text())   # never shared again
+        try:
+            sync2stuff.recover(code, Path(tempfile.mkdtemp()))                 # the old code no longer works
+            raise AssertionError("old code worked")
+        except sync2stuff.SyncError as e:
+            assert e.status == 404
+        try:
+            sync2stuff.sync(old)                                               # nor the old computer's key
+            raise AssertionError("old key worked")
+        except sync2stuff.SyncError as e:
+            assert e.status == 401
+        for bad in ("", "1234", "IIII-LLLL-OOOO-UUUU-0000"):
+            try:
+                sync2stuff.norm_code(bad)
+                raise AssertionError(bad)
+            except sync2stuff.SyncError:
+                pass
+
+
+def syncrecord_strip(line, share):
+    from goupconverter import syncrecord
+    return syncrecord.strip_line(line, share)
+
+
 def test_whats_new_shows_once_after_an_update():
     from goupconverter import whatsnew
     v = next(iter(whatsnew.NOTES))

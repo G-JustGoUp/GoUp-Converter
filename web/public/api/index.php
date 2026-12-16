@@ -3,12 +3,17 @@
 //
 // From the app (headers X-Sync-Id and X-Write-Key; keys are stored as SHA-256 only):
 //   POST   /api/register                       {sync_id, write_key, consent, share: {heart_rate, body_battery,
-//                                              stress, location, atmospheric, skin_temp}}   (no key headers; each toggle true or false)
+//                                              stress, location, atmospheric, skin_temp}, recovery}   (no key headers;
+//                                              each toggle true or false; recovery: the recovery code, optional)
+//   POST   /api/recover                        {code} (no key headers) -> {sync_id, write_key, recovery, share}:
+//                                              a new write key and a new recovery code; the old ones stop working
+//   PUT    /api/recovery                       {code}: sets the recovery code (accounts made before 0.3.7)
 //   GET    /api/share                          -> the toggles
 //   PUT    /api/share                          {heart_rate, ..., skin_temp}: a toggle switched
 //                                              off deletes that data from every stored session at once
 //   GET    /api/sessions                       -> [{sport, session_id, sha256}]   what the server has
 //   PUT    /api/snapshot                       body: the dashboards for the web page (stripped like the records)
+//   GET    /api/sessions/<sport>/<session_id>  -> the record (to restore it on a new computer)
 //   PUT    /api/sessions/<sport>/<session_id>  body: the session record (JSON with "date"); categories whose
 //                                              toggle is off are removed before it is stored
 //   DELETE /api/sessions/<sport>/<session_id>
@@ -53,14 +58,33 @@ try {
             || !in_array($b['consent'] ?? '', JDS_POLICY_VERSIONS, true)) {
             jds_json(['error' => 'bad request'], 400); exit;
         }
+        $rc = $b['recovery'] ?? null;
+        if ($rc !== null && !jds_is_code($rc)) { jds_json(['error' => 'bad request'], 400); exit; }
         $f = jds_flags_from(is_array($b['share'] ?? null) ? $b['share'] : []);
-        $q = $db->prepare('INSERT IGNORE INTO users (sync_id, write_hash, consent, created, last_sync, '
-                          . implode(', ', JDS_CATEGORIES) . ') VALUES (?, ?, ?, CURDATE(), CURDATE(), '
+        $q = $db->prepare('INSERT IGNORE INTO users (sync_id, write_hash, recovery_hash, consent, created, last_sync, '
+                          . implode(', ', JDS_CATEGORIES) . ') VALUES (?, ?, ?, ?, CURDATE(), CURDATE(), '
                           . implode(', ', array_fill(0, count(JDS_CATEGORIES), '?')) . ')');
-        $q->execute(array_merge([strtolower($b['sync_id']), hash('sha256', strtolower($b['write_key'])), $b['consent']],
+        $q->execute(array_merge([strtolower($b['sync_id']), hash('sha256', strtolower($b['write_key'])),
+                                 $rc === null ? null : hash('sha256', $rc), $b['consent']],
                                 array_map('intval', array_values($f))));
         if ($q->rowCount() !== 1) { jds_json(['error' => 'exists'], 409); exit; }
         jds_json(['ok' => true], 201); exit;
+    }
+
+    if ($method === 'POST' && $parts === ['recover']) {           // a new computer: the recovery code
+        $b = body_json();
+        $code = $b['code'] ?? '';
+        if (!jds_is_code($code)) { jds_json(['error' => 'bad code'], 400); exit; }
+        $q = $db->prepare('SELECT sync_id FROM users WHERE recovery_hash = ?');
+        $q->execute([hash('sha256', $code)]);
+        $sync = $q->fetchColumn();
+        if (!$sync) { jds_json(['error' => 'unknown recovery code'], 404); exit; }
+        $key = bin2hex(random_bytes(32));
+        $new = jds_new_code();
+        $db->prepare('UPDATE users SET write_hash = ?, recovery_hash = ?, last_sync = CURDATE() WHERE sync_id = ?')
+           ->execute([hash('sha256', $key), hash('sha256', $new), $sync]);
+        $db->prepare('DELETE FROM login_codes WHERE sync_id = ?')->execute([$sync]);
+        jds_json(['sync_id' => $sync, 'write_key' => $key, 'recovery' => $new, 'share' => jds_flags($db, $sync)]); exit;
     }
 
     if ($method === 'POST' && $parts === ['signin']) {
@@ -139,6 +163,14 @@ try {
         jds_json(['code' => $code, 'url' => "https://justdostuff.eu/d/#$code", 'expires_in' => JDS_CODE_SECONDS]); exit;
     }
 
+    if ($method === 'PUT' && $parts === ['recovery']) {
+        $b = body_json();
+        if (!$b || !jds_is_code($b['code'] ?? null)) { jds_json(['error' => 'bad code'], 400); exit; }
+        $q = $db->prepare('UPDATE IGNORE users SET recovery_hash = ? WHERE sync_id = ?');
+        $q->execute([hash('sha256', $b['code']), $sync]);
+        jds_json(['ok' => true]); exit;
+    }
+
     if ($parts === ['share'] && $method === 'GET') { jds_json(jds_flags($db, $sync)); exit; }
     if ($parts === ['share'] && $method === 'PUT') {
         $b = body_json();
@@ -177,6 +209,13 @@ try {
     if ($parts && $parts[0] === 'sessions' && ($sp = session_path($parts, 1))) {
         [$sport, $sid] = $sp;
         $file = "{$c['data_dir']}/$sync/$sport/$sid.json";
+
+        if ($method === 'GET') {
+            if (!is_file($file)) { jds_json(['error' => 'not found'], 404); exit; }
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+            readfile($file); exit;
+        }
 
         if ($method === 'PUT') {
             $body = file_get_contents('php://input', false, null, 0, JDS_MAX_RECORD + 1);

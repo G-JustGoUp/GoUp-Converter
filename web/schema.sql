@@ -4,6 +4,7 @@
 CREATE TABLE IF NOT EXISTS users (
   sync_id      CHAR(32)  NOT NULL PRIMARY KEY,   -- random, 128 bits, hex
   write_hash   CHAR(64)  NOT NULL,               -- SHA-256 of the write key (the key stays in the app)
+  recovery_hash CHAR(64) NULL UNIQUE,            -- SHA-256 of the recovery code (new computer: POST /api/recover)
   consent      VARCHAR(16) NOT NULL,             -- privacy policy version agreed to
   heart_rate   TINYINT(1) NOT NULL DEFAULT 0,    -- Sync2Stuff toggles: 1 = the user shares this data
   body_battery TINYINT(1) NOT NULL DEFAULT 0,

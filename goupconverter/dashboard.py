@@ -412,6 +412,7 @@ class Api:
         s = sync2stuff.settings()
         return {"on": s["on"], "account": bool(s.get("sync_id")), "last": s.get("last"), "count": s.get("count"),
                 "error": self._sync["error"] or s.get("error"), "running": self._sync["running"],
+                "code": sync2stuff.show_code(s.get("recovery")),
                 "toggles": [{"key": k, "name": n, "text": self.TOGGLE_TEXT[k], "on": s["share"][k]}
                             for k, n in syncrecord.TOGGLES.items()]}
 
@@ -438,6 +439,40 @@ class Api:
 
     def sync_now(self):
         self._sync_later()
+
+    # ---- recovery code: a new computer or a fresh install gets the backup back ----
+    def sync_recovery_code(self):
+        try:
+            return {"code": sync2stuff.show_code(sync2stuff.recovery_code())}
+        except sync2stuff.SyncError as e:
+            return {"error": f"{str(e)[:1].upper()}{str(e)[1:]}. Try again later."}
+
+    def sync_copy_code(self):
+        import subprocess
+        code = sync2stuff.show_code(sync2stuff.settings().get("recovery"))
+        try:
+            subprocess.run(["clip"] if sys.platform == "win32" else ["pbcopy"], input=code.encode(), check=True)
+        except (OSError, subprocess.CalledProcessError):
+            return "Couldn't copy it: write it down instead."
+        return "Copied. Paste it somewhere safe that isn't this computer, like a password manager or a note on your phone."
+
+    def sync_save_code(self):
+        code = sync2stuff.show_code(sync2stuff.settings().get("recovery"))
+        folder = next((p for p in (Path.home() / "Desktop", Path.home()) if p.is_dir()), Path.home())
+        f = folder / "JustDashboards recovery code.txt"
+        f.write_text(f"JustDashboards: Sync2Stuff recovery code\n\n{code}\n\n"
+                     "On a new computer or after reinstalling: open JustDashboards, click Sync2Stuff, and type this\n"
+                     "code under Recovery code, then click Restore my backup. Anyone with this code can see and change\nyour backup.\n")
+        return f"Saved as {f}. Move it somewhere safe that isn't this computer (a USB stick, your email, a password manager)."
+
+    def sync_recover(self, code):
+        try:
+            sync2stuff.recover(code)
+            got, old = sync2stuff.restore()
+        except sync2stuff.SyncError as e:
+            return {"error": f"{str(e)[:1].upper()}{str(e)[1:]}."}
+        self._sync_later()
+        return {"restored": got, "old": old, "code": sync2stuff.show_code(sync2stuff.settings().get("recovery"))}
 
     def sync_open_web(self):
         import webbrowser

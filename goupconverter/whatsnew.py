@@ -8,6 +8,12 @@ import os
 from pathlib import Path
 
 NOTES = {
+    "0.3.7": [
+        ("A recovery code for your Sync2Stuff backup (Sync2Stuff › Show my recovery code).",
+         "So a new computer, or a reinstall, gets your backup and your sessions back. Save it somewhere that isn't this computer."),
+        ("A recovery code works once: after a restore you get a new one.",
+         "So an old copy of the code, found by someone else, is no use to them."),
+    ],
     "0.3.6": [
         ("Sync2Stuff (the button at the top of the dashboard): back up your sessions to justdostuff.eu, and see them on the web.",
          "So your sessions are safe even if this computer isn't. It's off until you turn it on."),
