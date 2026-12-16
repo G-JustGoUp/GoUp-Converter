@@ -10,6 +10,8 @@ MariaDB (cPanel). Design: [JustDashboards web sync on justdostuff.eu](https://cl
 | `public/api/index.php` | The Sync2Stuff API (calls listed at the top of the file) |
 | `public/api/cron.php` | Daily cleanup: deletes data 12 months after its last sync |
 | `public/privacy.html` | The privacy policy the app links to |
+| `public/<app>/` | One presentation page per app (the homepage cards open them), written by `make_pages.py` |
+| `public/download.js` | Picks the JustDashboards download for the visitor's computer (homepage and its page) |
 | `schema.sql` | The database tables, run once |
 | `public/api/migrations/` | Database updates, applied automatically in name order (never served) |
 | `public/api/migrate.php` | Applies the database updates not yet run; CLI only |
