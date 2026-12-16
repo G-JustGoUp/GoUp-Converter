@@ -240,6 +240,7 @@ def test_share_holds_only_approved_fields():
     shares = share.build([{"session": s, "family": "fēnix 7"}], "x")
     text = json.dumps(shares, ensure_ascii=False)
     assert len(shares) == 1 and shares[0]["watch"] == "fēnix 7" and shares[0]["app"] == "1.0.4"
+    assert shares[0]["sport"] == "boulder"                      # the receiver files it in the bouldering table
     sess = shares[0]["sessions"][0]
     assert set(sess) == {"minutes", "attempts", "events"} and sess["minutes"] == 62
     assert sess["attempts"][0] == [10, 25.0, "landing", 5.2, "fell", 0, "7~2l4~41"]
@@ -254,6 +255,19 @@ def test_watch_family():
     assert share.family("fenix 8 - 47mm, AMOLED") == "fēnix 8"
     assert share.family("Forerunner 645 Music") == "Forerunner 645"
     assert share.family("tactix 7") == "tactix" and share.family("") == "other"
+
+
+def test_whats_new_shows_once_after_an_update():
+    from goupconverter import whatsnew
+    v = next(iter(whatsnew.NOTES))
+    with tempfile.TemporaryDirectory() as d:
+        assert whatsnew.pending(d, v) is None                   # fresh install: nothing was updated
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "imported.json").write_text("[]")            # an earlier version was used here
+        w = whatsnew.pending(d, v)
+        assert w["version"] == v and all(len(i) == 2 for i in w["items"])
+        assert whatsnew.pending(d, v) is None                   # only once
+        assert whatsnew.pending(d, "99.0.0") is None            # a version without notes shows nothing
 
 
 def test_unshared_and_marking():

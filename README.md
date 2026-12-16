@@ -76,7 +76,7 @@ for spreadsheets or your own analysis. Each export has only new sessions, so not
 
 **Help make it better** shares anonymised session data to improve JustGoUp's landing detection (false stops, missed landings). It only sends
 when you click it, look at the data and press **Send**. The window lists every field with the reason for it,
-and shows exactly what would be sent. Sent: the share format, JustGoUp version, watch family (e.g. fēnix 7),
+and shows exactly what would be sent. Sent: the share format, the activity type (bouldering), JustGoUp version, watch family (e.g. fēnix 7),
 and per session the recorded minutes, each attempt's timing, how it ended, landing impact, result, boulder
 number and motion summary, and the event log (auto-stops, false stops, caught impacts, your Sent/Fell choices,
 "grade changed", pauses). **What we DO NOT collect:** dates, times and time zone; gym, place and position; the watch's serial

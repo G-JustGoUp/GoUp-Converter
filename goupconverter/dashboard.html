@@ -165,7 +165,16 @@ async function tick() {
   if (view === "dash" && ST.stamp !== stamp) load();
   if (view === "edit") tickEdit();
 }
-window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(tick, 1000); });
+window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(tick, 1000); showWhatsNew(); });
+
+/* What's new, and why: once after an update (the app records that it was shown) */
+async function showWhatsNew() {
+  const w = await api().whats_new();
+  if (!w) return;
+  const text = `What's new, and why: version ${w.version}\n\n` +
+    w.items.map(([what, why]) => `• ${what}\n   Why: ${why}`).join("\n\n");
+  await info(text);
+}
 
 function setView(v) {
   view = v;

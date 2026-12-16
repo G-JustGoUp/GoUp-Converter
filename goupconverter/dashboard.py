@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, core, edits, export, progress, sessions, share, updater
+from . import __version__, core, edits, export, progress, sessions, share, updater, whatsnew
 
 
 def grade_names(line, circuits):
@@ -84,6 +84,9 @@ class Api:
         return {"watch": self._attached, "busy": self._busy(), "job": job, "stamp": self.stamp(),
                 "update": self._update_info and self._update_info["version"], "version": __version__,
                 "edit": {"status": self._ed["status"], "loading": self._ed["loading"]}}
+
+    def whats_new(self):
+        return whatsnew.pending(core.data_dir(), __version__)
 
     def stamp(self):
         """Changes whenever sessions are imported or corrected."""
