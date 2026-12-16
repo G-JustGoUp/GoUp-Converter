@@ -1,6 +1,6 @@
--- For a database made from the first schema.sql (before one-time sign-in links).
--- Run once in phpMyAdmin > SQL. Safe: no user data exists yet.
-ALTER TABLE users DROP COLUMN view_hash;
+-- One-time sign-in links (replaces the old permanent view token).
+-- Safe to run again: every step checks first.
+ALTER TABLE users DROP COLUMN IF EXISTS view_hash;
 
 CREATE TABLE IF NOT EXISTS login_codes (
   code_hash    CHAR(64)  NOT NULL PRIMARY KEY,

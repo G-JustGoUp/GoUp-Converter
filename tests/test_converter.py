@@ -551,7 +551,10 @@ def test_progress_dashboards():
     r = progress.hr_row(hr_s, 200)                                          # zones from 200 bpm
     assert r["zones"] == [1, 0, 1, 0, 0] and r["max"] == 175 and r["recovery"] == 20
     assert r["wall"] == 158 and r["rest"] == 100 and r["bb"] == (60, 40)
-    assert progress.hr_row(dict(hr_s, hr=[], avg_hr=None), 200) is None
+    # heart rate off in Sync2Stuff: Body Battery alone still gets a row, with no heart-rate numbers
+    bb_only = progress.hr_row(dict(hr_s, hr=[], avg_hr=None), 200)
+    assert bb_only["avg"] is None and bb_only["bb"] == (60, 40)
+    assert progress.hr_row(dict(hr_s, hr=[], avg_hr=None, bb_start=None, bb_end=None), 200) is None
     assert progress.trend_windows(all_s, None, today) == (37, 36)          # 73 days: newer half, older half
     r = {label: (value, d) for label, value, d in progress.records(all_s)}
     assert r["Hardest send"] == ("6C", datetime.date(2026, 3, 2)) and r["Hardest flash"][0] == "6B"

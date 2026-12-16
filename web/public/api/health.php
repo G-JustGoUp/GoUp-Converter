@@ -24,6 +24,9 @@ if ($c) {
         $out['share_toggles'] = in_array('users', $have, true)
             && (bool)$db->query("SHOW COLUMNS FROM users LIKE 'location'")->fetch();
         $out['tables'] = array_values(array_intersect(['users', 'files', 'deletions', 'login_codes', 'web_sessions'], $have));
+        $m = jds_migration_status($db);
+        $out['db_updates_pending'] = $m['pending'];
+        if ($m['failed']) $out['db_update_failed'] = $m['failed'];
     } catch (Throwable $e) {
         $out['database'] = false;
     }
@@ -32,5 +35,6 @@ if ($c) {
     $out['data_dir_private'] = $d !== '' && strpos(realpath($d) ?: $d, '/public_html') === false;
 }
 $out['ready'] = $out['pdo_mysql'] && $out['config'] && ($out['database'] ?? false)
-    && count($out['tables'] ?? []) === 5 && ($out['share_toggles'] ?? false) && ($out['data_dir'] ?? false) && ($out['data_dir_private'] ?? false);
+    && count($out['tables'] ?? []) === 5 && ($out['share_toggles'] ?? false)
+    && !($out['db_updates_pending'] ?? ['?']) && ($out['data_dir'] ?? false) && ($out['data_dir_private'] ?? false);
 jds_json($out);

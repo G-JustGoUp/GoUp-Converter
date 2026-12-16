@@ -1,8 +1,11 @@
 # cPanel Git Version Control: "Deploy HEAD Commit" runs these tasks.
-# Copies the justdostuff.eu site (web/public) into public_html.
-# Nothing outside public_html is touched: jds-config.php and jds-data/ stay as they are.
+# Copies the justdostuff.eu site (web/public) into public_html, then applies any new
+# database updates (api/migrations/*.sql) with the login in ~/jds-config.php.
+# Nothing else outside public_html is touched: jds-config.php and jds-data/ stay as they are.
+# If php can't run here, cron.php applies the updates at its next run instead.
 ---
 deployment:
   tasks:
     - export DEPLOYPATH=/home/justdost/public_html/
     - /bin/cp -R web/public/. $DEPLOYPATH
+    - php ${DEPLOYPATH}api/migrate.php || /usr/local/bin/php ${DEPLOYPATH}api/migrate.php || true

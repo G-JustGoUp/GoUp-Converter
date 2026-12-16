@@ -107,3 +107,71 @@ function jds_flags_from(array $b): array {
     foreach (JDS_CATEGORIES as $k) $out[$k] = ($b[$k] ?? false) === true;
     return $out;
 }
+
+// ---- database updates (migrations/*.sql), see migrate.php ----
+function jds_migration_files(): array {
+    $f = glob(__DIR__ . '/migrations/*.sql') ?: [];
+    sort($f, SORT_STRING);
+    return $f;
+}
+
+function jds_migration_table(PDO $db): void {
+    $db->exec("CREATE TABLE IF NOT EXISTS schema_migrations (
+        name     VARCHAR(100) NOT NULL PRIMARY KEY,
+        applied  DATETIME     NULL,
+        error    TEXT         NULL,
+        tried    DATETIME     NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+// What health.php shows: updates not yet applied, and the last error if one failed.
+function jds_migration_status(PDO $db): array {
+    jds_migration_table($db);
+    $done = $db->query('SELECT name, applied, error FROM schema_migrations')->fetchAll(PDO::FETCH_UNIQUE);
+    $pending = []; $failed = null;
+    foreach (jds_migration_files() as $f) {
+        $n = basename($f, '.sql');
+        $row = $done[$n] ?? null;
+        if ($row && $row['applied']) continue;
+        $pending[] = $n;
+        if ($row && $row['error'] && !$failed) $failed = ['name' => $n, 'error' => $row['error']];
+    }
+    return ['pending' => $pending, 'failed' => $failed];
+}
+
+// Splits a file on semicolons at line ends; strips -- comments. Enough for our own files.
+function jds_sql_statements(string $sql): array {
+    $sql = preg_replace('/^\s*--.*$/m', '', $sql);
+    return array_values(array_filter(array_map('trim', preg_split('/;\s*$/m', $sql)), 'strlen'));
+}
+
+function jds_migrate(PDO $db): array {
+    jds_migration_table($db);
+    $out = ['applied' => [], 'failed' => null, 'error' => null];
+    // deploy and cron could start together: only one runs
+    if (!$db->query("SELECT GET_LOCK('jds_migrate', 30)")->fetchColumn()) {
+        $out['failed'] = '(lock)'; $out['error'] = 'another update run is busy';
+        return $out;
+    }
+    try {
+        $done = $db->query('SELECT name FROM schema_migrations WHERE applied IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN);
+        $mark = $db->prepare('INSERT INTO schema_migrations (name, applied, error, tried) VALUES (?, ?, ?, NOW())
+                              ON DUPLICATE KEY UPDATE applied = VALUES(applied), error = VALUES(error), tried = NOW()');
+        foreach (jds_migration_files() as $f) {
+            $n = basename($f, '.sql');
+            if (in_array($n, $done, true)) continue;
+            try {
+                foreach (jds_sql_statements(file_get_contents($f)) as $s) $db->exec($s);
+                $mark->execute([$n, date('Y-m-d H:i:s'), null]);
+                $out['applied'][] = $n;
+            } catch (Throwable $e) {
+                $mark->execute([$n, null, substr($e->getMessage(), 0, 1000)]);
+                $out['failed'] = $n; $out['error'] = $e->getMessage();
+                break;              // later files may depend on this one
+            }
+        }
+    } finally {
+        $db->query("SELECT RELEASE_LOCK('jds_migrate')");
+    }
+    return $out;
+}
