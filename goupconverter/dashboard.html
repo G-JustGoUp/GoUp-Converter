@@ -12,13 +12,13 @@
 @media (prefers-color-scheme:dark){:root{--bg:#0e0e0e;--card:#1a1a1a;--line:rgba(255,255,255,.07);--text:#f2f2f2;
 --muted:#9a9a9a;--faint:#2c2c2c;--tried:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
 *{box-sizing:border-box}
-/* on justdostuff.eu (web mode): only what works without the app and the watch */
+/* on JustDoStuff.eu (web mode): only what works without the app and the watch */
 .web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
 #sports{display:flex;gap:4px}#sports[hidden]{display:none}#sports button{border:0;background:none;color:var(--muted);font:inherit;padding:4px 10px;border-radius:8px;cursor:pointer}
 #sports button.on{background:var(--faint);color:var(--text);font-weight:600}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-.bar{max-width:1120px;margin:0 auto;padding:10px 24px 6px;display:flex;align-items:center;gap:24px}
+.bar{max-width:1120px;margin:0 auto;padding:10px 24px 22px;display:flex;align-items:center;gap:24px}
 h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em;white-space:nowrap}
 nav{max-width:1120px;margin:0 auto;padding:0 24px 8px;display:flex;gap:18px}
 nav a{color:var(--muted);text-decoration:none;font-size:13px}nav a:hover{color:var(--text)}
@@ -34,7 +34,7 @@ h2{font-size:17px;font-weight:600;margin:0 0 4px}
 .label{color:var(--muted);font-size:12px}
 .btn{border:0;border-radius:999px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;background:var(--text);color:var(--bg);white-space:nowrap}
 .btn:hover{opacity:.85}
-.slider{position:relative;width:380px;height:62px;user-select:none;flex:none;touch-action:none}
+.slider{position:relative;width:380px;height:62px;margin-bottom:-22px;user-select:none;flex:none;touch-action:none}   /* the graph lines up with the rest of the bar; the presets hang below it */
 .slider svg{display:block;cursor:grab}.slider svg:active{cursor:grabbing}
 .presets{display:flex;justify-content:flex-end;gap:2px;margin-top:2px}
 .presets button{border:0;background:none;color:var(--muted);font-size:11px;padding:1px 6px;border-radius:6px;cursor:pointer}
@@ -56,6 +56,7 @@ h2{font-size:17px;font-weight:600;margin:0 0 4px}
 svg text{font-family:inherit}
 .pill{font-size:12px;line-height:1.3;padding:4px 12px;border-radius:12px;white-space:pre-line;text-align:center;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;align-self:center}
 .pill:empty{display:none}
+@media (max-width:1000px){.bar{gap:16px}}
 .btn2{border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:13px;cursor:pointer;background:var(--card);color:var(--text);white-space:nowrap}
 .btn2:hover{border-color:var(--muted)}
 .btn:disabled,.btn2:disabled{opacity:.35;cursor:default}
@@ -94,7 +95,7 @@ svg text{font-family:inherit}
   <h1 id="title">Dashboard</h1>
   <span id="watch" class="pill"></span><span id="sports" hidden></span>
   <span id="syncChip" class="pill" role="button" tabindex="0" onclick="openSync()" style="cursor:pointer;display:none"
-    title="Sync2Stuff: back up your sessions to justdostuff.eu. Click to turn it on or off and choose what is included."></span><span style="flex:1"></span>
+    title="Sync2Stuff: back up your sessions to JustDoStuff.eu. Click to turn it on or off and choose what is included."></span><span style="flex:1"></span>
   <div id="slider" class="slider" tabindex="0" title="Time range"></div>
   <button id="importBtn" class="btn" onclick="importWatch()" aria-label="Import from watch" style="padding:8px 14px;display:flex;align-items:center">
    <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -148,7 +149,7 @@ document.addEventListener("mousemove", e => {
 });
 function api() { return window.pywebview && window.pywebview.api; }
 
-/* ---- web mode: this same page at justdostuff.eu/d/app.html, over the dashboards Sync2Stuff uploaded
+/* ---- web mode: this same page at JustDoStuff.eu/d/app.html, over the dashboards Sync2Stuff uploaded
    (GET /api/me/snapshot, one per preset time range and sport); no app, no watch ---- */
 const WEB = !window.pywebview && /^https?:$/.test(location.protocol);
 let SNAP = null, WSPORT = null;
@@ -330,13 +331,13 @@ async function sendShare() {
   await info("Sent. Thank you!"); leaveView();
 }
 
-/* ---- Sync2Stuff: the backup to justdostuff.eu, with a switch per kind of optional data ---- */
+/* ---- Sync2Stuff: the backup to JustDoStuff.eu, with a switch per kind of optional data ---- */
 let SY = null;
 async function openSync() {
   closeMenu(); SY = await api().sync_info(); setView("sync"); drawSync();
 }
 function syncStatus() {
-  if (!SY.on) return SY.account ? "Off. Your backup stays on justdostuff.eu until you delete it, or 12 months after the last sync." : "Off. Nothing is uploaded.";
+  if (!SY.on) return SY.account ? "Off. Your backup stays on JustDoStuff.eu until you delete it, or 12 months after the last sync." : "Off. Nothing is uploaded.";
   if (SY.running) return "Backing up…";
   if (SY.error) return `On, but the last backup failed: ${SY.error}. It tries again after the next import or edit.`;
   return SY.last ? `On. ${SY.count ?? 0} session(s) backed up, last checked ${SY.last.replace("T", " ")}.` : "On.";
@@ -345,7 +346,7 @@ function drawSync() {
   const sw = (id, on, onchange) => `<label class="sw"><input type="checkbox" id="${id}" ${on ? "checked" : ""} onchange="${onchange}"><span></span></label>`;
   $("#sync").innerHTML = `<div class="card">
     <div style="display:flex;gap:16px;align-items:center;justify-content:space-between">
-      <div><h2 style="margin:0">Back up my sessions to justdostuff.eu</h2>
+      <div><h2 style="margin:0">Back up my sessions to JustDoStuff.eu</h2>
       <p class="sub" id="systatus" style="margin:6px 0 0">${esc(syncStatus())}</p></div>${sw("syMain", SY.on, "syncMain(this)")}</div>
     <p>While this is on, every session you import or correct is uploaded, so it's safe if this computer isn't, and you can see
     it on the web. Always included: date, times and every try (grade, result, climb time, landing, motion) and the watch model.
@@ -357,17 +358,49 @@ function drawSync() {
       <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my dashboards on the web</button>
       <button class="btn2" onclick="api().sync_now();setTimeout(refreshSync,1500)" ${SY.on ? "" : "disabled"}>Back up now</button>
       <button class="btn2" onclick="api().open_privacy()">Privacy policy</button>
-      <button class="btn2" style="color:var(--bad)" onclick="syncDelete()" ${SY.account ? "" : "disabled"}>Delete my data from justdostuff.eu</button>
-    </div></div>`;
+      <button class="btn2" style="color:var(--bad)" onclick="syncDelete()" ${SY.account ? "" : "disabled"}>Delete my data from JustDoStuff.eu</button>
+    </div></div>
+    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Recovery code</h2>${SY.account ? `
+      <p>If this computer is lost, or you reinstall it or JustDashboards, this code brings your backup back. Keep it
+      somewhere safe that isn't this computer, like a password manager or a note on your phone. Anyone with it can see and change your backup.</p>
+      <button class="btn2" onclick="syncShowCode()">Show my recovery code</button>` : `
+      <p>New computer, or reinstalled? Type the recovery code you saved, and your backup and its sessions come back to this computer.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="syCode" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"
+        style="font:inherit;font-family:ui-monospace,Menlo,monospace;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);min-width:260px"
+        onkeydown="if(event.key==='Enter')syncRecover()">
+      <button class="btn" id="syRecBtn" onclick="syncRecover()">Restore my backup</button></div>`}</div>`;
+}
+async function syncShowCode(first) {
+  const r = await api().sync_recovery_code(); if (r.error) return info(r.error);
+  const head = first ? "Sync2Stuff is on. Save your recovery code now:" : "Your recovery code:";
+  for (;;) {
+    const a = await modal(`${head}\n\n${r.code}\n\nIf this computer is lost, or you reinstall it, this code brings your backup back. Keep it somewhere safe that isn't this computer. Anyone with it can see and change your backup.`,
+      [["Copy", "copy"], ["Save as a file", "save"], ["Done", "", true]]);
+    if (!a) return;
+    await info(a === "copy" ? await api().sync_copy_code() : await api().sync_save_code());
+  }
+}
+async function syncRecover() {
+  const code = $("#syCode").value.trim(); if (!code) return $("#syCode").focus();
+  $("#syRecBtn").disabled = true; $("#syRecBtn").textContent = "Restoring…";
+  const r = await api().sync_recover(code);
+  await refreshSync();
+  if (r.error) { $("#syCode").value = code; return info(r.error); }
+  await info(`Your backup is connected to this computer, and Sync2Stuff is on.\n\n${r.restored} session(s) restored.` +
+    (r.old ? ` ${r.old} older one(s) couldn't be restored: they were backed up before version 0.3.7.` : "") +
+    `\n\nYour recovery code has changed, and the old one no longer works. Your new code:\n\n${r.code}\n\nSave it now (Sync2Stuff › Show my recovery code).`);
+  syncShowCode();
 }
 const syncShare = () => Object.fromEntries(SY.toggles.map(t => [t.key, $("#sy_" + t.key).checked]));
 async function refreshSync() { if (view !== "sync") return; SY = await api().sync_info(); drawSync(); }
 async function syncMain(el) {
   if (!el.checked && !await modal("Turn Sync2Stuff off?\n\nNew and corrected sessions are no longer backed up. What is already on JustDoStuff.eu stays until you delete it (or 12 months after the last backup), and everything stays on your computer.", [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
   el.disabled = true;
+  const first = el.checked && !SY.account;
   const r = el.checked ? await api().sync_turn_on(syncShare()) : await api().sync_turn_off();
   if (r) { el.checked = !el.checked; info(r); }
   el.disabled = false; await refreshSync(); setTimeout(refreshSync, 2000);
+  if (!r && first) syncShowCode(true);          /* once, when the backup is made */
 }
 async function syncToggle(el) {
   const t = SY.toggles.find(t => "sy_" + t.key === el.id);
@@ -385,7 +418,7 @@ async function openWebDashboards() {          /* ••• › My dashboards on 
   syncWeb();
 }
 async function syncDelete() {
-  if (!await modal("Delete everything this app backed up on justdostuff.eu? This can't be undone. Your sessions on this computer stay.", [["Cancel", false], ["Delete", true, true]])) return;
+  if (!await modal("Delete everything this app backed up on JustDoStuff.eu? This can't be undone. Your sessions on this computer stay.", [["Cancel", false], ["Delete", true, true]])) return;
   const r = await api().sync_delete(); if (r) return info(r);
   await refreshSync(); info("Deleted. Sync2Stuff is off.");
 }
@@ -527,7 +560,8 @@ async function leaveView() {
 /* ---- time range brush: your whole history (boulders sent per week) with a window you drag;
    its handles change the start and end, the window itself moves the range; presets below ---- */
 const STOPS = ["1 month", "3 months", "6 months", "1 year", "All"], SHORT = ["1M", "3M", "6M", "1Y", "All"];
-const BW = 380, BH = 40, BP = 8, DAY = 864e5;
+let BW = 380;                       // the time-range graph: narrower in a small window, so ••• stays in view
+const BH = 40, BP = 8, DAY = 864e5;
 const dms = iso => Date.parse(iso + "T00:00:00Z"), isoOf = ms => new Date(ms).toISOString().slice(0, 10);
 function brushDomain() {
   const o = (D && D.overview) || [];
@@ -543,6 +577,7 @@ function brushWindow() {            /* [start ms, end ms] now shown */
   return [days ? Math.max(t0, t1 - (days - 1) * DAY) : t0, t1];
 }
 function drawSlider() {
+  BW = window.innerWidth < 1100 ? 280 : 380; $("#slider").style.width = BW + "px";
   const o = (D && D.overview) || [], top = Math.max(1, ...o.map(w => w.sent)), lvl = css("--level");
   const [a, b] = brushWindow(), xa = bx(a), xb = bx(b), y = v => BH - 3 - (BH - 8) * v / top;
   const pts = o.map(w => `${bx(dms(w.week) + 3.5 * DAY).toFixed(1)},${y(w.sent).toFixed(1)}`);
@@ -868,7 +903,7 @@ function projectCard(p) {
     <div><div class="label">Days</div><div class="big" style="font-size:22px">${p.days.length}</div></div>
     <div><div class="label">${done ? "Sent on" : "Since"}</div><div style="font-weight:600;margin-top:4px">${fmtDate(done ? p.sent : p.first)}</div></div></div></div>`;
 }
-window.addEventListener("resize", () => D && render());
+window.addEventListener("resize", () => { drawSlider(); if (D) render(); });
 </script>
 </body>
 </html>

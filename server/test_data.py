@@ -2,7 +2,7 @@
 
     python3 server/test_data.py ~/JustDashboards-test            # write the sessions
     GOUP_DATA_DIR=~/JustDashboards-test python3 run.py             # the app on them (your real data untouched)
-    python3 server/test_data.py ~/JustDashboards-test --web        # also a test Sync2Stuff user on justdostuff.eu,
+    python3 server/test_data.py ~/JustDashboards-test --web        # also a test Sync2Stuff user on JustDoStuff.eu,
                                                                    # then opens its web page
     python3 server/test_data.py ~/JustDashboards-test --delete-web # delete that user and its uploads
 

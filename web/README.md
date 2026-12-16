@@ -1,7 +1,7 @@
-# justdostuff.eu
+# JustDoStuff.eu
 
 The website and, from JustDashboards 0.3.6, the opt-in sync API. Runs on shared hosting with PHP 8 and
-MariaDB (cPanel). Design: [JustDashboards web sync on justdostuff.eu](https://claude.ai/artifact/3yBMVhHbNYsm9LK84mQ2qF).
+MariaDB (cPanel). Design: [JustDashboards web sync on JustDoStuff.eu](https://claude.ai/artifact/3yBMVhHbNYsm9LK84mQ2qF).
 
 | Path | What |
 |---|---|
@@ -15,7 +15,7 @@ MariaDB (cPanel). Design: [JustDashboards web sync on justdostuff.eu](https://cl
 | `schema.sql` | The database tables, run once |
 | `public/api/migrations/` | Database updates, applied automatically in name order (never served) |
 | `public/api/migrate.php` | Applies the database updates not yet run; CLI only |
-| `public/d/` | The personal page: `justdostuff.eu/d/#<one-time code>` from JustDashboards |
+| `public/d/` | The personal page: `JustDoStuff.eu/d/#<one-time code>` from JustDashboards |
 | `config.example.php` | Template for `~/jds-config.php` (database password; never in git) |
 | `../.cpanel.yml` | What cPanel runs on deploy |
 
