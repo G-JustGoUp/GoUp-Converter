@@ -54,7 +54,8 @@ h2{font-size:17px;font-weight:600;margin:0 0 4px}
 .open .details{display:grid}
 .empty{text-align:center;padding:70px 20px}
 svg text{font-family:inherit}
-.pill{font-size:12px;padding:4px 12px;border-radius:999px;white-space:nowrap}
+.pill{font-size:12px;line-height:1.3;padding:4px 12px;border-radius:12px;white-space:pre-line;text-align:center;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;align-self:center}
+.pill:empty{display:none}
 .btn2{border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:13px;cursor:pointer;background:var(--card);color:var(--text);white-space:nowrap}
 .btn2:hover{border-color:var(--muted)}
 .btn:disabled,.btn2:disabled{opacity:.35;cursor:default}
@@ -213,8 +214,8 @@ document.addEventListener("pointerdown", e => {
 async function tick() {
   ST = await api().state();
   const w = $("#watch");
-  if (ST.watch === true) { w.textContent = "● Watch connected"; w.style.cssText = "background:var(--good-bg);color:var(--good)"; }
-  else if (ST.watch === false) { w.textContent = "○ No watch connected"; w.style.cssText = "background:var(--faint);color:var(--muted)"; }
+  if (ST.watch === true) { w.textContent = "● Watch\nconnected"; w.style.cssText = "background:var(--good-bg);color:var(--good)"; }
+  else if (ST.watch === false) { w.textContent = "○ No watch\nconnected"; w.style.cssText = "background:var(--faint);color:var(--muted)"; }
   else { w.textContent = ""; w.style.cssText = ""; }
   const ib = $("#importBtn");
   ib.disabled = ST.busy || ST.watch === false || view !== "dash";
@@ -226,8 +227,8 @@ async function tick() {
   if (view === "dash" && ST.stamp !== stamp) load();
   if (view === "edit") tickEdit();
   const sc = $("#syncChip"), sy = ST.sync || {};
-  sc.style.display = view === "dash" ? "inline" : "none";
-  sc.textContent = !sy.on ? "☁ Sync2Stuff off" : sy.running ? "☁ Backing up…" : sy.error ? "☁ Sync2Stuff: backup failed" : "☁ Sync2Stuff on";
+  sc.style.display = view === "dash" ? "inline-flex" : "none";
+  sc.textContent = !sy.on ? "☁ Sync2Stuff\noff" : sy.running ? "☁ Sync2Stuff\nbacking up…" : sy.error ? "☁ Sync2Stuff\nbackup failed" : "☁ Sync2Stuff\non";
   sc.style.background = sy.on && !sy.error ? "var(--good-bg)" : "var(--faint)";
   sc.style.color = sy.error ? "var(--bad)" : sy.on ? "var(--good)" : "var(--muted)";
   if (view === "sync" && SY && ST.sync && SY.running !== ST.sync.running) refreshSync();
@@ -249,7 +250,7 @@ function setView(v) {
   $("#edit").style.display = v === "edit" ? "block" : "none";
   $("#share").style.display = v === "share" ? "block" : "none";
   $("#sync").style.display = v === "sync" ? "block" : "none";
-  $("#syncChip").style.display = v === "dash" ? "inline" : "none";
+  $("#syncChip").style.display = v === "dash" ? "inline-flex" : "none";
   $("#nav").style.display = v === "dash" ? "flex" : "none";
   $("#slider").style.visibility = v === "dash" ? "visible" : "hidden";
   $("#shareBtn").style.display = v === "dash" ? "flex" : "none";
