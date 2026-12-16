@@ -1,4 +1,6 @@
 # Builds JustDashboards (app file still "GoUp Converter") for macOS (Apple silicon and Intel) and Windows.
+# Release files have no version in their name (JustDashboards-mac-arm64.zip ...), so
+# https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/<file> always gets the newest.
 # Every push runs the tests only. The builds run when a tag "v*" is pushed (e.g. v0.1.0),
 # and attach to its GitHub release, or when started by hand (Actions > Run workflow;
 # download them from the run's "Artifacts").
@@ -22,11 +24,12 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install fitparse==1.2.0
       - run: python tests/test_converter.py
-      - name: README download links must point at the app's version (goupconverter/__init__.py)
+      - name: README names the app's version (goupconverter/__init__.py) and links the latest release's files
         run: |
           v=$(python -c 'import goupconverter; print(goupconverter.__version__)')
+          grep -q "^Version $v " README.md || { echo "README: no 'Version $v'"; exit 1; }
           for f in mac-arm64 mac-intel windows; do
-            grep -q "releases/download/v$v/GoUp-Converter-$v-$f.zip" README.md || { echo "README: no link to $v $f"; exit 1; }
+            grep -q "releases/latest/download/JustDashboards-$f.zip" README.md || { echo "README: no link to $f"; exit 1; }
           done
       - name: The tag must match the app's version (goupconverter/__init__.py)
         if: startsWith(github.ref, 'refs/tags/v')
@@ -43,7 +46,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Apple silicon (arm64) is built locally and uploaded by hand (GoUp-Converter-<version>-mac-arm64.zip): GitHub's
+          # Apple silicon (arm64) is built locally and uploaded by hand (JustDashboards-mac-arm64.zip): GitHub's
           # hosted arm64 Macs never picked up this repository's jobs (Dec 2026).
           - { runner: macos-15-intel, arch: intel, openmtp: "x64" }
     runs-on: ${{ matrix.runner }}
@@ -78,13 +81,13 @@ jobs:
           plutil -replace CFBundleVersion -string "$VER" "$plist"
           codesign --force --deep -s - "dist/GoUp Converter.app"
           cp README.md THIRD_PARTY.md dist/
-          cd dist && ditto -c -k --keepParent "GoUp Converter.app" "GoUp-Converter-${{ env.VER }}-mac-${{ matrix.arch }}.zip"
+          cd dist && ditto -c -k --keepParent "GoUp Converter.app" "JustDashboards-mac-${{ matrix.arch }}.zip"
       - uses: actions/upload-artifact@v5
         with:
-          name: GoUp-Converter-${{ env.VER }}-mac-${{ matrix.arch }}
-          path: dist/GoUp-Converter-${{ env.VER }}-mac-${{ matrix.arch }}.zip
+          name: JustDashboards-mac-${{ matrix.arch }}
+          path: dist/JustDashboards-mac-${{ matrix.arch }}.zip
       - if: startsWith(github.ref, 'refs/tags/v')
-        run: gh release upload "${GITHUB_REF_NAME}" "dist/GoUp-Converter-${{ env.VER }}-mac-${{ matrix.arch }}.zip" --clobber
+        run: gh release upload "${GITHUB_REF_NAME}" "dist/JustDashboards-mac-${{ matrix.arch }}.zip" --clobber
 
   windows:
     needs: test
@@ -102,11 +105,11 @@ jobs:
         run: echo "VER=$(python -c 'import goupconverter; print(goupconverter.__version__)')" >> "$GITHUB_ENV"
       - run: pyinstaller --name "GoUp Converter" --onefile --windowed --noconfirm --icon goupconverter/icon.png --add-data "goupconverter/skeleton.fit;goupconverter" --add-data "goupconverter/icon.png;goupconverter" --add-data "goupconverter/dashboard.html;goupconverter" run.py
       - shell: pwsh
-        run: Compress-Archive -Path "dist/GoUp Converter.exe", README.md, THIRD_PARTY.md -DestinationPath dist/GoUp-Converter-${{ env.VER }}-windows.zip
+        run: Compress-Archive -Path "dist/GoUp Converter.exe", README.md, THIRD_PARTY.md -DestinationPath dist/JustDashboards-windows.zip
       - uses: actions/upload-artifact@v5
         with:
-          name: GoUp-Converter-${{ env.VER }}-windows
-          path: dist/GoUp-Converter-${{ env.VER }}-windows.zip
+          name: JustDashboards-windows
+          path: dist/JustDashboards-windows.zip
       - if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
-        run: gh release upload "${GITHUB_REF_NAME}" dist/GoUp-Converter-${{ env.VER }}-windows.zip --clobber
+        run: gh release upload "${GITHUB_REF_NAME}" dist/JustDashboards-windows.zip --clobber

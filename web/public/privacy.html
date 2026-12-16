@@ -29,16 +29,32 @@
 ••• menu. While it is off, JustDashboards sends nothing to justdostuff.eu.</p>
 
 <h2>What is stored</h2>
-<p>For each session you import or correct, the app uploads its session record:</p>
+<p>For each session you import or correct, the app uploads its session record. This part is always included
+when Sync2Stuff is on:</p>
 <ul>
-  <li>date, time zone, duration and place name (for example your gym's name);</li>
+  <li>date, time zone and duration;</li>
   <li>every attempt: start, climb time, grade, result, how it ended, landing impact and motion;</li>
-  <li>heart rate during the session, its average and maximum, aerobic and anaerobic estimates,
-      Body Battery and stress at the start and end;</li>
-  <li>the watch model, so the app can rebuild the Garmin activity file from the record.</li>
+  <li>the watch model, so the app can rebuild the Garmin activity file from the record. Never the watch's
+      serial number: it stays on your computer.</li>
 </ul>
-<p>Heart rate, Body Battery and stress are health data. They are stored only because you give explicit
-consent when you turn Sync2Stuff on (GDPR Article 9(2)(a)).</p>
+<p>Each of these has its own switch in Sync2Stuff, off until you turn it on, and is uploaded only while its
+switch is on:</p>
+<ul>
+  <li><strong>Heart rate:</strong> heart rate during the session, its average and maximum, recovery after each
+      try, calories and the aerobic and anaerobic estimates;</li>
+  <li><strong>Body Battery:</strong> at the start and end of the session;</li>
+  <li><strong>Stress:</strong> at the start and end of the session;</li>
+  <li><strong>Location:</strong> the GPS position of the session and the place name it gives (for example
+      your gym's name);</li>
+  <li><strong>Atmospheric Info:</strong> the weather (outside temperature and humidity) and the air pressure
+      during each try;</li>
+  <li><strong>Skin temperature:</strong> your wrist temperature during the session.</li>
+</ul>
+<p>Heart rate, Body Battery, stress and skin temperature are health data. Each is stored only with your explicit consent for it,
+given by turning its switch on (GDPR Article 9(2)(a)). Location and Atmospheric Info are stored on your consent too (Article 6(1)(a)),
+because they can show where you were.
+Switching one off deletes that data from every session already stored, at once; turning it on again uploads it
+only from your sessions on this computer, which the app sends again.</p>
 <p>With each upload the server also keeps a random sync ID, the hash of your app's secret key, the day you
 agreed to this policy and the day of your last sync. It does not store
 your name, email address, IP address or location.</p>
@@ -65,7 +81,7 @@ Copies in the hosting provider's backups expire on their own schedule after that
 <h2>Your rights</h2>
 <ul>
   <li><strong>Delete:</strong> turn Sync2Stuff off in the app and choose to delete your data. Everything is removed at once.</li>
-  <li><strong>Withdraw consent:</strong> turning Sync2Stuff off stops all uploads.</li>
+  <li><strong>Withdraw consent:</strong> switch off heart rate, Body Battery, stress, location, Atmospheric Info or skin temperature on its own, and that data is deleted from the server at once; turning Sync2Stuff off stops all uploads.</li>
   <li><strong>Access, copy, correct:</strong> your data is the session records already on your computer;
       corrections you make in the app are synced. You can also ask us by email.</li>
   <li><strong>Complain:</strong> to your data protection authority (in Romania, ANSPDCP).</li>

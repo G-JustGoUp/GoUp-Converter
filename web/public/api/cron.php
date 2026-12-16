@@ -8,6 +8,11 @@ require __DIR__ . '/lib.php';
 $c = jds_config();
 if (!$c) { fwrite(STDERR, "no config\n"); exit(1); }
 $db = jds_db($c);
+// safety net if a deploy couldn't run migrate.php
+$m = jds_migrate($db);
+foreach ($m['applied'] as $a) echo "applied database update $a\n";
+if ($m['failed']) { fwrite(STDERR, "database update {$m['failed']} failed: {$m['error']}\n"); }
+
 $q = $db->prepare('SELECT sync_id FROM users WHERE last_sync < DATE_SUB(CURDATE(), INTERVAL ? MONTH)');
 $q->execute([JDS_RETENTION_MONTHS]);
 $n = 0;
@@ -22,3 +27,4 @@ foreach (glob($c['data_dir'] . '/*/*/*.tmp') ?: [] as $t) {
     if (filemtime($t) < time() - 86400) unlink($t);
 }
 echo "deleted $n inactive user(s)\n";
+exit($m['failed'] ? 1 : 0);

@@ -11,11 +11,13 @@ import urllib.request
 
 ENDPOINT = "https://goup-collect.justgoup.workers.dev/share"
 FORMAT = "goup-share-1"
+SPORT = "boulder"          # the activity type; each sport's shares go to their own table on the receiver
 MAX_BYTES = 60000          # the receiver accepts up to 64 KB per share
 MAX_SESSIONS = 30
 
 FIELDS = [
     ("Share format", "Checks the data comes from GoUp Converter, so junk is ignored."),
+    ("Activity type (bouldering)", "Keeps each sport's data in its own table, so bouldering and later climbing or running never mix."),
     ("JustGoUp version", "Shows whether a new version stops more reliably than the last."),
     ("Watch family (e.g. fēnix 7)", "Lets each watch generation get stop settings that fit its sensor."),
     ("Recorded minutes (rounded)", "Compares sessions fairly, e.g. wrong stops per hour of climbing."),
@@ -63,13 +65,13 @@ def build(records, app_version):
         for one in sess:
             trial = chunk + [one]
             if chunk and (len(trial) > MAX_SESSIONS or
-                          len(json.dumps({"format": FORMAT, "app": ver, "watch": fam, "sessions": trial})) > MAX_BYTES):
-                shares.append({"format": FORMAT, "app": ver, "watch": fam, "sessions": chunk})
+                          len(json.dumps({"format": FORMAT, "sport": SPORT, "app": ver, "watch": fam, "sessions": trial})) > MAX_BYTES):
+                shares.append({"format": FORMAT, "sport": SPORT, "app": ver, "watch": fam, "sessions": chunk})
                 chunk = [one]
             else:
                 chunk = trial
         if chunk:
-            shares.append({"format": FORMAT, "app": ver, "watch": fam, "sessions": chunk})
+            shares.append({"format": FORMAT, "sport": SPORT, "app": ver, "watch": fam, "sessions": chunk})
     return shares
 
 

@@ -5,6 +5,12 @@ CREATE TABLE IF NOT EXISTS users (
   sync_id      CHAR(32)  NOT NULL PRIMARY KEY,   -- random, 128 bits, hex
   write_hash   CHAR(64)  NOT NULL,               -- SHA-256 of the write key (the key stays in the app)
   consent      VARCHAR(16) NOT NULL,             -- privacy policy version agreed to
+  heart_rate   TINYINT(1) NOT NULL DEFAULT 0,    -- Sync2Stuff toggles: 1 = the user shares this data
+  body_battery TINYINT(1) NOT NULL DEFAULT 0,
+  stress       TINYINT(1) NOT NULL DEFAULT 0,
+  location     TINYINT(1) NOT NULL DEFAULT 0,
+  atmospheric  TINYINT(1) NOT NULL DEFAULT 0,
+  skin_temp    TINYINT(1) NOT NULL DEFAULT 0,
   created      DATE      NOT NULL,
   last_sync    DATE      NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

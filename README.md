@@ -11,13 +11,13 @@ watch. The watch uploads it to Garmin Connect at its next sync.
 
 ## Download
 
-Version 0.3.4 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
+Version 0.3.6 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
 
 | Computer | Download |
 |---|---|
-| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.3.4-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.4/GoUp-Converter-0.3.4-mac-arm64.zip) |
-| Mac with Intel | [GoUp-Converter-0.3.4-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.4/GoUp-Converter-0.3.4-mac-intel.zip) |
-| Windows | [GoUp-Converter-0.3.4-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.4/GoUp-Converter-0.3.4-windows.zip) |
+| Mac with Apple silicon (M1 and newer) | [JustDashboards-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-mac-arm64.zip) |
+| Mac with Intel | [JustDashboards-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-mac-intel.zip) |
+| Windows | [JustDashboards-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-windows.zip) |
 
 Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is Apple silicon. Installing: see [Install](#install) below.
 
@@ -43,7 +43,7 @@ across sessions in the dashboard's **Projects**). Every change can be undone.
 on the computer); saved or not, the next import uses them, so the activity files have them too.
 
 JustDashboards is one window: the **dashboard**, with the import button (**Import from watch**, a box with
-an arrow pointing in), the share button (**Help make it better**) and a **•••** menu (**Edit sessions**, **Show activities folder**, **Export to CSV/JSON**, and **Update** when
+an arrow pointing in), the share button (**Help make it better**) and a **•••** menu (**Edit sessions**, **Show activities folder**, **Export to CSV/JSON**, **Sync2Stuff**, and **Update** when
 there is a new version) at the top. The dashboard shows every imported session, for the last month, 3 or 6 months, year,
 or all of it (the slider at the top), and updates by itself after an import. One scrolling page:
 - **Overview:** send rate, your level and tries per send, each with its trend, your level as a line, and
@@ -72,11 +72,19 @@ or all of it (the slider at the top), and updates by itself after an import. One
 grade, result, climb time, landing impact, heart rate) and a JSON file (sessions with their attempts),
 for spreadsheets or your own analysis. Each export has only new sessions, so nothing appears twice. From the terminal: `python -m goupconverter --export`.
 
+## Sync2Stuff (optional, from 0.3.6)
+
+**••• › Sync2Stuff** backs up every imported or corrected session to [justdostuff.eu](https://justdostuff.eu), where
+**Open my backup on the web** shows it. Off until you turn it on. Always included: date, times, every try and the
+watch model (never its serial number). Heart rate, Body Battery, stress, location, Atmospheric Info (weather and air
+pressure) and skin temperature each have their own switch, off by default; switching one off deletes it online at
+once. **Delete my data from justdostuff.eu** removes everything. Details: [privacy policy](https://justdostuff.eu/privacy.html).
+
 ## Help make it better (optional)
 
 **Help make it better** shares anonymised session data to improve JustGoUp's landing detection (false stops, missed landings). It only sends
 when you click it, look at the data and press **Send**. The window lists every field with the reason for it,
-and shows exactly what would be sent. Sent: the share format, JustGoUp version, watch family (e.g. fēnix 7),
+and shows exactly what would be sent. Sent: the share format, the activity type (bouldering), JustGoUp version, watch family (e.g. fēnix 7),
 and per session the recorded minutes, each attempt's timing, how it ended, landing impact, result, boulder
 number and motion summary, and the event log (auto-stops, false stops, caught impacts, your Sent/Fell choices,
 "grade changed", pauses). **What we DO NOT collect:** dates, times and time zone; gym, place and position; the watch's serial

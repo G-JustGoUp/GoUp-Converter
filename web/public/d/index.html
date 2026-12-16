@@ -20,6 +20,9 @@
   .row { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
   .row:first-child { border-top: 0; }
   .row a { color: inherit; }
+  .tabs { display: flex; gap: 6px; margin-top: 20px; border-bottom: 1px solid var(--line); }
+  .tab { border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 14px; color: var(--muted); }
+  .tab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--fg); font-weight: 600; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -37,6 +40,7 @@
 
   <section id="in" hidden>
     <h1>My sessions</h1>
+    <div class="tabs" id="tabs" role="tablist"></div>
     <p class="muted" id="count"></p>
     <div class="card" id="list"></div>
     <p class="muted">Dashboards arrive here with JustDashboards 0.4.0.</p>
@@ -50,21 +54,37 @@
   function api(path, opts) {
     return fetch("/api/" + path, Object.assign({ credentials: "same-origin", headers: { "Content-Type": "application/json" } }, opts || {}));
   }
+  var current = null;
+  function draw(rows, tab) {
+    Array.prototype.forEach.call($("tabs").children, function (b) { b.setAttribute("aria-selected", b.textContent === SPORT[tab] ? "true" : "false"); });
+    var mine = rows.filter(function (s) { return s.sport === tab; });
+    $("count").textContent = rows.length ? mine.length + (mine.length === 1 ? " session" : " sessions") + " backed up" : "No sessions backed up yet.";
+    $("list").innerHTML = "";
+    mine.forEach(function (s) {
+      var row = document.createElement("div"); row.className = "row";
+      var left = document.createElement("span"); left.textContent = s.date;
+      var a = document.createElement("a"); a.textContent = "Download"; a.href = "/api/me/sessions/" + s.sport + "/" + s.session_id;
+      a.download = s.sport + "-" + s.date + "-" + s.session_id + ".json";
+      row.appendChild(left); row.appendChild(a); $("list").appendChild(row);
+    });
+    $("list").hidden = !mine.length;
+  }
   function load() {
     return api("me/sessions").then(function (r) {
       if (r.status === 401) { show("out"); return; }
       return r.json().then(function (rows) {
         $("signout").hidden = false;
-        $("count").textContent = rows.length + (rows.length === 1 ? " session" : " sessions") + " backed up";
-        $("list").innerHTML = "";
-        rows.forEach(function (s) {
-          var row = document.createElement("div"); row.className = "row";
-          var left = document.createElement("span"); left.textContent = s.date + " · " + (SPORT[s.sport] || s.sport);
-          var a = document.createElement("a"); a.textContent = "Download"; a.href = "/api/me/sessions/" + s.sport + "/" + s.session_id;
-          a.download = s.sport + "-" + s.date + "-" + s.session_id + ".json";
-          row.appendChild(left); row.appendChild(a); $("list").appendChild(row);
+        var sports = Object.keys(SPORT).filter(function (k) { return rows.some(function (s) { return s.sport === k; }); });
+        var tab = sports.indexOf(current) >= 0 ? current : sports[0];
+        $("tabs").innerHTML = "";
+        sports.forEach(function (k) {                     // one tab per sport with data
+          var b = document.createElement("button"); b.className = "tab"; b.setAttribute("role", "tab");
+          b.textContent = SPORT[k]; b.setAttribute("aria-selected", k === tab ? "true" : "false");
+          b.onclick = function () { current = k; draw(rows, k); };
+          $("tabs").appendChild(b);
         });
-        $("list").hidden = !rows.length;
+        $("tabs").hidden = sports.length < 2;            // tabs only when there is more than one sport
+        draw(rows, tab);
         show("in");
       });
     });

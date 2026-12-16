@@ -11,7 +11,8 @@ MariaDB (cPanel). Design: [JustDashboards web sync on justdostuff.eu](https://cl
 | `public/api/cron.php` | Daily cleanup: deletes data 12 months after its last sync |
 | `public/privacy.html` | The privacy policy the app links to |
 | `schema.sql` | The database tables, run once |
-| `migrations/` | Changes to a database made from an older `schema.sql`, run once each in order |
+| `public/api/migrations/` | Database updates, applied automatically in name order (never served) |
+| `public/api/migrate.php` | Applies the database updates not yet run; CLI only |
 | `public/d/` | The personal page: `justdostuff.eu/d/#<one-time code>` from JustDashboards |
 | `config.example.php` | Template for `~/jds-config.php` (database password; never in git) |
 | `../.cpanel.yml` | What cPanel runs on deploy |
@@ -41,8 +42,12 @@ files) sit outside it and are never served directly.
 
 ## Database changes
 
-A database created before one-time sign-in links needs `migrations/001-signin.sql` (phpMyAdmin › SQL, once).
-`/api/health.php` says `"ready": true` only when all five tables exist.
+Automatic. After every deploy, `.cpanel.yml` runs `api/migrate.php`, which applies each new file in
+`public/api/migrations/` once, in name order, with the login in `~/jds-config.php`, and records it in the
+`schema_migrations` table. `cron.php` runs the same check as a safety net. Write each new file so it is safe to
+run twice (`IF EXISTS` / `IF NOT EXISTS`): MariaDB can't roll back table changes, so a failed file is retried
+from the top. `/api/health.php` lists `db_updates_pending`, shows `db_update_failed` with the error, and says
+`"ready": true` only when none are pending.
 
 ## Deploy a new version
 

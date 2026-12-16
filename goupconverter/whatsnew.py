@@ -1,0 +1,44 @@
+"""What's new, and why: shown once after the app updates to a version listed in NOTES.
+
+Add the new version's entry here when bumping __version__. Each item: (what changed, why).
+A fresh install shows nothing (there's nothing it was updated from); a version without notes
+shows nothing either.
+"""
+import os
+from pathlib import Path
+
+NOTES = {
+    "0.3.6": [
+        ("Sync2Stuff (••• menu): back up your sessions to justdostuff.eu, and see them on the web.",
+         "So your sessions are safe even if this computer isn't. It's off until you turn it on."),
+        ("Separate switches for heart rate, Body Battery, stress, location, Atmospheric Info and skin temperature.",
+         "So you decide about each kind of personal data on its own; switching one off deletes it online at once."),
+        ("The watch's serial number is never uploaded.",
+         "Nothing needs it, so it stays on your computer."),
+    ],
+    "0.3.5": [
+        ("Help make it better now says which activity each share is from (bouldering for now).",
+         "So climbing and running shares can go to their own tables later, without mixing with bouldering."),
+        ("This window: what's new in each version, and why.",
+         "So you know what changed after an update, without reading the release page."),
+    ],
+}
+
+SEEN = "seen-version.txt"
+
+
+def pending(state, version):
+    """The notes to show now, or None. Records the version, so they show only once."""
+    state = Path(state)
+    if os.environ.get("GOUP_WHATSNEW") in NOTES:          # previews and tests: show these notes now
+        v = os.environ["GOUP_WHATSNEW"]
+        return {"version": v, "items": [list(i) for i in NOTES[v]]}
+    f = state / SEEN
+    seen = f.read_text().strip() if f.exists() else None
+    if seen == version:
+        return None
+    fresh = seen is None and not (state / "imported.json").exists()   # first start of a new install
+    f.write_text(version)
+    if fresh or version not in NOTES:
+        return None
+    return {"version": version, "items": [list(i) for i in NOTES[version]]}

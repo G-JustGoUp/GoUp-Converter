@@ -336,8 +336,8 @@ def hr_row(s, top):
     """One session's heart rate: average and max, on the wall and between climbs, the drop
     in the 60 s after a try, minutes per zone (1-5) for a max of top; None without data."""
     hr = s["hr"]
-    if not any(hr) and not s["avg_hr"]:
-        return None
+    if not any(hr) and not s["avg_hr"] and s["bb_start"] is None and s["bb_end"] is None:
+        return None                     # nothing to show (or heart rate and Body Battery are switched off)
     wall = set()
     for a in s["attempts"]:
         wall.update(range(a["start"], a["start"] + max(1, a["climb_ms"] // 1000)))

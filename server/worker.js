@@ -6,6 +6,11 @@
 // through this Worker: only the owner, in the Cloudflare dashboard.
 const MAX_BYTES = 65536;
 
+// Each activity type has its own table. Shares without "sport" come from apps before
+// JustDashboards 0.3.5, which only shared bouldering. A new sport gets its table (schema.sql)
+// and a line here once its share format exists.
+const TABLES = { boulder: "shares" };
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -29,17 +34,22 @@ export default {
     } catch {
       return new Response("not JSON\n", { status: 400 });
     }
+    const sport = data && typeof data === "object" && data.sport !== undefined ? data.sport : "boulder";
+    const table = Object.hasOwn(TABLES, sport) ? TABLES[sport] : null;
+    if (!table) {
+      return new Response("this activity type isn't collected yet\n", { status: 422 });
+    }
     if (!valid(data)) {
       return new Response("not GoUp share data\n", { status: 422 });
     }
     await env.DB.prepare(
-      "INSERT INTO shares (received, app, watch, sessions, body) VALUES (?1, ?2, ?3, ?4, ?5)"
+      `INSERT INTO ${table} (received, app, watch, sessions, body) VALUES (?1, ?2, ?3, ?4, ?5)`
     ).bind(new Date().toISOString().slice(0, 10), data.app, data.watch, data.sessions.length, text).run();
     return new Response("thank you\n", { status: 201 });
   },
 };
 
-// The shape GoUp Converter sends: {"format": "goup-share-1", "app": "1.0.4",
+// The shape GoUp Converter sends: {"format": "goup-share-1", "sport": "boulder", "app": "1.0.4",
 // "watch": "fenix7pro", "sessions": [{"attempts": [...], "events": [...]}, ...]}
 function valid(d) {
   return d !== null && typeof d === "object"

@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, core, edits, export, progress, sessions, share, updater
+from . import __version__, core, edits, export, progress, sessions, share, sync2stuff, syncrecord, updater, whatsnew
 
 
 def grade_names(line, circuits):
@@ -39,6 +39,8 @@ class Api:
         self._ed = {"found": [], "circuits": [], "status": "", "loading": False, "local": False}
         threading.Thread(target=self._watch_usb, daemon=True).start()
         threading.Thread(target=self._check_update, daemon=True).start()
+        self._sync = {"running": False, "error": None}
+        self._sync_later()                    # catch up on anything not backed up yet
         updater.clean_old()
 
     # ---- background --------------------------------------------------------------------
@@ -53,6 +55,30 @@ class Api:
             self._update_info = updater.check()
         except Exception:
             pass                             # offline or GitHub unreachable: try next start
+
+    def _sync_later(self):
+        """Sync2Stuff in the background (network only, never the watch); does nothing while it's off.
+        Asked while a sync runs, that sync goes round once more, so nothing new is missed."""
+        if not sync2stuff.settings()["on"]:
+            return
+        with self._lock:
+            self._sync["again"] = True
+            if self._sync["running"]:
+                return
+            self._sync["running"] = True
+
+        def go():
+            while True:
+                with self._lock:
+                    if not self._sync.pop("again", False):
+                        self._sync["running"] = False
+                        return
+                try:
+                    sync2stuff.sync()
+                    self._sync["error"] = None
+                except Exception as e:
+                    self._sync["error"] = str(e)
+        threading.Thread(target=go, daemon=True).start()
 
     def _busy(self):
         return bool(self._job and not self._job["done"])
@@ -69,6 +95,8 @@ class Api:
         def go():
             try:
                 work(lambda text: job["lines"].append(str(text)))
+                if kind in ("import", "save"):
+                    self._sync_later()        # Sync2Stuff: back up what was imported or corrected
             except Exception as e:
                 job["error"] = str(e)
                 job["lines"].append(f"Problem: {e}")
@@ -83,7 +111,11 @@ class Api:
         job = dict(j, lines=j["lines"][int(since):], total=len(j["lines"])) if j else None
         return {"watch": self._attached, "busy": self._busy(), "job": job, "stamp": self.stamp(),
                 "update": self._update_info and self._update_info["version"], "version": __version__,
-                "edit": {"status": self._ed["status"], "loading": self._ed["loading"]}}
+                "edit": {"status": self._ed["status"], "loading": self._ed["loading"]},
+                "sync": {"running": self._sync["running"], "error": self._sync["error"]}}
+
+    def whats_new(self):
+        return whatsnew.pending(core.data_dir(), __version__)
 
     def stamp(self):
         """Changes whenever sessions are imported or corrected."""
@@ -170,6 +202,7 @@ class Api:
         if not changed:
             self._ed["status"] = "Nothing to save."
             return ""
+        self._sync_later()
         if not core.watch_attached():
             for line, circuits in changed:
                 core.rebuild_activity(line, circuits)
@@ -364,6 +397,59 @@ class Api:
             return f"Sending failed: {e}. Nothing is marked as shared; try again later."
         core.mark_shared([r["id"] for r in records])
         return ""
+
+    # ---- Sync2Stuff ---------------------------------------------------------------------
+    TOGGLE_TEXT = {
+        "heart_rate": "During the session, average and maximum, recovery after each try, calories.",
+        "body_battery": "At the start and end of the session.",
+        "stress": "At the start and end of the session.",
+        "location": "GPS position, and the gym or place name it gives.",
+        "atmospheric": "Weather (outside temperature, humidity) and the air pressure during each try.",
+        "skin_temp": "Your wrist temperature during the session.",
+    }
+
+    def sync_info(self):
+        s = sync2stuff.settings()
+        return {"on": s["on"], "account": bool(s.get("sync_id")), "last": s.get("last"), "count": s.get("count"),
+                "error": self._sync["error"] or s.get("error"), "running": self._sync["running"],
+                "toggles": [{"key": k, "name": n, "text": self.TOGGLE_TEXT[k], "on": s["share"][k]}
+                            for k, n in syncrecord.TOGGLES.items()]}
+
+    def _sync_do(self, f, *args):
+        try:
+            f(*args)
+        except sync2stuff.SyncError as e:
+            return f"{str(e)[:1].upper()}{str(e)[1:]}. Nothing changed; try again later."
+        self._sync_later()
+        return ""
+
+    def sync_turn_on(self, share):
+        return self._sync_do(sync2stuff.turn_on, share)
+
+    def sync_set(self, share):
+        return self._sync_do(sync2stuff.set_share, share)
+
+    def sync_turn_off(self):
+        sync2stuff.turn_off()
+        return ""
+
+    def sync_delete(self):
+        return self._sync_do(sync2stuff.delete_all)
+
+    def sync_now(self):
+        self._sync_later()
+
+    def sync_open_web(self):
+        import webbrowser
+        try:
+            webbrowser.open(sync2stuff.login_url())
+        except sync2stuff.SyncError as e:
+            return f"{str(e)[:1].upper()}{str(e)[1:]}."
+        return ""
+
+    def open_privacy(self):
+        import webbrowser
+        webbrowser.open(sync2stuff.SITE + "/privacy.html")
 
     # ---- updates -----------------------------------------------------------------------
     def update_question(self):

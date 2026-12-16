@@ -240,6 +240,7 @@ def test_share_holds_only_approved_fields():
     shares = share.build([{"session": s, "family": "fēnix 7"}], "x")
     text = json.dumps(shares, ensure_ascii=False)
     assert len(shares) == 1 and shares[0]["watch"] == "fēnix 7" and shares[0]["app"] == "1.0.4"
+    assert shares[0]["sport"] == "boulder"                      # the receiver files it in the bouldering table
     sess = shares[0]["sessions"][0]
     assert set(sess) == {"minutes", "attempts", "events"} and sess["minutes"] == 62
     assert sess["attempts"][0] == [10, 25.0, "landing", 5.2, "fell", 0, "7~2l4~41"]
@@ -254,6 +255,66 @@ def test_watch_family():
     assert share.family("fenix 8 - 47mm, AMOLED") == "fēnix 8"
     assert share.family("Forerunner 645 Music") == "Forerunner 645"
     assert share.family("tactix 7") == "tactix" and share.family("") == "other"
+
+
+def test_sync_record_follows_the_toggles():
+    from goupconverter import syncrecord
+    s = mi.parse_line(SHARE_LINE)
+    ident = ("garmin", "fenix7", 3412345678)
+    off = syncrecord.build(s, ident, {})
+    assert off["date"] and off["tries"] and off["watch"] == {"manufacturer": "garmin", "product": "fenix7"}
+    assert not set(syncrecord.TOGGLES) & set(off)                  # everything optional is off by default
+    assert "3412345678" not in json.dumps(off)
+    on = syncrecord.build(s, ident, dict.fromkeys(syncrecord.TOGGLES, True))
+    assert set(syncrecord.TOGGLES) <= set(on) and "3412345678" not in json.dumps(on)
+    assert on["location"]["place"] == "Boulderhaus Darmstadt" and on["body_battery"] == {"start": 60, "end": 55}
+    assert "pressure" not in json.dumps(off["tries"]) and "hrr" not in json.dumps(off["tries"])
+
+
+def test_sync2stuff_uploads_only_what_changed():
+    import hashlib
+    from unittest import mock
+    from goupconverter import sync2stuff
+    tmp_path = Path(tempfile.mkdtemp())
+    (tmp_path / "sessions").mkdir()
+    (tmp_path / "sessions" / "6b101ec7.json").write_text(json.dumps({"line": SHARE_LINE, "family": "fenix"}))
+    server, calls = {}, []
+
+    def fake(method, path, s=None, body=None):
+        calls.append((method, path))
+        if path == "/api/sessions":
+            return [{"sport": "boulder", "session_id": k, "sha256": hashlib.sha256(v).hexdigest()} for k, v in server.items()]
+        if method == "PUT" and path.startswith("/api/sessions/"):
+            server[path.rsplit("/", 1)[1]] = body
+        return {}
+    patch = mock.patch.object(sync2stuff, "_call", fake)
+    patch.start()
+    assert sync2stuff.sync(tmp_path) == 0 and not calls               # off: nothing leaves the computer
+    sync2stuff.turn_on({"location": True}, tmp_path)
+    assert calls[0][1] == "/api/register" and sync2stuff.settings(tmp_path)["on"]
+    assert sync2stuff.sync(tmp_path) == 1 and sync2stuff.sync(tmp_path) == 0
+    rec = json.loads(server["6b101ec7"])
+    assert rec["location"] == {"place": "Boulderhaus Darmstadt"} and "heart_rate" not in rec
+    sync2stuff.set_share({"location": True, "heart_rate": True}, tmp_path)
+    assert sync2stuff.sync(tmp_path) == 1                                 # heart rate added: uploaded again
+    sync2stuff.delete_all(tmp_path)
+    after = sync2stuff.settings(tmp_path)
+    assert calls[-1] == ("DELETE", "/api/account") and "sync_id" not in after
+    assert not after["on"] and not any(after["share"].values())          # deleting turns every switch off
+    patch.stop()
+
+
+def test_whats_new_shows_once_after_an_update():
+    from goupconverter import whatsnew
+    v = next(iter(whatsnew.NOTES))
+    with tempfile.TemporaryDirectory() as d:
+        assert whatsnew.pending(d, v) is None                   # fresh install: nothing was updated
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "imported.json").write_text("[]")            # an earlier version was used here
+        w = whatsnew.pending(d, v)
+        assert w["version"] == v and all(len(i) == 2 for i in w["items"])
+        assert whatsnew.pending(d, v) is None                   # only once
+        assert whatsnew.pending(d, "99.0.0") is None            # a version without notes shows nothing
 
 
 def test_unshared_and_marking():
@@ -537,7 +598,10 @@ def test_progress_dashboards():
     r = progress.hr_row(hr_s, 200)                                          # zones from 200 bpm
     assert r["zones"] == [1, 0, 1, 0, 0] and r["max"] == 175 and r["recovery"] == 20
     assert r["wall"] == 158 and r["rest"] == 100 and r["bb"] == (60, 40)
-    assert progress.hr_row(dict(hr_s, hr=[], avg_hr=None), 200) is None
+    # heart rate off in Sync2Stuff: Body Battery alone still gets a row, with no heart-rate numbers
+    bb_only = progress.hr_row(dict(hr_s, hr=[], avg_hr=None), 200)
+    assert bb_only["avg"] is None and bb_only["bb"] == (60, 40)
+    assert progress.hr_row(dict(hr_s, hr=[], avg_hr=None, bb_start=None, bb_end=None), 200) is None
     assert progress.trend_windows(all_s, None, today) == (37, 36)          # 73 days: newer half, older half
     r = {label: (value, d) for label, value, d in progress.records(all_s)}
     assert r["Hardest send"] == ("6C", datetime.date(2026, 3, 2)) and r["Hardest flash"][0] == "6B"

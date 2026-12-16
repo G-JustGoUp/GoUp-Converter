@@ -8,6 +8,17 @@ const JDS_POLICY_VERSIONS = ['2026-12-16'];
 const JDS_CODE_SECONDS = 120;           // a one-time code from the app works this long
 const JDS_SESSION_DAYS = 7;             // a web sign-in lasts this long
 const JDS_COOKIE = 'jds_session';
+// Data the user shares only with its own toggle in Sync2Stuff. In a session record each is one
+// top-level key, so whatever is off is never stored, and switching it off deletes it everywhere.
+//   heart_rate:   heart-rate series, average and max, recovery after tries, calories, aerobic/anaerobic estimates
+//   body_battery: Body Battery at the start and end
+//   stress:       stress at the start and end
+//   location:     GPS position (and the place name it gives)
+//   atmospheric:  Atmospheric Info: weather (outside temperature, humidity) and air pressure per try
+//   skin_temp:    skin (wrist) temperature
+const JDS_CATEGORIES = ['heart_rate', 'body_battery', 'stress', 'location', 'atmospheric', 'skin_temp'];
+// Never stored, whatever the toggles: the watch's serial number (record key watch.serial).
+const JDS_NEVER = [['watch', 'serial']];
 
 function jds_config(): ?array {
     $f = dirname(__DIR__, 2) . '/jds-config.php';   // public_html/api -> home folder
@@ -54,4 +65,120 @@ function jds_delete_user(PDO $db, string $dataDir, string $syncId, string $reaso
 function jds_cookie(string $value, int $seconds): void {
     setcookie(JDS_COOKIE, $value, ['expires' => $seconds > 0 ? time() + $seconds : 1, 'path' => '/api/',
         'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']);
+}
+
+// The user's toggles as [category => bool].
+function jds_flags(PDO $db, string $syncId): array {
+    $q = $db->prepare('SELECT ' . implode(', ', JDS_CATEGORIES) . ' FROM users WHERE sync_id = ?');
+    $q->execute([$syncId]);
+    $row = $q->fetch() ?: [];
+    $out = [];
+    foreach (JDS_CATEGORIES as $k) $out[$k] = !empty($row[$k]);
+    return $out;
+}
+
+// Removes every category that is off from a decoded session record; returns how many it removed.
+function jds_strip(array &$rec, array $flags): int {
+    $n = 0;
+    foreach (JDS_CATEGORIES as $k) {
+        if (empty($flags[$k]) && array_key_exists($k, $rec)) { unset($rec[$k]); $n++; }
+    }
+    foreach (JDS_NEVER as [$a, $b]) {
+        if (is_array($rec[$a] ?? null) && array_key_exists($b, $rec[$a])) { unset($rec[$a][$b]); $n++; }
+    }
+    return $n;
+}
+
+// Applies the toggles to every stored record of a user (after one was switched off).
+function jds_strip_all(PDO $db, string $dataDir, string $syncId, array $flags): int {
+    $q = $db->prepare('SELECT sport, session_id FROM files WHERE sync_id = ?');
+    $q->execute([$syncId]);
+    $up = $db->prepare('UPDATE files SET size = ?, sha256 = ? WHERE sync_id = ? AND sport = ? AND session_id = ?');
+    $changed = 0;
+    foreach ($q->fetchAll() as $f) {
+        $file = "$dataDir/$syncId/{$f['sport']}/{$f['session_id']}.json";
+        $rec = is_file($file) ? json_decode(file_get_contents($file), true) : null;
+        if (!is_array($rec) || !jds_strip($rec, $flags)) continue;
+        $body = json_encode($rec, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+        file_put_contents("$file.tmp", $body);
+        rename("$file.tmp", $file);
+        $up->execute([strlen($body), hash('sha256', $body), $syncId, $f['sport'], $f['session_id']]);
+        $changed++;
+    }
+    return $changed;
+}
+
+// Toggles from a request body: {"heart_rate": true, ...}; anything missing or not true is off.
+function jds_flags_from(array $b): array {
+    $out = [];
+    foreach (JDS_CATEGORIES as $k) $out[$k] = ($b[$k] ?? false) === true;
+    return $out;
+}
+
+// ---- database updates (migrations/*.sql), see migrate.php ----
+function jds_migration_files(): array {
+    $f = glob(__DIR__ . '/migrations/*.sql') ?: [];
+    sort($f, SORT_STRING);
+    return $f;
+}
+
+function jds_migration_table(PDO $db): void {
+    $db->exec("CREATE TABLE IF NOT EXISTS schema_migrations (
+        name     VARCHAR(100) NOT NULL PRIMARY KEY,
+        applied  DATETIME     NULL,
+        error    TEXT         NULL,
+        tried    DATETIME     NOT NULL
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+// What health.php shows: updates not yet applied, and the last error if one failed.
+function jds_migration_status(PDO $db): array {
+    jds_migration_table($db);
+    $done = $db->query('SELECT name, applied, error FROM schema_migrations')->fetchAll(PDO::FETCH_UNIQUE);
+    $pending = []; $failed = null;
+    foreach (jds_migration_files() as $f) {
+        $n = basename($f, '.sql');
+        $row = $done[$n] ?? null;
+        if ($row && $row['applied']) continue;
+        $pending[] = $n;
+        if ($row && $row['error'] && !$failed) $failed = ['name' => $n, 'error' => $row['error']];
+    }
+    return ['pending' => $pending, 'failed' => $failed];
+}
+
+// Splits a file on semicolons at line ends; strips -- comments. Enough for our own files.
+function jds_sql_statements(string $sql): array {
+    $sql = preg_replace('/^\s*--.*$/m', '', $sql);
+    return array_values(array_filter(array_map('trim', preg_split('/;\s*$/m', $sql)), 'strlen'));
+}
+
+function jds_migrate(PDO $db): array {
+    jds_migration_table($db);
+    $out = ['applied' => [], 'failed' => null, 'error' => null];
+    // deploy and cron could start together: only one runs
+    if (!$db->query("SELECT GET_LOCK('jds_migrate', 30)")->fetchColumn()) {
+        $out['failed'] = '(lock)'; $out['error'] = 'another update run is busy';
+        return $out;
+    }
+    try {
+        $done = $db->query('SELECT name FROM schema_migrations WHERE applied IS NOT NULL')->fetchAll(PDO::FETCH_COLUMN);
+        $mark = $db->prepare('INSERT INTO schema_migrations (name, applied, error, tried) VALUES (?, ?, ?, NOW())
+                              ON DUPLICATE KEY UPDATE applied = VALUES(applied), error = VALUES(error), tried = NOW()');
+        foreach (jds_migration_files() as $f) {
+            $n = basename($f, '.sql');
+            if (in_array($n, $done, true)) continue;
+            try {
+                foreach (jds_sql_statements(file_get_contents($f)) as $s) $db->exec($s);
+                $mark->execute([$n, date('Y-m-d H:i:s'), null]);
+                $out['applied'][] = $n;
+            } catch (Throwable $e) {
+                $mark->execute([$n, null, substr($e->getMessage(), 0, 1000)]);
+                $out['failed'] = $n; $out['error'] = $e->getMessage();
+                break;              // later files may depend on this one
+            }
+        }
+    } finally {
+        $db->query("SELECT RELEASE_LOCK('jds_migrate')");
+    }
+    return $out;
 }
