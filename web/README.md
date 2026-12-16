@@ -17,7 +17,7 @@ files) sit outside it and are never served directly.
 ## First setup (once)
 
 1. **cPanel › Git Version Control › Create.** Clone URL `https://github.com/G-JustGoUp/GoUp-Converter.git`,
-   repository path `repositories/GoUp-Converter`, name `GoUp-Converter`.
+   repository path `repositories/GoUp-Converter`, name `JustDashboards`.
 2. **cPanel › phpMyAdmin**, select the database, **SQL** tab: paste `schema.sql` and run it.
 3. **cPanel › File Manager**, in your home folder (the one that holds `public_html`, not inside it):
    1. create a folder `jds-data`;
