@@ -447,6 +447,10 @@ class Api:
             return f"{str(e)[:1].upper()}{str(e)[1:]}."
         return ""
 
+    def send_idea(self):
+        import webbrowser
+        webbrowser.open(f"mailto:ideas@justdostuff.eu?subject=JustDashboards%20{__version__}%20idea")
+
     def open_privacy(self):
         import webbrowser
         webbrowser.open(sync2stuff.SITE + "/privacy.html")
