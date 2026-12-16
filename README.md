@@ -15,9 +15,9 @@ Version 0.3.6 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Conve
 
 | Computer | Download |
 |---|---|
-| Mac with Apple silicon (M1 and newer) | [GoUp-Converter-0.3.6-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.6/GoUp-Converter-0.3.6-mac-arm64.zip) |
-| Mac with Intel | [GoUp-Converter-0.3.6-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.6/GoUp-Converter-0.3.6-mac-intel.zip) |
-| Windows | [GoUp-Converter-0.3.6-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/download/v0.3.6/GoUp-Converter-0.3.6-windows.zip) |
+| Mac with Apple silicon (M1 and newer) | [JustDashboards-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-mac-arm64.zip) |
+| Mac with Intel | [JustDashboards-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-mac-intel.zip) |
+| Windows | [JustDashboards-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-windows.zip) |
 
 Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is Apple silicon. Installing: see [Install](#install) below.
 

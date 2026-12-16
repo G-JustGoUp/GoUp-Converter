@@ -80,9 +80,9 @@
       <span id="dl-version" class="muted"></span>
     </div>
     <p id="dl-others" class="others"><span class="muted">Other downloads:</span>
-      <a data-asset="mac-arm64" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest">Mac with Apple silicon</a> ·
-      <a data-asset="mac-intel" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest">Mac with Intel</a> ·
-      <a data-asset="windows" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest">Windows</a>
+      <a data-asset="mac-arm64" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-mac-arm64.zip">Mac with Apple silicon</a> ·
+      <a data-asset="mac-intel" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-mac-intel.zip">Mac with Intel</a> ·
+      <a data-asset="windows" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-windows.zip">Windows</a>
     </p>
   </section>
 
@@ -106,6 +106,7 @@
       if (ext && /Intel/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))) os = "mac-intel";
     } catch (e) {}
   }
+  var LATEST = "https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/";
   var names = { "mac-arm64": "Mac with Apple silicon", "mac-intel": "Mac with Intel", "windows": "Windows" };
   var main = document.getElementById("dl-main"), links = document.querySelectorAll("#dl-others a[data-asset]");
   function show(urls, version) {
@@ -128,7 +129,11 @@
       });
       show(urls, rel.tag_name);
     })
-    .catch(function () { if (os) main.textContent = "Download for " + names[os]; });
+    .catch(function () {                       // GitHub's API unreachable: the fixed latest-release links
+      var urls = {};
+      Object.keys(names).forEach(function (k) { urls[k] = LATEST + "JustDashboards-" + k + ".zip"; });
+      show(urls);
+    });
 })();
 </script>
 </body>
