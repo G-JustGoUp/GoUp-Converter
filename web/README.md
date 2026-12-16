@@ -1,0 +1,34 @@
+# justdostuff.eu
+
+The website and, from JustDashboards 0.3.6, the opt-in sync API. Runs on shared hosting with PHP 8 and
+MariaDB (cPanel). Design: [JustDashboards web sync on justdostuff.eu](https://claude.ai/artifact/3yBMVhHbNYsm9LK84mQ2qF).
+
+| Path | What |
+|---|---|
+| `public/` | Copied into `public_html` on deploy: the landing page, `.htaccess`, `api/` |
+| `public/api/health.php` | Setup check: PHP, config, database, data folder |
+| `schema.sql` | The database tables, run once |
+| `config.example.php` | Template for `~/jds-config.php` (database password; never in git) |
+| `../.cpanel.yml` | What cPanel runs on deploy |
+
+On the host, only `public_html` is replaced by a deploy. `~/jds-config.php` and `~/jds-data/` (the synced
+files) sit outside it and are never served directly.
+
+## First setup (once)
+
+1. **cPanel › Git Version Control › Create.** Clone URL `https://github.com/G-JustGoUp/GoUp-Converter.git`,
+   repository path `repositories/GoUp-Converter`, name `JustDashboards`.
+2. **cPanel › phpMyAdmin**, select the database, **SQL** tab: paste `schema.sql` and run it.
+3. **cPanel › File Manager**, in your home folder (the one that holds `public_html`, not inside it):
+   1. create a folder `jds-data`;
+   2. create a file `jds-config.php`, paste `config.example.php` into it and fill in the database name, user and
+      password from **MySQL Databases**. Set its permissions to 600.
+4. Deploy (below), then open <https://justdostuff.eu/api/health.php>. Every line should say `true` and the
+   last one `"ready": true`.
+5. Test that JSON uploads get past the host's filter:
+   `curl -X POST -d '{"test":[1,2,3]}' https://justdostuff.eu/api/health.php` should answer `"valid_json": true`.
+   A 403 or 406 means ModSecurity blocked it: ask the host to allow POST to `/api/`.
+
+## Deploy a new version
+
+**cPanel › Git Version Control › Manage › Pull or Deploy:** **Update from Remote**, then **Deploy HEAD Commit**.

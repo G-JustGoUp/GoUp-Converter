@@ -1,0 +1,8 @@
+# cPanel Git Version Control: "Deploy HEAD Commit" runs these tasks.
+# Copies the justdostuff.eu site (web/public) into public_html.
+# Nothing outside public_html is touched: jds-config.php and jds-data/ stay as they are.
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/justdost/public_html/
+    - /bin/cp -R web/public/. $DEPLOYPATH
