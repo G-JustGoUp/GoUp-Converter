@@ -43,7 +43,7 @@ across sessions in the dashboard's **Projects**). Every change can be undone.
 on the computer); saved or not, the next import uses them, so the activity files have them too.
 
 JustDashboards is one window: the **dashboard**, with the import button (**Import from watch**, a box with
-an arrow pointing in), the share button (**Help make it better**) and a **•••** menu (**Edit sessions**, **Show activities folder**, **Export to CSV/JSON**, **Sync2Stuff**, **Send an idea**, and **Update** when
+an arrow pointing in), the share button (**Help make it better**) and a **•••** menu (**Edit sessions**, **Show activities folder**, **Export to CSV/JSON**, **Send an idea**, and **Update** when
 there is a new version) at the top. The dashboard shows every imported session, for the last month, 3 or 6 months, year,
 or all of it (the slider at the top), and updates by itself after an import. One scrolling page:
 - **Overview:** send rate, your level and tries per send, each with its trend, your level as a line, and
@@ -74,7 +74,7 @@ for spreadsheets or your own analysis. Each export has only new sessions, so not
 
 ## Sync2Stuff (optional, from 0.3.6)
 
-**••• › Sync2Stuff** backs up every imported or corrected session to [justdostuff.eu](https://justdostuff.eu), where
+**Sync2Stuff** (the button at the top of the dashboard, next to the watch status) backs up every imported or corrected session to [justdostuff.eu](https://justdostuff.eu), where
 **Open my backup on the web** shows it. Off until you turn it on. Always included: date, times, every try and the
 watch model (never its serial number). Heart rate, Body Battery, stress, location, Atmospheric Info (weather and air
 pressure) and skin temperature each have their own switch, off by default; switching one off deletes it online at

@@ -1,6 +1,6 @@
 """Sync2Stuff: an opt-in backup of the imported sessions to justdostuff.eu (from 0.3.6).
 
-Off until the user turns it on in the ••• menu. While on, every imported or corrected session is
+Off until the user turns it on (the Sync2Stuff button at the top of the dashboard). While on, every imported or corrected session is
 uploaded as a session record (syncrecord.build): core data always, each optional kind of data only
 while its own toggle is on. The account is a random sync ID and a secret write key, kept in
 sync2stuff.json in the app's data folder; the server keeps only the key's hash. No name, email or login.

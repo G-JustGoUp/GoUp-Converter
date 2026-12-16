@@ -112,7 +112,7 @@ class Api:
         return {"watch": self._attached, "busy": self._busy(), "job": job, "stamp": self.stamp(),
                 "update": self._update_info and self._update_info["version"], "version": __version__,
                 "edit": {"status": self._ed["status"], "loading": self._ed["loading"]},
-                "sync": {"running": self._sync["running"], "error": self._sync["error"]}}
+                "sync": {"running": self._sync["running"], "error": self._sync["error"], "on": sync2stuff.settings()["on"]}}
 
     def whats_new(self):
         return whatsnew.pending(core.data_dir(), __version__)
