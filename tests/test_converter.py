@@ -271,9 +271,11 @@ def test_sync_record_follows_the_toggles():
     assert "pressure" not in json.dumps(off["tries"]) and "hrr" not in json.dumps(off["tries"])
 
 
-def test_sync2stuff_uploads_only_what_changed(tmp_path, monkeypatch):
+def test_sync2stuff_uploads_only_what_changed():
     import hashlib
+    from unittest import mock
     from goupconverter import sync2stuff
+    tmp_path = Path(tempfile.mkdtemp())
     (tmp_path / "sessions").mkdir()
     (tmp_path / "sessions" / "6b101ec7.json").write_text(json.dumps({"line": SHARE_LINE, "family": "fenix"}))
     server, calls = {}, []
@@ -285,7 +287,8 @@ def test_sync2stuff_uploads_only_what_changed(tmp_path, monkeypatch):
         if method == "PUT" and path.startswith("/api/sessions/"):
             server[path.rsplit("/", 1)[1]] = body
         return {}
-    monkeypatch.setattr(sync2stuff, "_call", fake)
+    patch = mock.patch.object(sync2stuff, "_call", fake)
+    patch.start()
     assert sync2stuff.sync(tmp_path) == 0 and not calls               # off: nothing leaves the computer
     sync2stuff.turn_on({"location": True}, tmp_path)
     assert calls[0][1] == "/api/register" and sync2stuff.settings(tmp_path)["on"]
@@ -296,6 +299,7 @@ def test_sync2stuff_uploads_only_what_changed(tmp_path, monkeypatch):
     assert sync2stuff.sync(tmp_path) == 1                                 # heart rate added: uploaded again
     sync2stuff.delete_all(tmp_path)
     assert calls[-1] == ("DELETE", "/api/account") and "sync_id" not in sync2stuff.settings(tmp_path)
+    patch.stop()
 
 
 def test_whats_new_shows_once_after_an_update():
