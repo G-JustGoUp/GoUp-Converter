@@ -2,9 +2,14 @@
 // justdostuff.eu sync API (Sync2Stuff in JustDashboards). JSON in, JSON out.
 //
 // From the app (headers X-Sync-Id and X-Write-Key; keys are stored as SHA-256 only):
-//   POST   /api/register                       {sync_id, write_key, consent}   (no key headers)
+//   POST   /api/register                       {sync_id, write_key, consent, share: {heart_rate, body_battery,
+//                                              stress, location}}   (no key headers; each toggle true or false)
+//   GET    /api/share                          -> the toggles
+//   PUT    /api/share                          {heart_rate, body_battery, stress, location}: a toggle switched
+//                                              off deletes that data from every stored session at once
 //   GET    /api/sessions                       -> [{sport, session_id, sha256}]   what the server has
-//   PUT    /api/sessions/<sport>/<session_id>  body: the session record (JSON with "date")
+//   PUT    /api/sessions/<sport>/<session_id>  body: the session record (JSON with "date"); categories whose
+//                                              toggle is off are removed before it is stored
 //   DELETE /api/sessions/<sport>/<session_id>
 //   DELETE /api/account                        everything, at once
 //   POST   /api/login-code                     -> {code, url}: open url in the browser (works once, 2 min)
@@ -46,9 +51,11 @@ try {
             || !in_array($b['consent'] ?? '', JDS_POLICY_VERSIONS, true)) {
             jds_json(['error' => 'bad request'], 400); exit;
         }
-        $q = $db->prepare('INSERT IGNORE INTO users (sync_id, write_hash, consent, created, last_sync)
-                           VALUES (?, ?, ?, CURDATE(), CURDATE())');
-        $q->execute([strtolower($b['sync_id']), hash('sha256', strtolower($b['write_key'])), $b['consent']]);
+        $f = jds_flags_from(is_array($b['share'] ?? null) ? $b['share'] : []);
+        $q = $db->prepare('INSERT IGNORE INTO users (sync_id, write_hash, consent, created, last_sync, '
+                          . implode(', ', JDS_CATEGORIES) . ') VALUES (?, ?, ?, CURDATE(), CURDATE(), ?, ?, ?, ?)');
+        $q->execute(array_merge([strtolower($b['sync_id']), hash('sha256', strtolower($b['write_key'])), $b['consent']],
+                                array_map('intval', array_values($f))));
         if ($q->rowCount() !== 1) { jds_json(['error' => 'exists'], 409); exit; }
         jds_json(['ok' => true], 201); exit;
     }
@@ -122,6 +129,17 @@ try {
         jds_json(['code' => $code, 'url' => "https://justdostuff.eu/d/#$code", 'expires_in' => JDS_CODE_SECONDS]); exit;
     }
 
+    if ($parts === ['share'] && $method === 'GET') { jds_json(jds_flags($db, $sync)); exit; }
+    if ($parts === ['share'] && $method === 'PUT') {
+        $b = body_json();
+        if (!$b) { jds_json(['error' => 'bad request'], 400); exit; }
+        $f = jds_flags_from($b);
+        $set = implode(', ', array_map(fn($k) => "$k = ?", JDS_CATEGORIES));
+        $db->prepare("UPDATE users SET $set WHERE sync_id = ?")->execute(array_merge(array_map('intval', array_values($f)), [$sync]));
+        $n = jds_strip_all($db, $c['data_dir'], $sync, $f);
+        jds_json(['ok' => true, 'share' => $f, 'sessions_changed' => $n]); exit;
+    }
+
     if ($method === 'GET' && $parts === ['sessions']) {
         $q = $db->prepare('SELECT sport, session_id, sha256 FROM files WHERE sync_id = ? ORDER BY sport, session_id');
         $q->execute([$sync]);
@@ -145,6 +163,9 @@ try {
             if (!is_array($rec) || !is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !checkdate(
                     (int)substr($date, 5, 2), (int)substr($date, 8, 2), (int)substr($date, 0, 4))) {
                 jds_json(['error' => 'not a session record (JSON with a "date": "YYYY-MM-DD")'], 422); exit;
+            }
+            if (jds_strip($rec, jds_flags($db, $sync))) {             // the app should strip it; never store it anyway
+                $body = json_encode($rec, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             }
             if (!is_dir(dirname($file)) && !mkdir(dirname($file), 0700, true)) {
                 jds_json(['error' => 'storage'], 500); exit;

@@ -8,6 +8,13 @@ const JDS_POLICY_VERSIONS = ['2026-12-16'];
 const JDS_CODE_SECONDS = 120;           // a one-time code from the app works this long
 const JDS_SESSION_DAYS = 7;             // a web sign-in lasts this long
 const JDS_COOKIE = 'jds_session';
+// Data the user shares only with its own toggle in Sync2Stuff. In a session record each is one
+// top-level key, so whatever is off is never stored, and switching it off deletes it everywhere.
+//   heart_rate:   heart-rate series, average and max, recovery after tries, calories, aerobic/anaerobic estimates
+//   body_battery: Body Battery at the start and end
+//   stress:       stress at the start and end
+//   location:     place name and position
+const JDS_CATEGORIES = ['heart_rate', 'body_battery', 'stress', 'location'];
 
 function jds_config(): ?array {
     $f = dirname(__DIR__, 2) . '/jds-config.php';   // public_html/api -> home folder
@@ -54,4 +61,49 @@ function jds_delete_user(PDO $db, string $dataDir, string $syncId, string $reaso
 function jds_cookie(string $value, int $seconds): void {
     setcookie(JDS_COOKIE, $value, ['expires' => $seconds > 0 ? time() + $seconds : 1, 'path' => '/api/',
         'secure' => !empty($_SERVER['HTTPS']), 'httponly' => true, 'samesite' => 'Strict']);
+}
+
+// The user's toggles as [category => bool].
+function jds_flags(PDO $db, string $syncId): array {
+    $q = $db->prepare('SELECT ' . implode(', ', JDS_CATEGORIES) . ' FROM users WHERE sync_id = ?');
+    $q->execute([$syncId]);
+    $row = $q->fetch() ?: [];
+    $out = [];
+    foreach (JDS_CATEGORIES as $k) $out[$k] = !empty($row[$k]);
+    return $out;
+}
+
+// Removes every category that is off from a decoded session record; returns how many it removed.
+function jds_strip(array &$rec, array $flags): int {
+    $n = 0;
+    foreach (JDS_CATEGORIES as $k) {
+        if (empty($flags[$k]) && array_key_exists($k, $rec)) { unset($rec[$k]); $n++; }
+    }
+    return $n;
+}
+
+// Applies the toggles to every stored record of a user (after one was switched off).
+function jds_strip_all(PDO $db, string $dataDir, string $syncId, array $flags): int {
+    $q = $db->prepare('SELECT sport, session_id FROM files WHERE sync_id = ?');
+    $q->execute([$syncId]);
+    $up = $db->prepare('UPDATE files SET size = ?, sha256 = ? WHERE sync_id = ? AND sport = ? AND session_id = ?');
+    $changed = 0;
+    foreach ($q->fetchAll() as $f) {
+        $file = "$dataDir/$syncId/{$f['sport']}/{$f['session_id']}.json";
+        $rec = is_file($file) ? json_decode(file_get_contents($file), true) : null;
+        if (!is_array($rec) || !jds_strip($rec, $flags)) continue;
+        $body = json_encode($rec, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        file_put_contents("$file.tmp", $body);
+        rename("$file.tmp", $file);
+        $up->execute([strlen($body), hash('sha256', $body), $syncId, $f['sport'], $f['session_id']]);
+        $changed++;
+    }
+    return $changed;
+}
+
+// Toggles from a request body: {"heart_rate": true, ...}; anything missing or not true is off.
+function jds_flags_from(array $b): array {
+    $out = [];
+    foreach (JDS_CATEGORIES as $k) $out[$k] = ($b[$k] ?? false) === true;
+    return $out;
 }

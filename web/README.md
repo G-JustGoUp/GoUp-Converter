@@ -41,8 +41,9 @@ files) sit outside it and are never served directly.
 
 ## Database changes
 
-A database created before one-time sign-in links needs `migrations/001-signin.sql` (phpMyAdmin › SQL, once).
-`/api/health.php` says `"ready": true` only when all five tables exist.
+A database made from an older `schema.sql` needs the migrations it hasn't had, in order (phpMyAdmin › SQL, once each):
+`001-signin.sql` (one-time sign-in links), `002-share-toggles.sql` (Sync2Stuff toggles per kind of data).
+`/api/health.php` says `"ready": true` only when all of them have run.
 
 ## Deploy a new version
 

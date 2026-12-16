@@ -21,6 +21,8 @@ if ($c) {
         $db = jds_db($c);
         $out['database'] = true;
         $have = $db->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
+        $out['share_toggles'] = in_array('users', $have, true)
+            && (bool)$db->query("SHOW COLUMNS FROM users LIKE 'location'")->fetch();
         $out['tables'] = array_values(array_intersect(['users', 'files', 'deletions', 'login_codes', 'web_sessions'], $have));
     } catch (Throwable $e) {
         $out['database'] = false;
@@ -30,5 +32,5 @@ if ($c) {
     $out['data_dir_private'] = $d !== '' && strpos(realpath($d) ?: $d, '/public_html') === false;
 }
 $out['ready'] = $out['pdo_mysql'] && $out['config'] && ($out['database'] ?? false)
-    && count($out['tables'] ?? []) === 5 && ($out['data_dir'] ?? false) && ($out['data_dir_private'] ?? false);
+    && count($out['tables'] ?? []) === 5 && ($out['share_toggles'] ?? false) && ($out['data_dir'] ?? false) && ($out['data_dir_private'] ?? false);
 jds_json($out);
