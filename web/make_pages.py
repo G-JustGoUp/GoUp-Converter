@@ -16,11 +16,11 @@ APPS = [
     {"slug": "justdashboards", "name": "JustDashboards", "sport": "Mac & Windows", "colour": "#7048e8",
      "icon": "/justdashboards-icon.svg",
      "tagline": "The free companion for your JustDoStuff apps: every session becomes an activity with its "
-                "routes in your watch's fitness app, and your progress shows in dashboards.",
+                "routes on your watch app, and your progress shows in dashboards.",
      "cta": "download",
      "features": [
-         ("Activities with routes", "Imports your sessions from the watch by USB and adds each one to your "
-          "watch's fitness app as an activity, with every boulder as its own lap."),
+         ("Activities with routes", "Imports your sessions from the watch by USB and adds each one to your watch app "
+          "as an activity, with every boulder as its own lap."),
          ("Dashboards", "Send rate, your level, trends, the grade pyramid, climbing days, time on the wall, heart "
           "rate, records and projects, for any time range you pick."),
          ("Correct a session", "Change a grade, mark a try Sent or Tried, merge or split boulders. The activity is "
