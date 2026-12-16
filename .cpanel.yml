@@ -4,5 +4,5 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=$HOME/public_html/
+    - export DEPLOYPATH=/home/justdost/public_html/
     - /bin/cp -R web/public/. $DEPLOYPATH
