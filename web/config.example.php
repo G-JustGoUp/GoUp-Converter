@@ -6,5 +6,5 @@ return [
     'db_name' => 'CPANELUSER_jds',
     'db_user' => 'CPANELUSER_jds',
     'db_pass' => 'the password from cPanel',
-    'data_dir' => getenv('HOME') . '/jds-data',   // synced files, outside public_html
+    'data_dir' => __DIR__ . '/jds-data',   // synced files, next to this file, outside public_html
 ];

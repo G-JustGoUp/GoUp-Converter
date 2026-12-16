@@ -1,4 +1,7 @@
 # justdostuff.eu
+# Our page, not a host placeholder (index.php, default.html)
+DirectoryIndex index.html
+
 RewriteEngine On
 
 # HTTPS only

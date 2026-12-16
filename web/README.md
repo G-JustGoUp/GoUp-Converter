@@ -7,7 +7,12 @@ MariaDB (cPanel). Design: [JustDashboards web sync on justdostuff.eu](https://cl
 |---|---|
 | `public/` | Copied into `public_html` on deploy: the landing page, `.htaccess`, `api/` |
 | `public/api/health.php` | Setup check: PHP, config, database, data folder |
+| `public/api/index.php` | The Sync2Stuff API (calls listed at the top of the file) |
+| `public/api/cron.php` | Daily cleanup: deletes data 12 months after its last sync |
+| `public/privacy.html` | The privacy policy the app links to |
 | `schema.sql` | The database tables, run once |
+| `migrations/` | Changes to a database made from an older `schema.sql`, run once each in order |
+| `public/d/` | The personal page: `justdostuff.eu/d/#<one-time code>` from JustDashboards |
 | `config.example.php` | Template for `~/jds-config.php` (database password; never in git) |
 | `../.cpanel.yml` | What cPanel runs on deploy |
 
@@ -29,6 +34,21 @@ files) sit outside it and are never served directly.
    `curl -X POST -d '{"test":[1,2,3]}' https://justdostuff.eu/api/health.php` should answer `"valid_json": true`.
    A 403 or 406 means ModSecurity blocked it: ask the host to allow POST to `/api/`.
 
+## Daily cleanup (once)
+
+**cPanel › Cron Jobs:** add a job **Once Per Day** with the command
+`php /home/justdost/public_html/api/cron.php`. It deletes users who haven't synced for 12 months.
+
+## Database changes
+
+A database created before one-time sign-in links needs `migrations/001-signin.sql` (phpMyAdmin › SQL, once).
+`/api/health.php` says `"ready": true` only when all five tables exist.
+
 ## Deploy a new version
 
 **cPanel › Git Version Control › Manage › Pull or Deploy:** **Update from Remote**, then **Deploy HEAD Commit**.
+
+Or automatically: **cPanel › Cron Jobs**, every 15 minutes (`*/15 * * * *`), with this command (one line). It pulls
+`main` and deploys it, so whatever is merged on GitHub is live within 15 minutes:
+
+    uapi VersionControl update repository_root=/home/justdost/repositories/GoUp-Converter branch=main >/dev/null && uapi VersionControlDeployment create repository_root=/home/justdost/repositories/GoUp-Converter >/dev/null
