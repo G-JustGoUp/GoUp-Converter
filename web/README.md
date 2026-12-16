@@ -9,7 +9,7 @@ MariaDB (cPanel). Design: [JustDashboards web sync on justdostuff.eu](https://cl
 | `public/api/health.php` | Setup check: PHP, config, database, data folder |
 | `schema.sql` | The database tables, run once |
 | `config.example.php` | Template for `~/jds-config.php` (database password; never in git) |
-| `../.cpanel.yml` | What cPanel runs on deploy |
+| `../.cpanel.yml` | What cPanel runs on deploy (keep it plain: cPanel rejects comments in it) |
 
 On the host, only `public_html` is replaced by a deploy. `~/jds-config.php` and `~/jds-data/` (the synced
 files) sit outside it and are never served directly.
