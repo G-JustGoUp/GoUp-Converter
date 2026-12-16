@@ -25,7 +25,7 @@ APPS = [
           "rate, records and projects, for any time range you pick."),
          ("Correct a session", "Change a grade, mark a try Sent or Tried, merge or split boulders. The activity is "
           "rebuilt to match."),
-         ("Sync2Stuff (optional)", "Back up your sessions to justdostuff.eu and see them on the web. Off until you "
+         ("Sync2Stuff (optional)", "Back up your sessions to JustDoStuff.eu and see them on the web. Off until you "
           "turn it on, with a separate switch for each kind of personal data."),
          ("Export", "Every try as CSV or JSON, for your own spreadsheets."),
          ("Help make it better (optional)", "Share anonymised sessions to improve landing detection. You see exactly "

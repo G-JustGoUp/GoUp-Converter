@@ -12,7 +12,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#0e0e0e;--card:#1a1a1a;--line:rgba(255,255,255,.07);--text:#f2f2f2;
 --muted:#9a9a9a;--faint:#2c2c2c;--tried:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
 *{box-sizing:border-box}
-/* on justdostuff.eu (web mode): only what works without the app and the watch */
+/* on JustDoStuff.eu (web mode): only what works without the app and the watch */
 .web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
 #sports{display:flex;gap:4px}#sports[hidden]{display:none}#sports button{border:0;background:none;color:var(--muted);font:inherit;padding:4px 10px;border-radius:8px;cursor:pointer}
 #sports button.on{background:var(--faint);color:var(--text);font-weight:600}
@@ -94,7 +94,7 @@ svg text{font-family:inherit}
   <h1 id="title">Dashboard</h1>
   <span id="watch" class="pill"></span><span id="sports" hidden></span>
   <span id="syncChip" class="pill" role="button" tabindex="0" onclick="openSync()" style="cursor:pointer;display:none"
-    title="Sync2Stuff: back up your sessions to justdostuff.eu. Click to turn it on or off and choose what is included."></span><span style="flex:1"></span>
+    title="Sync2Stuff: back up your sessions to JustDoStuff.eu. Click to turn it on or off and choose what is included."></span><span style="flex:1"></span>
   <div id="slider" class="slider" tabindex="0" title="Time range"></div>
   <button id="importBtn" class="btn" onclick="importWatch()" aria-label="Import from watch" style="padding:8px 14px;display:flex;align-items:center">
    <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -148,7 +148,7 @@ document.addEventListener("mousemove", e => {
 });
 function api() { return window.pywebview && window.pywebview.api; }
 
-/* ---- web mode: this same page at justdostuff.eu/d/app.html, over the dashboards Sync2Stuff uploaded
+/* ---- web mode: this same page at JustDoStuff.eu/d/app.html, over the dashboards Sync2Stuff uploaded
    (GET /api/me/snapshot, one per preset time range and sport); no app, no watch ---- */
 const WEB = !window.pywebview && /^https?:$/.test(location.protocol);
 let SNAP = null, WSPORT = null;
@@ -330,13 +330,13 @@ async function sendShare() {
   await info("Sent. Thank you!"); leaveView();
 }
 
-/* ---- Sync2Stuff: the backup to justdostuff.eu, with a switch per kind of optional data ---- */
+/* ---- Sync2Stuff: the backup to JustDoStuff.eu, with a switch per kind of optional data ---- */
 let SY = null;
 async function openSync() {
   closeMenu(); SY = await api().sync_info(); setView("sync"); drawSync();
 }
 function syncStatus() {
-  if (!SY.on) return SY.account ? "Off. Your backup stays on justdostuff.eu until you delete it, or 12 months after the last sync." : "Off. Nothing is uploaded.";
+  if (!SY.on) return SY.account ? "Off. Your backup stays on JustDoStuff.eu until you delete it, or 12 months after the last sync." : "Off. Nothing is uploaded.";
   if (SY.running) return "Backing up…";
   if (SY.error) return `On, but the last backup failed: ${SY.error}. It tries again after the next import or edit.`;
   return SY.last ? `On. ${SY.count ?? 0} session(s) backed up, last checked ${SY.last.replace("T", " ")}.` : "On.";
@@ -345,7 +345,7 @@ function drawSync() {
   const sw = (id, on, onchange) => `<label class="sw"><input type="checkbox" id="${id}" ${on ? "checked" : ""} onchange="${onchange}"><span></span></label>`;
   $("#sync").innerHTML = `<div class="card">
     <div style="display:flex;gap:16px;align-items:center;justify-content:space-between">
-      <div><h2 style="margin:0">Back up my sessions to justdostuff.eu</h2>
+      <div><h2 style="margin:0">Back up my sessions to JustDoStuff.eu</h2>
       <p class="sub" id="systatus" style="margin:6px 0 0">${esc(syncStatus())}</p></div>${sw("syMain", SY.on, "syncMain(this)")}</div>
     <p>While this is on, every session you import or correct is uploaded, so it's safe if this computer isn't, and you can see
     it on the web. Always included: date, times and every try (grade, result, climb time, landing, motion) and the watch model.
@@ -357,7 +357,7 @@ function drawSync() {
       <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my dashboards on the web</button>
       <button class="btn2" onclick="api().sync_now();setTimeout(refreshSync,1500)" ${SY.on ? "" : "disabled"}>Back up now</button>
       <button class="btn2" onclick="api().open_privacy()">Privacy policy</button>
-      <button class="btn2" style="color:var(--bad)" onclick="syncDelete()" ${SY.account ? "" : "disabled"}>Delete my data from justdostuff.eu</button>
+      <button class="btn2" style="color:var(--bad)" onclick="syncDelete()" ${SY.account ? "" : "disabled"}>Delete my data from JustDoStuff.eu</button>
     </div></div>
     <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Recovery code</h2>${SY.account ? `
       <p>If this computer is lost, or you reinstall it or JustDashboards, this code brings your backup back. Keep it
@@ -417,7 +417,7 @@ async function openWebDashboards() {          /* ••• › My dashboards on 
   syncWeb();
 }
 async function syncDelete() {
-  if (!await modal("Delete everything this app backed up on justdostuff.eu? This can't be undone. Your sessions on this computer stay.", [["Cancel", false], ["Delete", true, true]])) return;
+  if (!await modal("Delete everything this app backed up on JustDoStuff.eu? This can't be undone. Your sessions on this computer stay.", [["Cancel", false], ["Delete", true, true]])) return;
   const r = await api().sync_delete(); if (r) return info(r);
   await refreshSync(); info("Deleted. Sync2Stuff is off.");
 }

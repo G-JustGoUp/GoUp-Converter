@@ -15,7 +15,7 @@ NOTES = {
          "So an old copy of the code, found by someone else, is no use to them."),
     ],
     "0.3.6": [
-        ("Sync2Stuff (the button at the top of the dashboard): back up your sessions to justdostuff.eu, and see them on the web.",
+        ("Sync2Stuff (the button at the top of the dashboard): back up your sessions to JustDoStuff.eu, and see them on the web.",
          "So your sessions are safe even if this computer isn't. It's off until you turn it on."),
         ("Separate switches for heart rate, Body Battery, stress, location, Atmospheric Info and skin temperature.",
          "So you decide about each kind of personal data on its own; switching one off deletes it online at once."),

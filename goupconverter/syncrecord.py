@@ -1,4 +1,4 @@
-"""The session record Sync2Stuff uploads to justdostuff.eu (from 0.3.6).
+"""The session record Sync2Stuff uploads to JustDoStuff.eu (from 0.3.6).
 
 Always included (core): date, times, every try (grade, result, climb time, landing, motion), the watch model.
 Each other kind of data is a top-level key, uploaded only while its Sync2Stuff toggle is on; the server

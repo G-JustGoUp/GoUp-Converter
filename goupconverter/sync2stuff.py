@@ -1,4 +1,4 @@
-"""Sync2Stuff: an opt-in backup of the imported sessions to justdostuff.eu (from 0.3.6).
+"""Sync2Stuff: an opt-in backup of the imported sessions to JustDoStuff.eu (from 0.3.6).
 
 Off until the user turns it on (the Sync2Stuff button at the top of the dashboard). While on, every imported or corrected session is
 uploaded as a session record (syncrecord.build): core data always, each optional kind of data only
@@ -59,9 +59,9 @@ def _call(method, path, s=None, body=None):
             msg = json.loads(e.read()).get("error", "")
         except Exception:
             msg = ""
-        raise SyncError(f"the justdostuff.eu server answered {e.code}{' (' + msg + ')' if msg else ''}", e.code) from None
+        raise SyncError(f"the JustDoStuff.eu server answered {e.code}{' (' + msg + ')' if msg else ''}", e.code) from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise SyncError(f"couldn't reach justdostuff.eu ({getattr(e, 'reason', e)})") from None
+        raise SyncError(f"couldn't reach JustDoStuff.eu ({getattr(e, 'reason', e)})") from None
 
 
 CODE_ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"     # Crockford base32: no I, L, O, U
@@ -173,7 +173,7 @@ def strip_dashboard(d, share):
 
 
 def dashboard_snapshot(state=None, share=None):
-    """What justdostuff.eu/d/ shows: the dashboards for each preset time range, per sport."""
+    """What JustDoStuff.eu/d/ shows: the dashboards for each preset time range, per sport."""
     ranges = [strip_dashboard(progress.dashboard_data(i, state=state), share or {}) for i in range(len(progress.RANGES))]
     return {"format": 1, "app_version": __version__, "made": datetime.datetime.now().isoformat(timespec="minutes"),
             "sports": {"boulder": {"ranges": ranges}} if ranges[0].get("has") else {}}
@@ -276,7 +276,7 @@ def restore(state=None, log=lambda *_: None):
 
 
 def login_url(state=None):
-    """A one-time link (2 minutes) that opens the user's page on justdostuff.eu."""
+    """A one-time link (2 minutes) that opens the user's page on JustDoStuff.eu."""
     s = settings(state)
     if not s.get("sync_id"):
         raise SyncError("Sync2Stuff isn't set up yet")

@@ -1,5 +1,5 @@
 <?php
-// Setup check for justdostuff.eu. GET: is PHP, the config, the database and the
+// Setup check for JustDoStuff.eu. GET: is PHP, the config, the database and the
 // data folder ready? POST a JSON body: does it get past the host's filters (ModSecurity)?
 // Shows no secrets: only yes/no answers and PHP's limits.
 require __DIR__ . '/lib.php';

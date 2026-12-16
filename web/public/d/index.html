@@ -102,7 +102,7 @@
   var files = location.search === "?files";              // the list of backed-up files; otherwise the dashboards
   start.then(function () { return files ? load() : api("me/sessions").then(function (r) {
       if (r.status === 401) show("out"); else location.replace("/d/app.html");
-    }); }).catch(function () { $("why").textContent = "Couldn't reach justdostuff.eu. Try again in a moment."; show("out"); });
+    }); }).catch(function () { $("why").textContent = "Couldn't reach JustDoStuff.eu. Try again in a moment."; show("out"); });
   $("signout").onclick = function () { api("signout", { method: "POST" }).then(function () { $("signout").hidden = true; show("out"); }); };
 })();
 </script>

@@ -1,5 +1,5 @@
 <?php
-// justdostuff.eu sync API (Sync2Stuff in JustDashboards). JSON in, JSON out.
+// JustDoStuff.eu sync API (Sync2Stuff in JustDashboards). JSON in, JSON out.
 //
 // From the app (headers X-Sync-Id and X-Write-Key; keys are stored as SHA-256 only):
 //   POST   /api/register                       {sync_id, write_key, consent, share: {heart_rate, body_battery,
@@ -20,7 +20,7 @@
 //   DELETE /api/account                        everything, at once
 //   POST   /api/login-code                     -> {code, url}: open url in the browser (works once, 2 min)
 //
-// From the web page (justdostuff.eu/d/#<code>):
+// From the web page (JustDoStuff.eu/d/#<code>):
 //   POST   /api/signin                         {code} -> sets the sign-in cookie (7 days)
 //   GET    /api/me/sessions                    -> [{sport, session_id, date}]
 //   GET    /api/me/snapshot                    -> the dashboards (PUT /api/snapshot from the app)

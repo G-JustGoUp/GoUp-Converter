@@ -74,11 +74,11 @@ for spreadsheets or your own analysis. Each export has only new sessions, so not
 
 ## Sync2Stuff (optional, from 0.3.6)
 
-**Sync2Stuff** (the button at the top of the dashboard, next to the watch status) backs up every imported or corrected session to [justdostuff.eu](https://justdostuff.eu), where
+**Sync2Stuff** (the button at the top of the dashboard, next to the watch status) backs up every imported or corrected session to [JustDoStuff.eu](https://justdostuff.eu), where
 **Open my dashboards on the web** (also in **••• › My dashboards on the web**) shows your dashboards there, and your backed-up sessions as files. Off until you turn it on. Always included: date, times, every try and the
 watch model (never its serial number). Heart rate, Body Battery, stress, location, Atmospheric Info (weather and air
 pressure) and skin temperature each have their own switch, off by default; switching one off deletes it online at
-once. **Delete my data from justdostuff.eu** removes everything.
+once. **Delete my data from JustDoStuff.eu** removes everything.
 
 **Recovery code** (from 0.3.7): the Sync2Stuff screen shows a code like `7K2Q-…` that brings your backup to a new
 computer or a fresh install: type it under **Recovery code** and click **Restore my backup**, and your backed-up sessions come back. It then
