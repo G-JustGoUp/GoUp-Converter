@@ -28,6 +28,12 @@
   .companion h2 { margin: 0 0 8px; font-size: 22px; }
   .companion p { margin: 0; color: var(--muted); }
   a { color: inherit; }
+  .dl { margin-top: 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .button { display: inline-block; padding: 11px 20px; border-radius: 10px; background: var(--fg); color: var(--bg);
+            font-weight: 600; text-decoration: none; }
+  .button:hover { opacity: 0.85; }
+  .muted { color: var(--muted); font-size: 15px; }
+  .others { margin-top: 14px !important; font-size: 15px; }
   footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; display: flex; gap: 16px; flex-wrap: wrap; }
 </style>
 </head>
@@ -68,8 +74,16 @@
   <section class="companion">
     <h2>JustDashboards</h2>
     <p>The free companion for Mac and Windows: turns your sessions into Garmin activities with every route,
-       and shows your progress in dashboards.
-       <a href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest">Download</a></p>
+       and shows your progress in dashboards.</p>
+    <div class="dl">
+      <a id="dl-main" class="button" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest">Download JustDashboards</a>
+      <span id="dl-version" class="muted"></span>
+    </div>
+    <p id="dl-others" class="others"><span class="muted">Other downloads:</span>
+      <a data-asset="mac-arm64" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest">Mac with Apple silicon</a> ·
+      <a data-asset="mac-intel" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest">Mac with Intel</a> ·
+      <a data-asset="windows" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest">Windows</a>
+    </p>
   </section>
 
   <footer>
@@ -78,5 +92,44 @@
     <a href="mailto:goup@justdostuff.eu">Contact</a>
   </footer>
 </main>
+<script>
+// Picks the download for this computer from the latest GitHub release; the other systems stay listed below.
+(function () {
+  var ua = navigator.userAgent, plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  var mobile = /iPhone|iPad|Android/i.test(ua) || (/Mac/.test(plat) && navigator.maxTouchPoints > 1);
+  var os = mobile ? null : /Win/i.test(plat) ? "windows" : /Mac/i.test(plat) ? "mac" : null;
+  if (os === "mac") {
+    // Apple silicon or Intel: the graphics chip's name tells, where the browser shares it; Apple silicon by default.
+    os = "mac-arm64";
+    try {
+      var gl = document.createElement("canvas").getContext("webgl"), ext = gl && gl.getExtension("WEBGL_debug_renderer_info");
+      if (ext && /Intel/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))) os = "mac-intel";
+    } catch (e) {}
+  }
+  var names = { "mac-arm64": "Mac with Apple silicon", "mac-intel": "Mac with Intel", "windows": "Windows" };
+  var main = document.getElementById("dl-main"), links = document.querySelectorAll("#dl-others a[data-asset]");
+  function show(urls, version) {
+    links.forEach(function (a) { if (urls[a.dataset.asset]) a.href = urls[a.dataset.asset]; });
+    if (os && urls[os]) {
+      main.href = urls[os];
+      main.textContent = "Download for " + names[os];
+    } else {
+      main.textContent = "Download for Mac or Windows";
+      main.href = "#dl-others";
+    }
+    if (version) document.getElementById("dl-version").textContent = "Version " + version.replace(/^v/, "");
+  }
+  fetch("https://api.github.com/repos/G-JustGoUp/GoUp-Converter/releases/latest")
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (rel) {
+      var urls = {};
+      (rel.assets || []).forEach(function (a) {
+        Object.keys(names).forEach(function (k) { if (a.name.endsWith("-" + k + ".zip")) urls[k] = a.browser_download_url; });
+      });
+      show(urls, rel.tag_name);
+    })
+    .catch(function () { if (os) main.textContent = "Download for " + names[os]; });
+})();
+</script>
 </body>
 </html>
