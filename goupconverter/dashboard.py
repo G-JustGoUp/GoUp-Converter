@@ -123,8 +123,8 @@ class Api:
         files = list((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []
         return f"{len(files)}:{max((f.stat().st_mtime for f in files), default=0)}"
 
-    def data(self, i):
-        return progress.dashboard_data(int(i))
+    def data(self, i, start=None, end=None):
+        return progress.dashboard_data(int(i), start=start, end=end)
 
     # ---- import ------------------------------------------------------------------------
     def start_import(self):

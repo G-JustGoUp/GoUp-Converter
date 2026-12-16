@@ -378,8 +378,24 @@ def halves(all_sessions, today=None):
     return f"Since {cut:%d %b}", f"{first:%d %b}–{last:%d %b}"
 
 
-def dashboard_data(i, state=None, today=None):
-    """Everything the dashboard shows for time range i (RANGES), ready for JSON."""
+def overview(all_sessions, today=None):
+    """The whole history for the time-range brush: boulders sent per week (Monday), oldest first."""
+    today = today or datetime.date.today()
+    if not all_sessions:
+        return []
+    monday = lambda d: d - datetime.timedelta(days=d.weekday())
+    weeks, w = {}, monday(day(all_sessions[0]))
+    while w <= today:
+        weeks[w] = 0
+        w += datetime.timedelta(days=7)
+    for s in all_sessions:
+        weeks[monday(day(s))] = weeks.get(monday(day(s)), 0) + _row([s])["sent"]
+    return [{"week": w.isoformat(), "sent": n} for w, n in sorted(weeks.items())]
+
+
+def dashboard_data(i, state=None, today=None, start=None, end=None):
+    """Everything the dashboard shows for time range i (RANGES), ready for JSON; or, with start and
+    end (ISO dates, from the brush), for those days, compared with as many days just before them."""
     all_s = load(state)
     label, days = RANGES[i]
     out = {"ranges": [l for l, _ in RANGES], "range": i, "has": bool(all_s)}
@@ -387,15 +403,25 @@ def dashboard_data(i, state=None, today=None):
         return out
     today = today or datetime.date.today()
     iso = lambda d: d.isoformat() if d else None
-    group = in_range(all_s, days, today)
     lv = dict(zip((s["id"] for s in all_s), levels(all_s)))
-    recent, base = trend_windows(all_s, days, today)
+    if start and end:
+        a, b = sorted((datetime.date.fromisoformat(start), datetime.date.fromisoformat(end)))
+        span = (b - a).days + 1
+        group = [s for s in all_s if a <= day(s) <= b]
+        tr = trends(all_s, b, span, span)
+        label, ttext = f"{a:%d %b %Y} – {b:%d %b %Y}", f"{a:%d %b}–{b:%d %b} compared with the {span} days before"
+        out.update(range=None, start=iso(a), end=iso(b))
+    else:
+        group = in_range(all_s, days, today)
+        recent, base = trend_windows(all_s, days, today)
+        tr, ttext = trends(all_s, today, recent, base), trend_text(all_s, days, today)
     top = max_hr(all_s)
     scale = _main_scale(all_s)
     out.update({
         "label": label, "since": iso(day(all_s[0])), "today": iso(today),
+        "overview": overview(all_s, today),
         "summary": _row(group) if group else None,
-        "trends": trends(all_s, today, recent, base), "trend_text": trend_text(all_s, days, today),
+        "trends": tr, "trend_text": ttext,
         "halves": halves(all_s, today),
         "grades": len(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else []) or 24,
         "max_hr": top, "pyramid": pyramid(group), "spreads": spreads(group),

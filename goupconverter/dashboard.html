@@ -28,7 +28,11 @@ h2{font-size:17px;font-weight:600;margin:0 0 4px}
 .label{color:var(--muted);font-size:12px}
 .btn{border:0;border-radius:999px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;background:var(--text);color:var(--bg);white-space:nowrap}
 .btn:hover{opacity:.85}
-.slider{position:relative;width:330px;height:56px;cursor:pointer;user-select:none;flex:none}
+.slider{position:relative;width:380px;height:62px;user-select:none;flex:none;touch-action:none}
+.slider svg{display:block;cursor:grab}.slider svg:active{cursor:grabbing}
+.presets{display:flex;justify-content:flex-end;gap:2px;margin-top:2px}
+.presets button{border:0;background:none;color:var(--muted);font-size:11px;padding:1px 6px;border-radius:6px;cursor:pointer}
+.presets button.on{color:var(--text);font-weight:600;background:var(--faint)}
 .ring{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
 .trend{font-size:12px}.up{color:var(--good)}.down{color:var(--bad)}.same{color:var(--muted)}
 .tile{display:flex;align-items:center;gap:14px}
@@ -116,6 +120,7 @@ svg text{font-family:inherit}
 <main id="main"><p class="sub">Loading…</p></main>
 <script>
 let D = null, range = 4, stamp = null;
+const BR = {a: null, b: null, drag: null};    /* the brush's chosen days (ISO), or null for a preset range */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmtDate = (iso, opt) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", opt || {day:"2-digit", month:"short"});
@@ -133,9 +138,10 @@ document.addEventListener("mousemove", e => {
 });
 function api() { return window.pywebview && window.pywebview.api; }
 async function load() {
-  D = await api().data(range);
+  D = await api().data(range, BR.a, BR.b);
   stamp = await api().stamp();
   render();
+  drawSlider();
 }
 /* ---- the window: state polled every second, the watch, jobs, menus, dialogs ---- */
 let ST = {}, view = "dash", jobHidden = true, showLog = false, updAsked = false;
@@ -459,32 +465,74 @@ async function leaveView() {
   setView("dash"); load();
 }
 
-/* ---- time range slider: snaps to a stop; only the chosen stop's label shows ---- */
-const STOPS = ["1 month", "3 months", "6 months", "1 year", "All"];
-const SL = {w: 330, pad: 16, at: 4, drag: null, y: 28};   /* y: the track, in the middle of the bar */
-const sx = i => SL.pad + i * (SL.w - 2 * SL.pad) / (STOPS.length - 1);
-function drawSlider() {
-  const x = SL.drag ?? sx(SL.at), lvl = css("--level");
-  const y = SL.y;
-  let h = `<svg width="${SL.w}" height="56">
-    <line x1="${sx(0)}" y1="${y}" x2="${sx(4)}" y2="${y}" stroke="${css("--faint")}" stroke-width="4" stroke-linecap="round"/>
-    <line x1="${sx(0)}" y1="${y}" x2="${x}" y2="${y}" stroke="${lvl}" stroke-width="4" stroke-linecap="round"/>`;
-  STOPS.forEach((_, i) => h += `<circle cx="${sx(i)}" cy="${y}" r="3" fill="${sx(i) <= x ? "#fff" : css("--muted")}"/>`);
-  h += `<circle cx="${x}" cy="${y}" r="9" fill="${lvl}" stroke="#fff" stroke-width="2"/>`;
-  if (SL.drag == null) {
-    const a = SL.at === 0 ? "start" : SL.at === 4 ? "end" : "middle", tx = SL.at === 0 ? x - 9 : SL.at === 4 ? x + 9 : x;
-    h += `<text x="${tx}" y="${y + 24}" text-anchor="${a}" font-size="12" font-weight="600" fill="${css("--text")}">${STOPS[SL.at]}</text>`;
-  }
-  $("#slider").innerHTML = h + "</svg>";
+/* ---- time range brush: your whole history (boulders sent per week) with a window you drag;
+   its handles change the start and end, the window itself moves the range; presets below ---- */
+const STOPS = ["1 month", "3 months", "6 months", "1 year", "All"], SHORT = ["1M", "3M", "6M", "1Y", "All"];
+const BW = 380, BH = 40, BP = 8, DAY = 864e5;
+const dms = iso => Date.parse(iso + "T00:00:00Z"), isoOf = ms => new Date(ms).toISOString().slice(0, 10);
+function brushDomain() {
+  const o = (D && D.overview) || [];
+  const t1 = D && D.today ? dms(D.today) : Date.now(), t0 = o.length ? Math.min(dms(o[0].week), D.since ? dms(D.since) : t1) : t1 - 365 * DAY;
+  return [t0, Math.max(t1, t0 + 7 * DAY)];
 }
-function nearest(x) { let b = 0; STOPS.forEach((_, i) => { if (Math.abs(sx(i) - x) < Math.abs(sx(b) - x)) b = i; }); return b; }
-function pick(i) { const c = i !== SL.at; SL.at = i; SL.drag = null; drawSlider(); if (c) { range = i; load(); } }
+const bx = t => { const [t0, t1] = brushDomain(); return BP + (t - t0) / (t1 - t0) * (BW - 2 * BP); };
+const bt = x => { const [t0, t1] = brushDomain(); return t0 + Math.min(Math.max((x - BP) / (BW - 2 * BP), 0), 1) * (t1 - t0); };
+function brushWindow() {            /* [start ms, end ms] now shown */
+  if (BR.drag) return [BR.drag.a, BR.drag.b];
+  if (BR.a) return [dms(BR.a), dms(BR.b)];
+  const [t0, t1] = brushDomain(), days = [30, 91, 182, 365, null][range];
+  return [days ? Math.max(t0, t1 - (days - 1) * DAY) : t0, t1];
+}
+function drawSlider() {
+  const o = (D && D.overview) || [], top = Math.max(1, ...o.map(w => w.sent)), lvl = css("--level");
+  const [a, b] = brushWindow(), xa = bx(a), xb = bx(b), y = v => BH - 3 - (BH - 8) * v / top;
+  const pts = o.map(w => `${bx(dms(w.week) + 3.5 * DAY).toFixed(1)},${y(w.sent).toFixed(1)}`);
+  let h = `<svg width="${BW}" height="${BH}"><rect x="${BP}" y="1" width="${BW - 2 * BP}" height="${BH - 2}" rx="6" fill="${css("--faint")}" opacity=".55"/>`;
+  if (pts.length > 1) h += `<polygon points="${bx(dms(o[0].week) + 3.5 * DAY)},${BH - 3} ${pts.join(" ")} ${pts[pts.length - 1].split(",")[0]},${BH - 3}" fill="${css("--muted")}" opacity=".18"/>
+    <polyline points="${pts.join(" ")}" fill="none" stroke="${css("--muted")}" stroke-width="1.3" stroke-linejoin="round"/>`;
+  h += `<rect x="${xa}" y="1" width="${Math.max(xb - xa, 2)}" height="${BH - 2}" fill="${lvl}" opacity=".16"/>`;
+  for (const x of [xa, xb]) h += `<rect x="${x - 3}" y="0" width="6" height="${BH}" rx="3" fill="${lvl}"/><rect x="${x - 1}" y="${BH / 2 - 6}" width="2" height="12" rx="1" fill="#fff" opacity=".9"/>`;
+  h += "</svg>";
+  const on = BR.a || BR.drag ? -1 : range;
+  const tag = BR.drag || BR.a ? `${fmtDate(isoOf(a), {day: "2-digit", month: "short", year: "2-digit"})} – ${fmtDate(isoOf(b), {day: "2-digit", month: "short", year: "2-digit"})}` : STOPS[range];
+  $("#slider").innerHTML = h + `<div class="presets"><span class="label" style="flex:1;padding-left:${BP}px">${esc(tag)}</span>` +
+    SHORT.map((t, i) => `<button class="${i === on ? "on" : ""}" data-i="${i}">${t}</button>`).join("") + "</div>";
+}
+function pick(i) { BR.a = BR.b = null; BR.drag = null; range = i; drawSlider(); load(); }
 (() => {
-  const el = $("#slider"), pos = e => Math.min(Math.max(e.clientX - el.getBoundingClientRect().left, sx(0)), sx(4));
-  el.addEventListener("pointerdown", e => { el.setPointerCapture(e.pointerId); SL.drag = pos(e); drawSlider(); });
-  el.addEventListener("pointermove", e => { if (SL.drag != null) { SL.drag = pos(e); drawSlider(); } });
-  el.addEventListener("pointerup", e => pick(nearest(pos(e))));
-  el.addEventListener("keydown", e => { if (e.key === "ArrowLeft") pick(Math.max(0, SL.at - 1)); if (e.key === "ArrowRight") pick(Math.min(4, SL.at + 1)); });
+  const el = $("#slider"), X = e => e.clientX - el.querySelector("svg").getBoundingClientRect().left;
+  el.addEventListener("click", e => { const b = e.target.closest(".presets button"); if (b) pick(+b.dataset.i); });
+  el.addEventListener("pointerdown", e => {
+    if (!e.target.closest("svg")) return;
+    const [a, b] = brushWindow(), x = X(e), xa = bx(a), xb = bx(b);
+    const mode = Math.abs(x - xa) < 10 && Math.abs(x - xa) <= Math.abs(x - xb) ? "a" : Math.abs(x - xb) < 10 ? "b"
+               : x > xa && x < xb ? "pan" : x < xa ? "a" : "b";
+    BR.drag = {mode, a, b, t: bt(x)};
+    el.setPointerCapture(e.pointerId);
+    if (mode !== "pan") move(e);
+  });
+  function move(e) {
+    const d = BR.drag; if (!d) return;
+    const [t0, t1] = brushDomain(), t = bt(X(e)), min = 6 * DAY;
+    if (d.mode === "a") d.a = Math.min(t, d.b - min);
+    else if (d.mode === "b") d.b = Math.max(t, d.a + min);
+    else { const w = d.b - d.a; let na = d.a + (t - d.t); na = Math.min(Math.max(na, t0), t1 - w); d.t += na - d.a; d.a = na; d.b = na + w; }
+    drawSlider();
+  }
+  el.addEventListener("pointermove", move);
+  el.addEventListener("pointerup", () => {
+    const d = BR.drag; if (!d) return;
+    BR.drag = null;
+    const a = isoOf(Math.round(d.a / DAY) * DAY), b = isoOf(Math.round(d.b / DAY) * DAY);
+    const [t0, t1] = brushDomain();
+    if (dms(a) <= t0 + DAY && dms(b) >= t1 - DAY) return pick(4);          /* the whole history: All */
+    if (a === BR.a && b === BR.b) return drawSlider();
+    BR.a = a; BR.b = b; drawSlider(); load();
+  });
+  el.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") pick(Math.max(0, (BR.a ? 4 : range) - 1));
+    if (e.key === "ArrowRight") pick(Math.min(4, (BR.a ? 4 : range) + 1));
+  });
   drawSlider();
 })();
 
@@ -537,7 +585,7 @@ function render() {
   h += `</div>`;
   /* 2 · Strava / Oura: level line and totals */
   h += `<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline">
-      <div><div class="label">Your level, ${esc(D.label === "All" ? "since " + fmtDate(D.since, {day:"2-digit",month:"short",year:"numeric"}) : "last " + D.label.replace("1 ", ""))}</div>
+      <div><div class="label">Your level, ${esc(D.start ? D.label : D.label === "All" ? "since " + fmtDate(D.since, {day:"2-digit",month:"short",year:"numeric"}) : "last " + D.label.replace("1 ", ""))}</div>
       <div class="big">${esc(last && last.level ? last.level : "–")}</div></div><div class="label">as JustGoUp calculates it: the hardest grade flashed twice in 10 sessions</div></div>
       ${levelChart(S)}
       <div class="grid g4" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
