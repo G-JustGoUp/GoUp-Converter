@@ -3,34 +3,80 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JustDoStuff</title>
-<meta name="description" content="JustDoStuff: activity-tracking apps for Garmin watches. JustGoUp for bouldering, JustGoHigher for climbing, JustGoFurther for running.">
+<title>JustDoStuff · apps that track your activities</title>
+<meta name="description" content="JustDoStuff is a suite of Garmin watch apps that track your activities: JustGoUp for bouldering, JustGoHigher for climbing, JustGoFurther for running.">
 <style>
-  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fff; --line: #e5e5ea; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --bg: #111; --line: #2c2c2e; } }
-  body { margin: 0; font: 17px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
-  main { max-width: 680px; margin: 0 auto; padding: 64px 24px; }
-  h1 { font-size: 40px; margin: 0 0 8px; }
-  p.lead { color: var(--muted); margin: 0 0 40px; }
-  ul { list-style: none; padding: 0; margin: 0; }
-  li { padding: 16px 0; border-top: 1px solid var(--line); }
-  li b { display: block; }
-  li span { color: var(--muted); }
+  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fafafa; --card: #fff; --line: #e5e5ea;
+          --up: #e8590c; --higher: #2f9e44; --further: #1c7ed6; --more: #868e96; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --bg: #0d0d0f; --card: #1a1a1d; --line: #2c2c2e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
+  main { max-width: 960px; margin: 0 auto; padding: 72px 24px 48px; }
+  header h1 { font-size: clamp(40px, 7vw, 64px); line-height: 1.05; margin: 0 0 16px; letter-spacing: -0.02em; }
+  header p { font-size: 21px; color: var(--muted); margin: 0 0 56px; max-width: 560px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; border-top: 5px solid var(--c); }
+  .card h2 { margin: 0 0 2px; font-size: 24px; }
+  .sport { color: var(--c); font-weight: 600; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .card p { margin: 12px 0 0; color: var(--muted); }
+  .status { display: inline-block; margin-top: 16px; font-size: 14px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+            background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
+  .more { --c: var(--more); grid-column: 1 / -1; border: 1px dashed var(--line); display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; padding: 20px 28px; }
+  .more h2 { font-size: 20px; }
+  .more p { margin: 0; }
+  .companion { margin-top: 48px; padding: 28px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+  .companion h2 { margin: 0 0 8px; font-size: 22px; }
+  .companion p { margin: 0; color: var(--muted); }
   a { color: inherit; }
-  footer { margin-top: 48px; color: var(--muted); font-size: 14px; }
+  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; display: flex; gap: 16px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
 <main>
-  <h1>JustDoStuff</h1>
-  <p class="lead">Activity-tracking apps for Garmin watches.</p>
-  <ul>
-    <li><b>JustGoUp</b><span>Bouldering: every try, grade and send.</span></li>
-    <li><b>JustGoHigher</b><span>Climbing. Coming later.</span></li>
-    <li><b>JustGoFurther</b><span>Running. Coming later.</span></li>
-    <li><b><a href="https://github.com/G-JustGoUp/GoUp-Converter">JustDashboards</a></b><span>Your sessions as Garmin activities and dashboards, on your computer.</span></li>
-  </ul>
-  <footer>justdostuff.eu · <a href="/privacy.html">Privacy policy</a></footer>
+  <header>
+    <h1>JustDoStuff</h1>
+    <p>Apps for your Garmin watch that track what you do, so you can just go and do it.</p>
+  </header>
+
+  <section class="grid">
+    <article class="card" style="--c: var(--up)">
+      <div class="sport">Bouldering</div>
+      <h2>JustGoUp</h2>
+      <p>Every attempt, grade and send with one button. The climb clock stops by itself when you land,
+         your gym is recognised, and each session ends with a summary of how it went.</p>
+      <span class="status">Available on Connect IQ</span>
+    </article>
+    <article class="card" style="--c: var(--higher)">
+      <div class="sport">Climbing</div>
+      <h2>JustGoHigher</h2>
+      <p>Rope climbing, tracked the way JustGoUp tracks bouldering.</p>
+      <span class="status">Coming soon</span>
+    </article>
+    <article class="card" style="--c: var(--further)">
+      <div class="sport">Running</div>
+      <h2>JustGoFurther</h2>
+      <p>Running, built the same way: simple on the wrist, detailed afterwards.</p>
+      <span class="status">Coming soon</span>
+    </article>
+    <article class="card more">
+      <h2>More Stuff added soon</h2>
+      <p>Got an activity you'd like tracked? Tell us at
+         <a href="mailto:goup@justdostuff.eu">goup@justdostuff.eu</a>.</p>
+    </article>
+  </section>
+
+  <section class="companion">
+    <h2>JustDashboards</h2>
+    <p>The free companion for Mac and Windows: turns your sessions into Garmin activities with every route,
+       and shows your progress in dashboards.
+       <a href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest">Download</a></p>
+  </section>
+
+  <footer>
+    <span>© JustDoStuff</span>
+    <a href="/privacy.html">Privacy policy</a>
+    <a href="mailto:goup@justdostuff.eu">Contact</a>
+  </footer>
 </main>
 </body>
 </html>
