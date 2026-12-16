@@ -47,3 +47,8 @@ A database created before one-time sign-in links needs `migrations/001-signin.sq
 ## Deploy a new version
 
 **cPanel › Git Version Control › Manage › Pull or Deploy:** **Update from Remote**, then **Deploy HEAD Commit**.
+
+Or automatically: **cPanel › Cron Jobs**, every 15 minutes (`*/15 * * * *`), with this command (one line). It pulls
+`main` and deploys it, so whatever is merged on GitHub is live within 15 minutes:
+
+    uapi VersionControl update repository_root=/home/justdost/repositories/GoUp-Converter branch=main >/dev/null && uapi VersionControlDeployment create repository_root=/home/justdost/repositories/GoUp-Converter >/dev/null
