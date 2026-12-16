@@ -8,6 +8,7 @@
 //   PUT    /api/share                          {heart_rate, ..., skin_temp}: a toggle switched
 //                                              off deletes that data from every stored session at once
 //   GET    /api/sessions                       -> [{sport, session_id, sha256}]   what the server has
+//   PUT    /api/snapshot                       body: the dashboards for the web page (stripped like the records)
 //   PUT    /api/sessions/<sport>/<session_id>  body: the session record (JSON with "date"); categories whose
 //                                              toggle is off are removed before it is stored
 //   DELETE /api/sessions/<sport>/<session_id>
@@ -17,6 +18,7 @@
 // From the web page (justdostuff.eu/d/#<code>):
 //   POST   /api/signin                         {code} -> sets the sign-in cookie (7 days)
 //   GET    /api/me/sessions                    -> [{sport, session_id, date}]
+//   GET    /api/me/snapshot                    -> the dashboards (PUT /api/snapshot from the app)
 //   GET    /api/me/sessions/<sport>/<id>       -> the session record
 //   POST   /api/signout
 //
@@ -99,6 +101,13 @@ try {
             $q->execute([$sync]);
             jds_json($q->fetchAll()); exit;
         }
+        if ($method === 'GET' && $parts === ['me', 'snapshot']) {
+            $sf = jds_snapshot_file($c['data_dir'], $sync);
+            if (!is_file($sf)) { jds_json(['error' => 'no dashboards yet'], 404); exit; }
+            header('Content-Type: application/json; charset=utf-8');
+            header('Cache-Control: no-store');
+            readfile($sf); exit;
+        }
         if ($method === 'GET' && count($parts) > 1 && $parts[1] === 'sessions' && ($sp = session_path($parts, 2))) {
             $file = "{$c['data_dir']}/$sync/{$sp[0]}/{$sp[1]}.json";
             if (!is_file($file)) { jds_json(['error' => 'not found'], 404); exit; }
@@ -139,6 +148,19 @@ try {
         $db->prepare("UPDATE users SET $set WHERE sync_id = ?")->execute(array_merge(array_map('intval', array_values($f)), [$sync]));
         $n = jds_strip_all($db, $c['data_dir'], $sync, $f);
         jds_json(['ok' => true, 'share' => $f, 'sessions_changed' => $n]); exit;
+    }
+
+    if ($method === 'PUT' && $parts === ['snapshot']) {        // the web dashboards (sync2stuff.py dashboard_snapshot)
+        $body = file_get_contents('php://input', false, null, 0, JDS_MAX_SNAPSHOT + 1);
+        if (strlen($body) > JDS_MAX_SNAPSHOT) { jds_json(['error' => 'too large'], 413); exit; }
+        $snap = json_decode($body, true);
+        if (!is_array($snap) || !is_array($snap['sports'] ?? null)) { jds_json(['error' => 'not a dashboard snapshot'], 422); exit; }
+        jds_strip_snapshot($snap, jds_flags($db, $sync));
+        $sf = jds_snapshot_file($c['data_dir'], $sync);
+        if (!is_dir(dirname($sf)) && !mkdir(dirname($sf), 0700, true)) { jds_json(['error' => 'storage'], 500); exit; }
+        $out = json_encode($snap, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+        if (file_put_contents("$sf.tmp", $out) !== strlen($out) || !rename("$sf.tmp", $sf)) { jds_json(['error' => 'storage'], 500); exit; }
+        jds_json(['ok' => true, 'bytes' => strlen($out)]); exit;
     }
 
     if ($method === 'GET' && $parts === ['sessions']) {

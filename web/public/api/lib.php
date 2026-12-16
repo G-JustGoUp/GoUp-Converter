@@ -89,6 +89,41 @@ function jds_strip(array &$rec, array $flags): int {
     return $n;
 }
 
+const JDS_MAX_SNAPSHOT = 8388608;     // 8 MB: the web dashboards (snapshot.json)
+const JDS_SHOWN = ['heart_rate' => 'Heart rate', 'body_battery' => 'Body Battery', 'location' => 'Location'];
+
+// The web dashboards: removes what the user doesn't share from every dashboard in a snapshot
+// (the app does the same before uploading; goupconverter/sync2stuff.py strip_dashboard).
+function jds_strip_snapshot(array &$snap, array $flags): void {
+    $hr = !empty($flags['heart_rate']); $bb = !empty($flags['body_battery']); $loc = !empty($flags['location']);
+    foreach (($snap['sports'] ?? []) as $sport => $one) {
+        foreach (($one['ranges'] ?? []) as $i => $d) {
+            if (!is_array($d)) continue;
+            foreach (($d['sessions'] ?? []) as $j => $s) {
+                if (!is_array($s)) continue;
+                if (is_array($s['hr'] ?? null)) {
+                    if (!$hr) {
+                        foreach (['avg', 'max', 'wall', 'rest', 'recovery', 'ae', 'an'] as $k) $s['hr'][$k] = null;
+                        $s['hr']['zones'] = [0, 0, 0, 0, 0];
+                    }
+                    if (!$bb) $s['hr']['bb'] = [null, null];
+                    if (!$hr && !$bb) $s['hr'] = null;
+                }
+                if (!$loc) $s['place'] = '';
+                $d['sessions'][$j] = $s;
+            }
+            if (!$hr) $d['max_hr'] = null;
+            if (!$loc) foreach (($d['projects'] ?? []) as $j => $p) if (is_array($p)) $d['projects'][$j]['place'] = '';
+            $d['off'] = array_values(array_map(fn($k) => JDS_SHOWN[$k], array_filter(array_keys(JDS_SHOWN), fn($k) => empty($flags[$k]))));
+            $snap['sports'][$sport]['ranges'][$i] = $d;
+        }
+    }
+}
+
+function jds_snapshot_file(string $dataDir, string $syncId): string {
+    return "$dataDir/$syncId/snapshot.json";
+}
+
 // Applies the toggles to every stored record of a user (after one was switched off).
 function jds_strip_all(PDO $db, string $dataDir, string $syncId, array $flags): int {
     $q = $db->prepare('SELECT sport, session_id FROM files WHERE sync_id = ?');
@@ -104,6 +139,13 @@ function jds_strip_all(PDO $db, string $dataDir, string $syncId, array $flags): 
         rename("$file.tmp", $file);
         $up->execute([strlen($body), hash('sha256', $body), $syncId, $f['sport'], $f['session_id']]);
         $changed++;
+    }
+    $sf = jds_snapshot_file($dataDir, $syncId);               // and the web dashboards
+    $snap = is_file($sf) ? json_decode(file_get_contents($sf), true) : null;
+    if (is_array($snap)) {
+        jds_strip_snapshot($snap, $flags);
+        file_put_contents("$sf.tmp", json_encode($snap, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION));
+        rename("$sf.tmp", $sf);
     }
     return $changed;
 }

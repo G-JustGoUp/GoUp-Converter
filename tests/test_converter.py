@@ -293,6 +293,10 @@ def test_sync2stuff_uploads_only_what_changed():
     sync2stuff.turn_on({"location": True}, tmp_path)
     assert calls[0][1] == "/api/register" and sync2stuff.settings(tmp_path)["on"]
     assert sync2stuff.sync(tmp_path) == 1 and sync2stuff.sync(tmp_path) == 0
+    assert calls.count(("PUT", "/api/snapshot")) == 1                # web dashboards: once, then only when changed
+    snap = sync2stuff.dashboard_snapshot(tmp_path, {"location": True})
+    d = snap["sports"]["boulder"]["ranges"][4]
+    assert d["off"] == ["Heart rate", "Body Battery"] and d["max_hr"] is None and d["sessions"][0]["place"]
     rec = json.loads(server["6b101ec7"])
     assert rec["location"] == {"place": "Boulderhaus Darmstadt"} and "heart_rate" not in rec
     sync2stuff.set_share({"location": True, "heart_rate": True}, tmp_path)

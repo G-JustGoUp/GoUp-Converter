@@ -12,6 +12,10 @@
 @media (prefers-color-scheme:dark){:root{--bg:#0e0e0e;--card:#1a1a1a;--line:rgba(255,255,255,.07);--text:#f2f2f2;
 --muted:#9a9a9a;--faint:#2c2c2c;--tried:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
 *{box-sizing:border-box}
+/* on justdostuff.eu (web mode): only what works without the app and the watch */
+.web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
+#sports{display:flex;gap:4px}#sports[hidden]{display:none}#sports button{border:0;background:none;color:var(--muted);font:inherit;padding:4px 10px;border-radius:8px;cursor:pointer}
+#sports button.on{background:var(--faint);color:var(--text);font-weight:600}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar{max-width:1120px;margin:0 auto;padding:10px 24px 6px;display:flex;align-items:center;gap:24px}
@@ -87,7 +91,7 @@ svg text{font-family:inherit}
  <div class="bar">
   <span id="back" class="label" style="display:none;cursor:pointer;font-size:14px;white-space:nowrap" onclick="leaveView()">← Dashboard</span>
   <h1 id="title">Dashboard</h1>
-  <span id="watch" class="pill"></span>
+  <span id="watch" class="pill"></span><span id="sports" hidden></span>
   <span id="syncChip" class="pill" role="button" tabindex="0" onclick="openSync()" style="cursor:pointer;display:none"
     title="Sync2Stuff: back up your sessions to justdostuff.eu. Click to turn it on or off and choose what is included."></span><span style="flex:1"></span>
   <div id="slider" class="slider" tabindex="0" title="Time range"></div>
@@ -107,6 +111,7 @@ svg text{font-family:inherit}
   <div onclick="openEdit()">Edit sessions</div>
   <div onclick="call('show_activities')">Show activities folder</div>
   <div onclick="doExport()">Export to CSV/JSON</div>
+  <div onclick="openWebDashboards()">My dashboards on the web</div>
   <div onclick="call('send_idea')">Send an idea</div>
   <div id="updItem" style="display:none;border-top:1px solid var(--line)" onclick="doUpdate()"></div>
  </div>
@@ -141,6 +146,42 @@ document.addEventListener("mousemove", e => {
   t.style.left = x + "px"; t.style.top = y + "px";
 });
 function api() { return window.pywebview && window.pywebview.api; }
+
+/* ---- web mode: this same page at justdostuff.eu/d/app.html, over the dashboards Sync2Stuff uploaded
+   (GET /api/me/snapshot, one per preset time range and sport); no app, no watch ---- */
+const WEB = !window.pywebview && /^https?:$/.test(location.protocol);
+let SNAP = null, WSPORT = null;
+const SPORTS = {boulder: "Bouldering", climb: "Climbing", run: "Running"};
+if (WEB) {
+  document.documentElement.classList.add("web");
+  document.title = "My dashboards · JustDoStuff";
+  fetch("/api/me/snapshot", {credentials: "same-origin"}).then(r => {
+    if (r.status === 401) { location.replace("/d/"); return null; }
+    return r.ok ? r.json() : {sports: {}};
+  }).then(snap => {
+    if (!snap) return;
+    SNAP = snap;
+    const sports = Object.keys(SPORTS).filter(k => snap.sports[k]);
+    WSPORT = sports[0] || null;
+    const st = $("#sports");                       /* a tab per sport, only with two or more */
+    st.hidden = sports.length < 2;
+    st.innerHTML = sports.map(k => `<button data-k="${k}" class="${k === WSPORT ? "on" : ""}">${SPORTS[k]}</button>`).join("");
+    st.onclick = e => { const b = e.target.closest("button"); if (!b) return; WSPORT = b.dataset.k;
+      st.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); load(); };
+    $("#menu").innerHTML = `<div onclick="location.href='/d/?files'">My backed-up sessions (files)</div>
+      <div onclick="fetch('/api/signout',{method:'POST',credentials:'same-origin'}).then(()=>location.replace('/d/'))">Sign out</div>
+      <div onclick="location.href='/'">JustDoStuff home</div><div id="updItem" style="display:none"></div>
+      ${snap.made ? `<div class="label" style="cursor:default;border-top:1px solid var(--line)">Backed up ${esc(snap.made.replace("T", " "))}</div>` : ""}`;
+    const empty = {has: false, ranges: STOPS, range: 4};
+    window.pywebview = {api: new Proxy({
+      data: async i => WSPORT ? SNAP.sports[WSPORT].ranges[i] : empty,
+      stamp: async () => (SNAP.made || "") + WSPORT,
+      state: async () => ({watch: undefined, busy: false, job: null, sync: {}}),
+      whats_new: async () => null,
+    }, {get: (t, k) => t[k] || (async () => "")})};
+    window.dispatchEvent(new Event("pywebviewready"));
+  });
+}
 async function load() {
   D = await api().data(range, BR.a, BR.b);
   stamp = await api().stamp();
@@ -312,7 +353,7 @@ function drawSync() {
     ${SY.toggles.map(t => `<div class="row" style="align-items:center"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
       ${sw("sy_" + t.key, t.on, "syncToggle(this)")}</div>`).join("")}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my backup on the web</button>
+      <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my dashboards on the web</button>
       <button class="btn2" onclick="api().sync_now();setTimeout(refreshSync,1500)" ${SY.on ? "" : "disabled"}>Back up now</button>
       <button class="btn2" onclick="api().open_privacy()">Privacy policy</button>
       <button class="btn2" style="color:var(--bad)" onclick="syncDelete()" ${SY.account ? "" : "disabled"}>Delete my data from justdostuff.eu</button>
@@ -336,6 +377,12 @@ async function syncToggle(el) {
   el.disabled = false; await refreshSync();
 }
 async function syncWeb() { const r = await api().sync_open_web(); if (r) info(r); }
+async function openWebDashboards() {          /* ••• › My dashboards on the web: needs Sync2Stuff set up */
+  closeMenu();
+  const s = await api().sync_info();
+  if (!s.account) { await info("Your dashboards on JustDoStuff.eu come from Sync2Stuff's backup. Turn it on first, then open them from here."); return openSync(); }
+  syncWeb();
+}
 async function syncDelete() {
   if (!await modal("Delete everything this app backed up on justdostuff.eu? This can't be undone. Your sessions on this computer stay.", [["Cancel", false], ["Delete", true, true]])) return;
   const r = await api().sync_delete(); if (r) return info(r);
@@ -514,7 +561,7 @@ function pick(i) { BR.a = BR.b = null; BR.drag = null; range = i; drawSlider(); 
   const el = $("#slider"), X = e => e.clientX - el.querySelector("svg").getBoundingClientRect().left;
   el.addEventListener("click", e => { const b = e.target.closest(".presets button"); if (b) pick(+b.dataset.i); });
   el.addEventListener("pointerdown", e => {
-    if (!e.target.closest("svg")) return;
+    if (!e.target.closest("svg") || WEB) return;              /* the web has the preset ranges only */
     const [a, b] = brushWindow(), x = X(e), xa = bx(a), xb = bx(b);
     const mode = Math.abs(x - xa) < 10 && Math.abs(x - xa) <= Math.abs(x - xb) ? "a" : Math.abs(x - xb) < 10 ? "b"
                : x > xa && x < xb ? "pan" : x < xa ? "a" : "b";
@@ -570,6 +617,8 @@ function render() {
   const m = $("#main");
   if (!D.has) {
     $("#nav").style.visibility = "hidden";
+    if (WEB) { m.innerHTML = `<div class="card empty"><h2>No dashboards backed up yet</h2>
+      <p class="sub">In JustDashboards on your computer, turn Sync2Stuff on (the button at the top of the dashboard). Your dashboards show here after its next backup.</p></div>`; return; }
     m.innerHTML = `<div class="card empty"><h2>Import your first sessions</h2>
       <p class="sub">Connect the watch and import JustGoUp's sessions: this page then shows how your climbing is going.</p>
       <button class="btn" onclick="importWatch()">Import from watch</button></div>`;
@@ -712,7 +761,7 @@ function sessionCard(s) {
     <div class="label">${s.boulders} boulders · ${s.sent} sent · ${s.tries} tries · hardest ${esc(s.hardest)} · ${fmtHM(s.minutes)} · ${fmtHM(s.wall)} on the wall</div></div>
     <span class="label">▾</span></div>
     <div class="details grid g3">${det.map(([k, v]) => `<div><div class="label">${k}</div><div style="font-weight:600">${esc(v)}</div></div>`).join("")}
-      <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn2" onclick="event.stopPropagation();openEdit('${s.id}')">Edit session</button></div></div></div>`;
+      <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn2 app-only" onclick="event.stopPropagation();openEdit('${s.id}')">Edit session</button></div></div></div>`;
 }
 
 function trendTile(t) {
