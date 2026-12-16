@@ -56,7 +56,7 @@ def session(rng, start, n, level, gym, hr=True, scale=0, project=None):
         events.append(f"{t},C,")
         if by == "L":
             events.append(f"{t + climb // 1},A,{land}")
-        t += climb + rng.randint(90, 300)
+        t += climb + rng.randint(180, 720)      # rests: sessions of about 1-4 hours
     secs = t + 60
     kcal = secs // 10
     avg, mx = (rng.randint(105, 125), rng.randint(160, 185)) if hr else ("", "")
@@ -81,7 +81,7 @@ def make(folder):
     while day < datetime.datetime.now() - datetime.timedelta(days=1):
         level += rng.random() < .15
         gym = rng.choices(GYMS, [5, 3, 1])[0]
-        line = session(rng, day, rng.randint(6, 22), min(level, 11), gym,
+        line = session(rng, day, rng.randint(10, 26), min(level, 11), gym,
                        hr=rng.random() > .15,                  # some sessions without heart rate
                        project=rng.choice([None, None, 1, 2]))
         sid = line.split("|")[1]

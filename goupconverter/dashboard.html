@@ -611,15 +611,16 @@ function levelChart(S) {
 }
 
 /* one bar per session: its whole duration, with the time on the wall inside it */
-function wallChart(S) {
+function wallChart(S) {          /* per session: its duration (grey) and time on the wall (blue), both as 1h 30m */
   if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
-  const sw = slotW(S.length), ht = 210, base = ht - 26, room = base - 22, top = Math.max(...S.map(s => s.minutes), 1), bw = Math.min(34, sw * .55);
+  const sw = slotW(S.length), ht = 224, base = ht - 26, room = base - 36, top = Math.max(...S.map(s => s.minutes), 1), bw = Math.min(34, sw * .55);
   let h = `<svg width="${sw * S.length}" height="${ht}">`;
   S.forEach((s, i) => {
     const x = i * sw + sw / 2 - bw / 2, hd = room * s.minutes / top, hw = room * s.wall / top;
     h += `<rect x="${x}" y="${base - hd}" width="${bw}" height="${hd}" rx="3" fill="${css("--faint")}"><title>${fmtHM(s.minutes)} session</title></rect>
           <rect x="${x}" y="${base - hw}" width="${bw}" height="${Math.max(hw, 1)}" rx="3" fill="${css("--level")}"><title>${fmtHM(s.wall)} on the wall</title></rect>
-          <text x="${x + bw/2}" y="${base - hd - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${fmtHM(s.wall)}</text>
+          <text x="${x + bw/2}" y="${base - hd - 20}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtHM(s.minutes)}</text>
+          <text x="${x + bw/2}" y="${base - hd - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="${css("--level")}">${fmtHM(s.wall)}</text>
           <text x="${x + bw/2}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
   });
   return h + "</svg>";
