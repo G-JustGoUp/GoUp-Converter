@@ -77,16 +77,16 @@ function jds_flags(PDO $db, string $syncId): array {
     return $out;
 }
 
-// Recovery codes: 20 characters of Crockford base32 (no I, L, O, U), 100 random bits; stored as SHA-256.
+// Recovery codes: 40 characters of Crockford base32 (no I, L, O, U), 200 random bits; stored as SHA-256.
 const JDS_CODE_ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 function jds_is_code($c): bool {
-    return is_string($c) && preg_match('/^[0-9A-HJKMNP-TV-Z]{20}$/', $c) === 1;
+    return is_string($c) && preg_match('/^[0-9A-HJKMNP-TV-Z]{40}$/', $c) === 1;
 }
 
 function jds_new_code(): string {
     $c = '';
-    for ($i = 0; $i < 20; $i++) $c .= JDS_CODE_ALPHA[random_int(0, 31)];
+    for ($i = 0; $i < 40; $i++) $c .= JDS_CODE_ALPHA[random_int(0, 31)];
     return $c;
 }
 

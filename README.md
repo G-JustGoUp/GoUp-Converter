@@ -80,7 +80,7 @@ watch model (never its serial number). Heart rate, Body Battery, stress, locatio
 pressure) and skin temperature each have their own switch, off by default; switching one off deletes it online at
 once. **Delete my data from JustDoStuff.eu** removes everything.
 
-**Recovery code** (from 0.3.7): the Sync2Stuff screen shows a code like `7K2Q-…` that brings your backup to a new
+**Recovery code** (from 0.3.7): the Sync2Stuff screen shows a 40-character code (10 groups of 4) that brings your backup to a new
 computer or a fresh install: type it under **Recovery code** and click **Restore my backup**, and your backed-up sessions come back. It then
 changes, so an old copy stops working. Sessions backed up before 0.3.7 come back once the old computer, on 0.3.7, has synced again. Details: [privacy policy](https://justdostuff.eu/privacy.html).
 

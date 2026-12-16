@@ -349,7 +349,7 @@ def test_sync2stuff_recovery_code_restores_sessions():
         sync2stuff.turn_on({"location": True}, old)
         sync2stuff.sync(old)
         code = sync2stuff.show_code(sync2stuff.settings(old)["recovery"])
-        assert len(code) == 24 and sync2stuff.norm_code(code.lower().replace("-", " ")) == server["recovery"]
+        assert len(code) == 49 and sync2stuff.norm_code(code.lower().replace("-", " ")) == server["recovery"]
         sync2stuff.recover(code, new)
         assert sync2stuff.settings(new)["on"] and sync2stuff.settings(new)["share"]["location"]
         assert sync2stuff.restore(new) == (1, 0) and sync2stuff.restore(new) == (0, 0)
