@@ -65,7 +65,7 @@ def _call(method, path, s=None, body=None):
 
 
 CODE_ALPHA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"     # Crockford base32: no I, L, O, U
-CODE_LEN = 20                                         # 100 random bits
+CODE_LEN = 40                                         # 200 random bits (B asked for a long code)
 
 
 def new_code():
@@ -76,7 +76,7 @@ def norm_code(text):
     """What the user typed -> the 20-character code (dashes, spaces and case don't matter; O = 0, I/L = 1)."""
     c = "".join(ch for ch in str(text).upper() if ch.isalnum()).translate(str.maketrans("OIL", "011"))
     if len(c) != CODE_LEN or any(ch not in CODE_ALPHA for ch in c):
-        raise SyncError("that isn't a recovery code: it has 20 letters and digits, like 7K2Q-…")
+        raise SyncError(f"that isn't a recovery code: it has {CODE_LEN} letters and digits, in groups of 4")
     return c
 
 
@@ -186,7 +186,7 @@ def sync(state=None, log=lambda *_: None):
         if not s["on"] or not s.get("sync_id"):
             return 0
         try:
-            if not s.get("recovery"):                         # accounts from 0.3.6
+            if len(s.get("recovery") or "") != CODE_LEN:     # accounts from 0.3.6 (or with a shorter code)
                 s["recovery"] = new_code()
                 _call("PUT", "/api/recovery", s, {"code": s["recovery"]})
             have = {(r["sport"], r["session_id"]): r["sha256"] for r in _call("GET", "/api/sessions", s)}
@@ -219,7 +219,7 @@ def recovery_code(state=None):
     s = settings(state)
     if not s.get("sync_id"):
         raise SyncError("Sync2Stuff isn't set up yet")
-    if not s.get("recovery"):
+    if len(s.get("recovery") or "") != CODE_LEN:
         code = new_code()
         _call("PUT", "/api/recovery", s, {"code": code})
         s["recovery"] = code

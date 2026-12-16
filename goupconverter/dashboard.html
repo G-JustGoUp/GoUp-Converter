@@ -365,8 +365,8 @@ function drawSync() {
       somewhere safe that isn't this computer, like a password manager or a note on your phone. Anyone with it can see and change your backup.</p>
       <button class="btn2" onclick="syncShowCode()">Show my recovery code</button>` : `
       <p>New computer, or reinstalled? Type the recovery code you saved, and your backup and its sessions come back to this computer.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="syCode" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"
-        style="font:inherit;font-family:ui-monospace,Menlo,monospace;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);min-width:260px"
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="syCode" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"
+        style="font:inherit;font-family:ui-monospace,Menlo,monospace;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);flex:1;min-width:300px;max-width:520px"
         onkeydown="if(event.key==='Enter')syncRecover()">
       <button class="btn" id="syRecBtn" onclick="syncRecover()">Restore my backup</button></div>`}</div>`;
 }
