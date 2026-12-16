@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
   body_battery TINYINT(1) NOT NULL DEFAULT 0,
   stress       TINYINT(1) NOT NULL DEFAULT 0,
   location     TINYINT(1) NOT NULL DEFAULT 0,
+  atmospheric  TINYINT(1) NOT NULL DEFAULT 0,
+  skin_temp    TINYINT(1) NOT NULL DEFAULT 0,
   created      DATE      NOT NULL,
   last_sync    DATE      NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -13,8 +13,12 @@ const JDS_COOKIE = 'jds_session';
 //   heart_rate:   heart-rate series, average and max, recovery after tries, calories, aerobic/anaerobic estimates
 //   body_battery: Body Battery at the start and end
 //   stress:       stress at the start and end
-//   location:     place name and position
-const JDS_CATEGORIES = ['heart_rate', 'body_battery', 'stress', 'location'];
+//   location:     GPS position (and the place name it gives)
+//   atmospheric:  Atmospheric Info: weather (outside temperature, humidity) and air pressure per try
+//   skin_temp:    skin (wrist) temperature
+const JDS_CATEGORIES = ['heart_rate', 'body_battery', 'stress', 'location', 'atmospheric', 'skin_temp'];
+// Never stored, whatever the toggles: the watch's serial number (record key watch.serial).
+const JDS_NEVER = [['watch', 'serial']];
 
 function jds_config(): ?array {
     $f = dirname(__DIR__, 2) . '/jds-config.php';   // public_html/api -> home folder
@@ -78,6 +82,9 @@ function jds_strip(array &$rec, array $flags): int {
     $n = 0;
     foreach (JDS_CATEGORIES as $k) {
         if (empty($flags[$k]) && array_key_exists($k, $rec)) { unset($rec[$k]); $n++; }
+    }
+    foreach (JDS_NEVER as [$a, $b]) {
+        if (is_array($rec[$a] ?? null) && array_key_exists($b, $rec[$a])) { unset($rec[$a][$b]); $n++; }
     }
     return $n;
 }

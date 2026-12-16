@@ -3,9 +3,9 @@
 //
 // From the app (headers X-Sync-Id and X-Write-Key; keys are stored as SHA-256 only):
 //   POST   /api/register                       {sync_id, write_key, consent, share: {heart_rate, body_battery,
-//                                              stress, location}}   (no key headers; each toggle true or false)
+//                                              stress, location, atmospheric, skin_temp}}   (no key headers; each toggle true or false)
 //   GET    /api/share                          -> the toggles
-//   PUT    /api/share                          {heart_rate, body_battery, stress, location}: a toggle switched
+//   PUT    /api/share                          {heart_rate, ..., skin_temp}: a toggle switched
 //                                              off deletes that data from every stored session at once
 //   GET    /api/sessions                       -> [{sport, session_id, sha256}]   what the server has
 //   PUT    /api/sessions/<sport>/<session_id>  body: the session record (JSON with "date"); categories whose
@@ -53,7 +53,8 @@ try {
         }
         $f = jds_flags_from(is_array($b['share'] ?? null) ? $b['share'] : []);
         $q = $db->prepare('INSERT IGNORE INTO users (sync_id, write_hash, consent, created, last_sync, '
-                          . implode(', ', JDS_CATEGORIES) . ') VALUES (?, ?, ?, CURDATE(), CURDATE(), ?, ?, ?, ?)');
+                          . implode(', ', JDS_CATEGORIES) . ') VALUES (?, ?, ?, CURDATE(), CURDATE(), '
+                          . implode(', ', array_fill(0, count(JDS_CATEGORIES), '?')) . ')');
         $q->execute(array_merge([strtolower($b['sync_id']), hash('sha256', strtolower($b['write_key'])), $b['consent']],
                                 array_map('intval', array_values($f))));
         if ($q->rowCount() !== 1) { jds_json(['error' => 'exists'], 409); exit; }

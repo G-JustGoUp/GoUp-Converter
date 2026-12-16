@@ -22,7 +22,7 @@ if ($c) {
         $out['database'] = true;
         $have = $db->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
         $out['share_toggles'] = in_array('users', $have, true)
-            && (bool)$db->query("SHOW COLUMNS FROM users LIKE 'location'")->fetch();
+            && (bool)$db->query("SHOW COLUMNS FROM users LIKE 'skin_temp'")->fetch();
         $out['tables'] = array_values(array_intersect(['users', 'files', 'deletions', 'login_codes', 'web_sessions'], $have));
         $m = jds_migration_status($db);
         $out['db_updates_pending'] = $m['pending'];

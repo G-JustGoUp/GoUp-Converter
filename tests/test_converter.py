@@ -257,6 +257,20 @@ def test_watch_family():
     assert share.family("tactix 7") == "tactix" and share.family("") == "other"
 
 
+def test_sync_record_follows_the_toggles():
+    from goupconverter import syncrecord
+    s = mi.parse_line(SHARE_LINE)
+    ident = ("garmin", "fenix7", 3412345678)
+    off = syncrecord.build(s, ident, {})
+    assert off["date"] and off["tries"] and off["watch"] == {"manufacturer": "garmin", "product": "fenix7"}
+    assert not set(syncrecord.TOGGLES) & set(off)                  # everything optional is off by default
+    assert "3412345678" not in json.dumps(off)
+    on = syncrecord.build(s, ident, dict.fromkeys(syncrecord.TOGGLES, True))
+    assert set(syncrecord.TOGGLES) <= set(on) and "3412345678" not in json.dumps(on)
+    assert on["location"]["place"] == "Boulderhaus Darmstadt" and on["body_battery"] == {"start": 60, "end": 55}
+    assert "pressure" not in json.dumps(off["tries"]) and "hrr" not in json.dumps(off["tries"])
+
+
 def test_whats_new_shows_once_after_an_update():
     from goupconverter import whatsnew
     v = next(iter(whatsnew.NOTES))
