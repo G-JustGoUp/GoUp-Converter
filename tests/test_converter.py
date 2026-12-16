@@ -298,7 +298,9 @@ def test_sync2stuff_uploads_only_what_changed():
     sync2stuff.set_share({"location": True, "heart_rate": True}, tmp_path)
     assert sync2stuff.sync(tmp_path) == 1                                 # heart rate added: uploaded again
     sync2stuff.delete_all(tmp_path)
-    assert calls[-1] == ("DELETE", "/api/account") and "sync_id" not in sync2stuff.settings(tmp_path)
+    after = sync2stuff.settings(tmp_path)
+    assert calls[-1] == ("DELETE", "/api/account") and "sync_id" not in after
+    assert not after["on"] and not any(after["share"].values())          # deleting turns every switch off
     patch.stop()
 
 

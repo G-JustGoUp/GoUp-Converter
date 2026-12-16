@@ -22,7 +22,9 @@ _lock = threading.Lock()                  # one sync at a time
 
 
 class SyncError(Exception):
-    pass
+    def __init__(self, text, status=None):
+        super().__init__(text)
+        self.status = status
 
 
 def _path(state=None):
@@ -55,9 +57,9 @@ def _call(method, path, s=None, body=None):
             msg = json.loads(e.read()).get("error", "")
         except Exception:
             msg = ""
-        raise SyncError(f"justdostuff.eu answered {e.code}{': ' + msg if msg else ''}") from None
+        raise SyncError(f"the justdostuff.eu server answered {e.code}{' (' + msg + ')' if msg else ''}", e.code) from None
     except (urllib.error.URLError, TimeoutError, OSError) as e:
-        raise SyncError(f"can't reach justdostuff.eu ({getattr(e, 'reason', e)})") from None
+        raise SyncError(f"couldn't reach justdostuff.eu ({getattr(e, 'reason', e)})") from None
 
 
 def turn_on(share, state=None):
@@ -97,8 +99,12 @@ def delete_all(state=None):
     """Deletes everything on the server and forgets this install's account."""
     s = settings(state)
     if s.get("sync_id"):
-        _call("DELETE", "/api/account", s)
-    s = {"on": False, "share": s["share"]}
+        try:
+            _call("DELETE", "/api/account", s)
+        except SyncError as e:
+            if e.status != 401:          # 401: the server no longer knows this account (already deleted)
+                raise
+    s = {"on": False, "share": dict.fromkeys(syncrecord.TOGGLES, False)}     # every switch off again
     _save(s, state)
     return s
 
