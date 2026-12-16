@@ -154,6 +154,10 @@ const info = t => modal(t, [["OK", true, true]]);
 function toggleMenu(e) { e.stopPropagation(); const m = $("#menu"); m.style.display = m.style.display === "block" ? "none" : "block"; }
 function closeMenu() { $("#menu").style.display = "none"; const g = $("#gmenu"); if (g) g.remove(); }
 document.addEventListener("click", closeMenu);
+/* also on a press anywhere else, e.g. the time-range slider, which redraws itself so no click follows */
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest || !e.target.closest("#menu, #gmenu, [aria-label=More]")) closeMenu();
+}, true);
 
 async function tick() {
   ST = await api().state();
