@@ -112,7 +112,7 @@ class Api:
         return {"watch": self._attached, "busy": self._busy(), "job": job, "stamp": self.stamp(),
                 "update": self._update_info and self._update_info["version"], "version": __version__,
                 "edit": {"status": self._ed["status"], "loading": self._ed["loading"]},
-                "sync": {"running": self._sync["running"], "error": self._sync["error"]}}
+                "sync": {"running": self._sync["running"], "error": self._sync["error"], "on": sync2stuff.settings()["on"]}}
 
     def whats_new(self):
         return whatsnew.pending(core.data_dir(), __version__)
@@ -123,8 +123,8 @@ class Api:
         files = list((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []
         return f"{len(files)}:{max((f.stat().st_mtime for f in files), default=0)}"
 
-    def data(self, i):
-        return progress.dashboard_data(int(i))
+    def data(self, i, start=None, end=None):
+        return progress.dashboard_data(int(i), start=start, end=end)
 
     # ---- import ------------------------------------------------------------------------
     def start_import(self):
@@ -446,6 +446,10 @@ class Api:
         except sync2stuff.SyncError as e:
             return f"{str(e)[:1].upper()}{str(e)[1:]}."
         return ""
+
+    def send_idea(self):
+        import webbrowser
+        webbrowser.open(f"mailto:ideas@justdostuff.eu?subject=JustDashboards%20{__version__}%20idea")
 
     def open_privacy(self):
         import webbrowser

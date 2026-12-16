@@ -1,6 +1,6 @@
 """Sync2Stuff: an opt-in backup of the imported sessions to justdostuff.eu (from 0.3.6).
 
-Off until the user turns it on in the ••• menu. While on, every imported or corrected session is
+Off until the user turns it on (the Sync2Stuff button at the top of the dashboard). While on, every imported or corrected session is
 uploaded as a session record (syncrecord.build): core data always, each optional kind of data only
 while its own toggle is on. The account is a random sync ID and a secret write key, kept in
 sync2stuff.json in the app's data folder; the server keeps only the key's hash. No name, email or login.
@@ -13,7 +13,7 @@ import threading
 import urllib.error
 import urllib.request
 
-from . import __version__, core, sessions, syncrecord
+from . import __version__, core, progress, sessions, syncrecord
 
 SITE = "https://justdostuff.eu"
 POLICY = "2026-12-16"                     # the privacy policy version the user agrees to by turning it on
@@ -83,6 +83,7 @@ def set_share(share, state=None):
     s["share"] = {k: bool(share.get(k)) for k in syncrecord.TOGGLES}
     if s.get("sync_id"):
         _call("PUT", "/api/share", s, s["share"])
+    s.pop("snapshot", None)                     # upload the web dashboards again at the next sync
     _save(s, state)
     return s
 
@@ -124,6 +125,38 @@ def records(state=None, share=None):
     return out
 
 
+SHOWN = {"heart_rate": "Heart rate", "body_battery": "Body Battery", "location": "Location"}   # what dashboards show
+
+
+def strip_dashboard(d, share):
+    """Removes from one dashboard_data() result what the user doesn't share (same rules as the server's)."""
+    hr, bb, loc = (bool(share.get(k)) for k in ("heart_rate", "body_battery", "location"))
+    for s in d.get("sessions", []):
+        h = s.get("hr")
+        if h and not hr:
+            h.update(avg=None, max=None, wall=None, rest=None, recovery=None, ae=None, an=None, zones=[0] * 5)
+        if h and not bb:
+            h["bb"] = [None, None]
+        if h and not hr and not bb:
+            s["hr"] = None
+        if not loc:
+            s["place"] = ""
+    if not hr:
+        d["max_hr"] = None
+    if not loc:
+        for p in d.get("projects", []):
+            p["place"] = ""
+    d["off"] = [n for k, n in SHOWN.items() if not share.get(k)]
+    return d
+
+
+def dashboard_snapshot(state=None, share=None):
+    """What justdostuff.eu/d/ shows: the dashboards for each preset time range, per sport."""
+    ranges = [strip_dashboard(progress.dashboard_data(i, state=state), share or {}) for i in range(len(progress.RANGES))]
+    return {"format": 1, "app_version": __version__, "made": datetime.datetime.now().isoformat(timespec="minutes"),
+            "sports": {"boulder": {"ranges": ranges}} if ranges[0].get("has") else {}}
+
+
 def sync(state=None, log=lambda *_: None):
     """Uploads what the server doesn't have yet (new or changed sessions). Returns how many were sent."""
     with _lock:
@@ -138,6 +171,12 @@ def sync(state=None, log=lambda *_: None):
                     continue
                 _call("PUT", f"/api/sessions/boulder/{sid}", s, body)
                 sent += 1
+            snap = dashboard_snapshot(state, s["share"])
+            body = json.dumps({k: v for k, v in snap.items() if k != "made"}, separators=(",", ":"), sort_keys=True)
+            digest = hashlib.sha256(body.encode()).hexdigest()
+            if digest != s.get("snapshot"):                   # the web dashboards, only when they changed
+                _call("PUT", "/api/snapshot", s, json.dumps(snap, separators=(",", ":")).encode())
+                s["snapshot"] = digest
             log(f"Sync2Stuff: {sent} session(s) backed up." if sent else "Sync2Stuff: everything is backed up.")
             s.update(error=None, count=len(set(have) | {("boulder", k) for k in recs}))
         except SyncError as e:

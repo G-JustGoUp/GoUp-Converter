@@ -68,7 +68,7 @@ class EditWindow:
                                highlightbackground=BG)          # opens the list of grades
         self.grade.pack(side="left", padx=(4, 12))
         self.sent = tk.Button(bar, text="Sent", width=8, command=lambda: self.set_result(True))
-        self.fell = tk.Button(bar, text="Fell", width=8, command=lambda: self.set_result(False))
+        self.fell = tk.Button(bar, text="Tried", width=8, command=lambda: self.set_result(False))
         self.merge_btn = tk.Button(bar, text="Merge boulders", command=self.merge)
         self.split_btn = tk.Button(bar, text="Split boulder", command=self.split)
         self.delete_btn = tk.Button(bar, text="Delete try", command=self.delete)
@@ -84,7 +84,7 @@ class EditWindow:
         self.undo_btn.config(highlightbackground=BG)
         self.undo_btn.pack(side="right", padx=3)
         tk.Label(w, text="Select a boulder to change its grade, or two or more next to each other to merge them. Select "
-                         "tries to mark them Sent or Fell or delete them (a \"climb\" that wasn't one),\nor one try to "
+                         "tries to mark them Sent or Tried or delete them (a \"climb\" that wasn't one),\nor one try to "
                          "split its boulder in two there: that try starts the second boulder. Save to watch writes your changes into the "
                          "sessions on the watch. Until then they are kept on this computer; either way the next "
                          "import uses them.",
@@ -234,7 +234,7 @@ class EditWindow:
             proj = att[idx[0]]["project"]
             label = f"Boulder {pos + 1}" + (f" ({proj['colour']} project)" if proj else "")
             self.tree.insert("", "end", iid=f"b{pos}", text=label, open=True,
-                             values=(att[idx[0]]["grade"], "Sent" if sent else "Not sent",
+                             values=(att[idx[0]]["grade"], "Sent" if sent else "Tried",
                                      f"{len(idx)} {'try' if len(idx) == 1 else 'tries'}", ""))
             for n, i in enumerate(idx, 1):
                 a = att[i]

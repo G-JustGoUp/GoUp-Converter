@@ -37,16 +37,16 @@
 
   <section id="out" hidden>
     <h1>Open this page from JustDashboards</h1>
-    <p class="muted" id="why">Your dashboards open from the app on your computer: ••• › Open my dashboards.
+    <p class="muted" id="why">Your dashboards open from JustDashboards on your computer: ••• › My dashboards on the web.
        Each link works once, so a copied link can't open your data.</p>
   </section>
 
   <section id="in" hidden>
+    <p><a href="/d/app.html">← My dashboards</a></p>
     <h1>My sessions</h1>
     <div class="tabs" id="tabs" role="tablist"></div>
     <p class="muted" id="count"></p>
     <div class="card" id="list"></div>
-    <p class="muted">Dashboards arrive here with JustDashboards 0.4.0.</p>
   </section>
 </main>
 <script>
@@ -93,13 +93,16 @@
     });
   }
   var code = location.hash.slice(1);
-  history.replaceState(null, "", location.pathname);   // the code leaves the address bar at once
+  history.replaceState(null, "", location.pathname + location.search);   // the code leaves the address bar at once
   var start = /^[0-9a-f]{32}$/i.test(code)
     ? api("signin", { method: "POST", body: JSON.stringify({ code: code }) }).then(function (r) {
-        if (!r.ok) $("why").textContent = "This link was already used or has expired. Open it again from JustDashboards: ••• › Open my dashboards.";
+        if (!r.ok) $("why").textContent = "This link was already used or has expired. Open it again from JustDashboards: ••• › My dashboards on the web.";
       })
     : Promise.resolve();
-  start.then(load).catch(function () { $("why").textContent = "Couldn't reach justdostuff.eu. Try again in a moment."; show("out"); });
+  var files = location.search === "?files";              // the list of backed-up files; otherwise the dashboards
+  start.then(function () { return files ? load() : api("me/sessions").then(function (r) {
+      if (r.status === 401) show("out"); else location.replace("/d/app.html");
+    }); }).catch(function () { $("why").textContent = "Couldn't reach justdostuff.eu. Try again in a moment."; show("out"); });
   $("signout").onclick = function () { api("signout", { method: "POST" }).then(function () { $("signout").hidden = true; show("out"); }); };
 })();
 </script>

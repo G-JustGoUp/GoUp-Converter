@@ -6,7 +6,7 @@ drops it too if its toggle is off (web/public/api/lib.php JDS_CATEGORIES). Never
 serial number."""
 import datetime
 
-TOGGLES = {                      # record key -> name in the ••• menu (all off until turned on)
+TOGGLES = {                      # record key -> name on the Sync2Stuff screen (all off until turned on)
     "heart_rate": "Heart rate",
     "body_battery": "Body Battery",
     "stress": "Stress",

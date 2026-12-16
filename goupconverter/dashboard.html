@@ -5,11 +5,17 @@
 <title>JustDashboards</title>
 <style>
 :root{--bg:#f4f4f2;--card:#fff;--line:rgba(0,0,0,.08);--text:#1b1b1b;--muted:#6b6b6b;--faint:#d9d9d6;
---flash:#55AA55;--send:#AA5500;--fell:#B8B8B8;--level:#2f7fd8;--good:#3f9a3f;--bad:#c23b3b;--good-bg:rgba(85,170,85,.14);
+/* outcomes of a boulder, the same names and colours as on the watch: Flashed (sent on the first try),
+   Sent (sent after one or more falls), Tried (not sent) */
+--flash:#55AA55;--send:#AA5500;--tried:#B8B8B8;--level:#2f7fd8;--good:#3f9a3f;--bad:#c23b3b;--good-bg:rgba(85,170,85,.14);
 --bad-bg:rgba(204,51,51,.12);--z1:#AAAAAA;--z2:#3D8FD1;--z3:#55AA55;--z4:#E69138;--z5:#CC3333}
 @media (prefers-color-scheme:dark){:root{--bg:#0e0e0e;--card:#1a1a1a;--line:rgba(255,255,255,.07);--text:#f2f2f2;
---muted:#9a9a9a;--faint:#2c2c2c;--fell:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
+--muted:#9a9a9a;--faint:#2c2c2c;--tried:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
 *{box-sizing:border-box}
+/* on justdostuff.eu (web mode): only what works without the app and the watch */
+.web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
+#sports{display:flex;gap:4px}#sports[hidden]{display:none}#sports button{border:0;background:none;color:var(--muted);font:inherit;padding:4px 10px;border-radius:8px;cursor:pointer}
+#sports button.on{background:var(--faint);color:var(--text);font-weight:600}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar{max-width:1120px;margin:0 auto;padding:10px 24px 6px;display:flex;align-items:center;gap:24px}
@@ -28,7 +34,11 @@ h2{font-size:17px;font-weight:600;margin:0 0 4px}
 .label{color:var(--muted);font-size:12px}
 .btn{border:0;border-radius:999px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;background:var(--text);color:var(--bg);white-space:nowrap}
 .btn:hover{opacity:.85}
-.slider{position:relative;width:330px;height:56px;cursor:pointer;user-select:none;flex:none}
+.slider{position:relative;width:380px;height:62px;user-select:none;flex:none;touch-action:none}
+.slider svg{display:block;cursor:grab}.slider svg:active{cursor:grabbing}
+.presets{display:flex;justify-content:flex-end;gap:2px;margin-top:2px}
+.presets button{border:0;background:none;color:var(--muted);font-size:11px;padding:1px 6px;border-radius:6px;cursor:pointer}
+.presets button.on{color:var(--text);font-weight:600;background:var(--faint)}
 .ring{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
 .trend{font-size:12px}.up{color:var(--good)}.down{color:var(--bad)}.same{color:var(--muted)}
 .tile{display:flex;align-items:center;gap:14px}
@@ -44,7 +54,8 @@ h2{font-size:17px;font-weight:600;margin:0 0 4px}
 .open .details{display:grid}
 .empty{text-align:center;padding:70px 20px}
 svg text{font-family:inherit}
-.pill{font-size:12px;padding:4px 12px;border-radius:999px;white-space:nowrap}
+.pill{font-size:12px;line-height:1.3;padding:4px 12px;border-radius:12px;white-space:pre-line;text-align:center;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;align-self:center}
+.pill:empty{display:none}
 .btn2{border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:13px;cursor:pointer;background:var(--card);color:var(--text);white-space:nowrap}
 .btn2:hover{border-color:var(--muted)}
 .btn:disabled,.btn2:disabled{opacity:.35;cursor:default}
@@ -81,7 +92,9 @@ svg text{font-family:inherit}
  <div class="bar">
   <span id="back" class="label" style="display:none;cursor:pointer;font-size:14px;white-space:nowrap" onclick="leaveView()">← Dashboard</span>
   <h1 id="title">Dashboard</h1>
-  <span id="watch" class="pill"></span><span style="flex:1"></span>
+  <span id="watch" class="pill"></span><span id="sports" hidden></span>
+  <span id="syncChip" class="pill" role="button" tabindex="0" onclick="openSync()" style="cursor:pointer;display:none"
+    title="Sync2Stuff: back up your sessions to justdostuff.eu. Click to turn it on or off and choose what is included."></span><span style="flex:1"></span>
   <div id="slider" class="slider" tabindex="0" title="Time range"></div>
   <button id="importBtn" class="btn" onclick="importWatch()" aria-label="Import from watch" style="padding:8px 14px;display:flex;align-items:center">
    <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -99,7 +112,8 @@ svg text{font-family:inherit}
   <div onclick="openEdit()">Edit sessions</div>
   <div onclick="call('show_activities')">Show activities folder</div>
   <div onclick="doExport()">Export to CSV/JSON</div>
-  <div onclick="openSync()" id="syncItem">Sync2Stuff</div>
+  <div onclick="openWebDashboards()">My dashboards on the web</div>
+  <div onclick="call('send_idea')">Send an idea</div>
   <div id="updItem" style="display:none;border-top:1px solid var(--line)" onclick="doUpdate()"></div>
  </div>
  <nav id="nav">
@@ -116,6 +130,7 @@ svg text{font-family:inherit}
 <main id="main"><p class="sub">Loading…</p></main>
 <script>
 let D = null, range = 4, stamp = null;
+const BR = {a: null, b: null, drag: null};    /* the brush's chosen days (ISO), or null for a preset range */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const fmtDate = (iso, opt) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", opt || {day:"2-digit", month:"short"});
@@ -132,10 +147,47 @@ document.addEventListener("mousemove", e => {
   t.style.left = x + "px"; t.style.top = y + "px";
 });
 function api() { return window.pywebview && window.pywebview.api; }
+
+/* ---- web mode: this same page at justdostuff.eu/d/app.html, over the dashboards Sync2Stuff uploaded
+   (GET /api/me/snapshot, one per preset time range and sport); no app, no watch ---- */
+const WEB = !window.pywebview && /^https?:$/.test(location.protocol);
+let SNAP = null, WSPORT = null;
+const SPORTS = {boulder: "Bouldering", climb: "Climbing", run: "Running"};
+if (WEB) {
+  document.documentElement.classList.add("web");
+  document.title = "My dashboards · JustDoStuff";
+  fetch("/api/me/snapshot", {credentials: "same-origin"}).then(r => {
+    if (r.status === 401) { location.replace("/d/"); return null; }
+    return r.ok ? r.json() : {sports: {}};
+  }).then(snap => {
+    if (!snap) return;
+    SNAP = snap;
+    const sports = Object.keys(SPORTS).filter(k => snap.sports[k]);
+    WSPORT = sports[0] || null;
+    const st = $("#sports");                       /* a tab per sport, only with two or more */
+    st.hidden = sports.length < 2;
+    st.innerHTML = sports.map(k => `<button data-k="${k}" class="${k === WSPORT ? "on" : ""}">${SPORTS[k]}</button>`).join("");
+    st.onclick = e => { const b = e.target.closest("button"); if (!b) return; WSPORT = b.dataset.k;
+      st.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); load(); };
+    $("#menu").innerHTML = `<div onclick="location.href='/d/?files'">My backed-up sessions (files)</div>
+      <div onclick="fetch('/api/signout',{method:'POST',credentials:'same-origin'}).then(()=>location.replace('/d/'))">Sign out</div>
+      <div onclick="location.href='/'">JustDoStuff home</div><div id="updItem" style="display:none"></div>
+      ${snap.made ? `<div class="label" style="cursor:default;border-top:1px solid var(--line)">Backed up ${esc(snap.made.replace("T", " "))}</div>` : ""}`;
+    const empty = {has: false, ranges: STOPS, range: 4};
+    window.pywebview = {api: new Proxy({
+      data: async i => WSPORT ? SNAP.sports[WSPORT].ranges[i] : empty,
+      stamp: async () => (SNAP.made || "") + WSPORT,
+      state: async () => ({watch: undefined, busy: false, job: null, sync: {}}),
+      whats_new: async () => null,
+    }, {get: (t, k) => t[k] || (async () => "")})};
+    window.dispatchEvent(new Event("pywebviewready"));
+  });
+}
 async function load() {
-  D = await api().data(range);
+  D = await api().data(range, BR.a, BR.b);
   stamp = await api().stamp();
   render();
+  drawSlider();
 }
 /* ---- the window: state polled every second, the watch, jobs, menus, dialogs ---- */
 let ST = {}, view = "dash", jobHidden = true, showLog = false, updAsked = false;
@@ -154,12 +206,16 @@ const info = t => modal(t, [["OK", true, true]]);
 function toggleMenu(e) { e.stopPropagation(); const m = $("#menu"); m.style.display = m.style.display === "block" ? "none" : "block"; }
 function closeMenu() { $("#menu").style.display = "none"; const g = $("#gmenu"); if (g) g.remove(); }
 document.addEventListener("click", closeMenu);
+/* also on a press anywhere else, e.g. the time-range slider, which redraws itself so no click follows */
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest || !e.target.closest("#menu, #gmenu, [aria-label=More]")) closeMenu();
+}, true);
 
 async function tick() {
   ST = await api().state();
   const w = $("#watch");
-  if (ST.watch === true) { w.textContent = "● Watch connected"; w.style.cssText = "background:var(--good-bg);color:var(--good)"; }
-  else if (ST.watch === false) { w.textContent = "○ No watch connected"; w.style.cssText = "background:var(--faint);color:var(--muted)"; }
+  if (ST.watch === true) { w.textContent = "● Watch\nconnected"; w.style.cssText = "background:var(--good-bg);color:var(--good)"; }
+  else if (ST.watch === false) { w.textContent = "○ No watch\nconnected"; w.style.cssText = "background:var(--faint);color:var(--muted)"; }
   else { w.textContent = ""; w.style.cssText = ""; }
   const ib = $("#importBtn");
   ib.disabled = ST.busy || ST.watch === false || view !== "dash";
@@ -170,6 +226,11 @@ async function tick() {
   drawJob();
   if (view === "dash" && ST.stamp !== stamp) load();
   if (view === "edit") tickEdit();
+  const sc = $("#syncChip"), sy = ST.sync || {};
+  sc.style.display = view === "dash" ? "inline-flex" : "none";
+  sc.textContent = !sy.on ? "☁ Sync2Stuff\noff" : sy.running ? "☁ Sync2Stuff\nbacking up…" : sy.error ? "☁ Sync2Stuff\nbackup failed" : "☁ Sync2Stuff\non";
+  sc.style.background = sy.on && !sy.error ? "var(--good-bg)" : "var(--faint)";
+  sc.style.color = sy.error ? "var(--bad)" : sy.on ? "var(--good)" : "var(--muted)";
   if (view === "sync" && SY && ST.sync && SY.running !== ST.sync.running) refreshSync();
 }
 window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(tick, 1000); showWhatsNew(); });
@@ -189,6 +250,7 @@ function setView(v) {
   $("#edit").style.display = v === "edit" ? "block" : "none";
   $("#share").style.display = v === "share" ? "block" : "none";
   $("#sync").style.display = v === "sync" ? "block" : "none";
+  $("#syncChip").style.display = v === "dash" ? "inline-flex" : "none";
   $("#nav").style.display = v === "dash" ? "flex" : "none";
   $("#slider").style.visibility = v === "dash" ? "visible" : "hidden";
   $("#shareBtn").style.display = v === "dash" ? "flex" : "none";
@@ -291,9 +353,8 @@ function drawSync() {
     <h2>Also back up (each off until you turn it on)</h2>
     ${SY.toggles.map(t => `<div class="row" style="align-items:center"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
       ${sw("sy_" + t.key, t.on, "syncToggle(this)")}</div>`).join("")}
-    <p class="label">Switching one off deletes that data from every session already on justdostuff.eu, at once.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my backup on the web</button>
+      <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my dashboards on the web</button>
       <button class="btn2" onclick="api().sync_now();setTimeout(refreshSync,1500)" ${SY.on ? "" : "disabled"}>Back up now</button>
       <button class="btn2" onclick="api().open_privacy()">Privacy policy</button>
       <button class="btn2" style="color:var(--bad)" onclick="syncDelete()" ${SY.account ? "" : "disabled"}>Delete my data from justdostuff.eu</button>
@@ -302,6 +363,7 @@ function drawSync() {
 const syncShare = () => Object.fromEntries(SY.toggles.map(t => [t.key, $("#sy_" + t.key).checked]));
 async function refreshSync() { if (view !== "sync") return; SY = await api().sync_info(); drawSync(); }
 async function syncMain(el) {
+  if (!el.checked && !await modal("Turn Sync2Stuff off?\n\nNew and corrected sessions are no longer backed up. What is already on JustDoStuff.eu stays until you delete it (or 12 months after the last backup), and everything stays on your computer.", [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
   el.disabled = true;
   const r = el.checked ? await api().sync_turn_on(syncShare()) : await api().sync_turn_off();
   if (r) { el.checked = !el.checked; info(r); }
@@ -309,13 +371,19 @@ async function syncMain(el) {
 }
 async function syncToggle(el) {
   const t = SY.toggles.find(t => "sy_" + t.key === el.id);
-  if (!el.checked && SY.account && !await modal(`Switch off ${t.name}? It is deleted from every session on justdostuff.eu, now.`, [["Cancel", false], ["Switch off", true, true]])) { el.checked = true; return; }
+  if (!el.checked && !await modal(`Switch off ${t.name}?\n\nSwitching off deletes ${t.name} from all sessions on JustDoStuff.eu. It stays on your computer.`, [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
   el.disabled = true;
   const r = await api().sync_set(syncShare());
   if (r) { el.checked = !el.checked; info(r); }
   el.disabled = false; await refreshSync();
 }
 async function syncWeb() { const r = await api().sync_open_web(); if (r) info(r); }
+async function openWebDashboards() {          /* ••• › My dashboards on the web: needs Sync2Stuff set up */
+  closeMenu();
+  const s = await api().sync_info();
+  if (!s.account) { await info("Your dashboards on JustDoStuff.eu come from Sync2Stuff's backup. Turn it on first, then open them from here."); return openSync(); }
+  syncWeb();
+}
 async function syncDelete() {
   if (!await modal("Delete everything this app backed up on justdostuff.eu? This can't be undone. Your sessions on this computer stay.", [["Cancel", false], ["Delete", true, true]])) return;
   const r = await api().sync_delete(); if (r) return info(r);
@@ -334,7 +402,7 @@ async function openEdit(sid) {
   $("#edit").innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin:0 0 14px"><p class="sub" id="estatus" style="margin:0;flex:1"></p>
     <span id="etools2"></span></div><div class="ed"><div class="card slist" id="slist" style="height:620px;overflow:auto;padding:8px"></div>
     <div class="card" id="epane" style="height:620px;overflow:auto"></div></div>
-    <p class="label" style="margin-top:10px">Select a boulder to change its grade or make it a project (or add it to one of the place's projects), or two or more next to each other to merge them. Select tries to mark them Sent or Fell
+    <p class="label" style="margin-top:10px">Select a boulder to change its grade or make it a project (or add it to one of the place's projects), or two or more next to each other to merge them. Select tries to mark them Sent or Tried (fell)
     or delete them (a "climb" that wasn't one), or one try to split its boulder in two there: that try starts the second boulder.
     ${sid ? "Save keeps your corrections for this imported session on this computer (the dashboard and Export use them) and rebuilds its activity file; with the watch connected, the file still waiting on the watch is corrected too."
           : "Save to watch writes your changes into the sessions on the watch. Until then they are kept on this computer; either way the next import uses them."}</p>`;
@@ -361,15 +429,16 @@ async function pickSession(id, keep) {
   document.querySelectorAll("#slist .s").forEach(el => el.classList.toggle("on", el.getAttribute("onclick").includes(id)));
   drawPane();
 }
+const OUTCOME = {Flash: "Flashed", Sent: "Sent", Fell: "Tried"};   /* a try's result as the dashboard names it */
 const tryColour = r => r === "Flash" ? "background:rgba(85,170,85,.22);color:var(--good)" : r === "Sent" ? "background:rgba(170,85,0,.22);color:#d07a2a" : "background:var(--faint);color:var(--muted)";
 function drawPane() {
   const d = EDIT.data;
   $("#epane").innerHTML = `<div class="tools" id="tools"></div>` + d.boulders.map(b => `
     <div class="bcard ${EDIT.b.has(b.pos) ? "on" : ""}" onclick="pickBoulder(event, ${b.pos})">
       <b>Boulder ${b.pos + 1} · ${esc(b.grade)}</b>${b.project ? ` <span class="label">· <i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PCOL[b.project]}"></i> ${esc(b.project)} project</span>` : ""}
-      <span class="label">· ${b.sent ? "sent" : "not sent"} · ${b.tries.length} ${b.tries.length === 1 ? "try" : "tries"}</span><div>
+      <span class="label">· ${b.tries.some(t => t.result === "Flash") ? "flashed" : b.sent ? "sent" : "tried"} · ${b.tries.length} ${b.tries.length === 1 ? "try" : "tries"}</span><div>
       ${b.tries.map((t, n) => `<span class="chip ${EDIT.t.has(t.i) ? "on" : ""}" style="${tryColour(t.result)}" onclick="pickTry(event, ${t.i})"
-        title="Ended by ${esc(t.ended.toLowerCase())}">Try ${n + 1} · ${t.result} · ${Math.floor(t.climb / 60)}:${String(t.climb % 60).padStart(2, "0")}</span>`).join("")}</div></div>`).join("");
+        title="Ended by ${esc(t.ended.toLowerCase())}">Try ${n + 1} · ${OUTCOME[t.result] || t.result} · ${Math.floor(t.climb / 60)}:${String(t.climb % 60).padStart(2, "0")}</span>`).join("")}</div></div>`).join("");
   drawTools();
 }
 function pickBoulder(e, pos) { EDIT.t.clear(); EDIT.b.has(pos) ? EDIT.b.delete(pos) : EDIT.b.add(pos); drawPane(); }
@@ -383,7 +452,7 @@ function drawTools() {
                project: bs.length === 1 && !ts.length};
   const gname = can.grade ? d.boulders[bs[0]].grade + " ▾" : "Grade ▾";
   const b = (id, label, ok, primary) => `<button class="${primary ? "btn" : "btn2"}" ${ok && !busy ? "" : "disabled"} onclick="act(event, '${id}')">${label}</button>`;
-  el.innerHTML = b("grade", gname, can.grade) + b("sent", "Sent", can.sent) + b("fell", "Fell", can.fell) + b("merge", "Merge boulders", can.merge)
+  el.innerHTML = b("grade", gname, can.grade) + b("sent", "Sent", can.sent) + b("fell", "Tried", can.fell) + b("merge", "Merge boulders", can.merge)
     + b("split", "Split boulder", can.split) + b("delete", "Delete try", can.delete) + b("project", "Project ▾", can.project);
   const t2 = $("#etools2");
   t2.innerHTML = b("undo", "Undo", can.undo) + " " + b("reset", "Reset session", can.reset) + " " + b("save", EDIT.local ? "Save" : "Save to watch", true, true);
@@ -455,32 +524,74 @@ async function leaveView() {
   setView("dash"); load();
 }
 
-/* ---- time range slider: snaps to a stop; only the chosen stop's label shows ---- */
-const STOPS = ["1 month", "3 months", "6 months", "1 year", "All"];
-const SL = {w: 330, pad: 16, at: 4, drag: null, y: 28};   /* y: the track, in the middle of the bar */
-const sx = i => SL.pad + i * (SL.w - 2 * SL.pad) / (STOPS.length - 1);
-function drawSlider() {
-  const x = SL.drag ?? sx(SL.at), lvl = css("--level");
-  const y = SL.y;
-  let h = `<svg width="${SL.w}" height="56">
-    <line x1="${sx(0)}" y1="${y}" x2="${sx(4)}" y2="${y}" stroke="${css("--faint")}" stroke-width="4" stroke-linecap="round"/>
-    <line x1="${sx(0)}" y1="${y}" x2="${x}" y2="${y}" stroke="${lvl}" stroke-width="4" stroke-linecap="round"/>`;
-  STOPS.forEach((_, i) => h += `<circle cx="${sx(i)}" cy="${y}" r="3" fill="${sx(i) <= x ? "#fff" : css("--muted")}"/>`);
-  h += `<circle cx="${x}" cy="${y}" r="9" fill="${lvl}" stroke="#fff" stroke-width="2"/>`;
-  if (SL.drag == null) {
-    const a = SL.at === 0 ? "start" : SL.at === 4 ? "end" : "middle", tx = SL.at === 0 ? x - 9 : SL.at === 4 ? x + 9 : x;
-    h += `<text x="${tx}" y="${y + 24}" text-anchor="${a}" font-size="12" font-weight="600" fill="${css("--text")}">${STOPS[SL.at]}</text>`;
-  }
-  $("#slider").innerHTML = h + "</svg>";
+/* ---- time range brush: your whole history (boulders sent per week) with a window you drag;
+   its handles change the start and end, the window itself moves the range; presets below ---- */
+const STOPS = ["1 month", "3 months", "6 months", "1 year", "All"], SHORT = ["1M", "3M", "6M", "1Y", "All"];
+const BW = 380, BH = 40, BP = 8, DAY = 864e5;
+const dms = iso => Date.parse(iso + "T00:00:00Z"), isoOf = ms => new Date(ms).toISOString().slice(0, 10);
+function brushDomain() {
+  const o = (D && D.overview) || [];
+  const t1 = D && D.today ? dms(D.today) : Date.now(), t0 = o.length ? Math.min(dms(o[0].week), D.since ? dms(D.since) : t1) : t1 - 365 * DAY;
+  return [t0, Math.max(t1, t0 + 7 * DAY)];
 }
-function nearest(x) { let b = 0; STOPS.forEach((_, i) => { if (Math.abs(sx(i) - x) < Math.abs(sx(b) - x)) b = i; }); return b; }
-function pick(i) { const c = i !== SL.at; SL.at = i; SL.drag = null; drawSlider(); if (c) { range = i; load(); } }
+const bx = t => { const [t0, t1] = brushDomain(); return BP + (t - t0) / (t1 - t0) * (BW - 2 * BP); };
+const bt = x => { const [t0, t1] = brushDomain(); return t0 + Math.min(Math.max((x - BP) / (BW - 2 * BP), 0), 1) * (t1 - t0); };
+function brushWindow() {            /* [start ms, end ms] now shown */
+  if (BR.drag) return [BR.drag.a, BR.drag.b];
+  if (BR.a) return [dms(BR.a), dms(BR.b)];
+  const [t0, t1] = brushDomain(), days = [30, 91, 182, 365, null][range];
+  return [days ? Math.max(t0, t1 - (days - 1) * DAY) : t0, t1];
+}
+function drawSlider() {
+  const o = (D && D.overview) || [], top = Math.max(1, ...o.map(w => w.sent)), lvl = css("--level");
+  const [a, b] = brushWindow(), xa = bx(a), xb = bx(b), y = v => BH - 3 - (BH - 8) * v / top;
+  const pts = o.map(w => `${bx(dms(w.week) + 3.5 * DAY).toFixed(1)},${y(w.sent).toFixed(1)}`);
+  let h = `<svg width="${BW}" height="${BH}"><rect x="${BP}" y="1" width="${BW - 2 * BP}" height="${BH - 2}" rx="6" fill="${css("--faint")}" opacity=".55"/>`;
+  if (pts.length > 1) h += `<polygon points="${bx(dms(o[0].week) + 3.5 * DAY)},${BH - 3} ${pts.join(" ")} ${pts[pts.length - 1].split(",")[0]},${BH - 3}" fill="${css("--muted")}" opacity=".18"/>
+    <polyline points="${pts.join(" ")}" fill="none" stroke="${css("--muted")}" stroke-width="1.3" stroke-linejoin="round"/>`;
+  h += `<rect x="${xa}" y="1" width="${Math.max(xb - xa, 2)}" height="${BH - 2}" fill="${lvl}" opacity=".16"/>`;
+  for (const x of [xa, xb]) h += `<rect x="${x - 3}" y="0" width="6" height="${BH}" rx="3" fill="${lvl}"/><rect x="${x - 1}" y="${BH / 2 - 6}" width="2" height="12" rx="1" fill="#fff" opacity=".9"/>`;
+  h += "</svg>";
+  const on = BR.a || BR.drag ? -1 : range;
+  const tag = BR.drag || BR.a ? `${fmtDate(isoOf(a), {day: "2-digit", month: "short", year: "2-digit"})} – ${fmtDate(isoOf(b), {day: "2-digit", month: "short", year: "2-digit"})}` : STOPS[range];
+  $("#slider").innerHTML = h + `<div class="presets"><span class="label" style="flex:1;padding-left:${BP}px">${esc(tag)}</span>` +
+    SHORT.map((t, i) => `<button class="${i === on ? "on" : ""}" data-i="${i}">${t}</button>`).join("") + "</div>";
+}
+function pick(i) { BR.a = BR.b = null; BR.drag = null; range = i; drawSlider(); load(); }
 (() => {
-  const el = $("#slider"), pos = e => Math.min(Math.max(e.clientX - el.getBoundingClientRect().left, sx(0)), sx(4));
-  el.addEventListener("pointerdown", e => { el.setPointerCapture(e.pointerId); SL.drag = pos(e); drawSlider(); });
-  el.addEventListener("pointermove", e => { if (SL.drag != null) { SL.drag = pos(e); drawSlider(); } });
-  el.addEventListener("pointerup", e => pick(nearest(pos(e))));
-  el.addEventListener("keydown", e => { if (e.key === "ArrowLeft") pick(Math.max(0, SL.at - 1)); if (e.key === "ArrowRight") pick(Math.min(4, SL.at + 1)); });
+  const el = $("#slider"), X = e => e.clientX - el.querySelector("svg").getBoundingClientRect().left;
+  el.addEventListener("click", e => { const b = e.target.closest(".presets button"); if (b) pick(+b.dataset.i); });
+  el.addEventListener("pointerdown", e => {
+    if (!e.target.closest("svg") || WEB) return;              /* the web has the preset ranges only */
+    const [a, b] = brushWindow(), x = X(e), xa = bx(a), xb = bx(b);
+    const mode = Math.abs(x - xa) < 10 && Math.abs(x - xa) <= Math.abs(x - xb) ? "a" : Math.abs(x - xb) < 10 ? "b"
+               : x > xa && x < xb ? "pan" : x < xa ? "a" : "b";
+    BR.drag = {mode, a, b, t: bt(x)};
+    el.setPointerCapture(e.pointerId);
+    if (mode !== "pan") move(e);
+  });
+  function move(e) {
+    const d = BR.drag; if (!d) return;
+    const [t0, t1] = brushDomain(), t = bt(X(e)), min = 6 * DAY;
+    if (d.mode === "a") d.a = Math.min(t, d.b - min);
+    else if (d.mode === "b") d.b = Math.max(t, d.a + min);
+    else { const w = d.b - d.a; let na = d.a + (t - d.t); na = Math.min(Math.max(na, t0), t1 - w); d.t += na - d.a; d.a = na; d.b = na + w; }
+    drawSlider();
+  }
+  el.addEventListener("pointermove", move);
+  el.addEventListener("pointerup", () => {
+    const d = BR.drag; if (!d) return;
+    BR.drag = null;
+    const a = isoOf(Math.round(d.a / DAY) * DAY), b = isoOf(Math.round(d.b / DAY) * DAY);
+    const [t0, t1] = brushDomain();
+    if (dms(a) <= t0 + DAY && dms(b) >= t1 - DAY) return pick(4);          /* the whole history: All */
+    if (a === BR.a && b === BR.b) return drawSlider();
+    BR.a = a; BR.b = b; drawSlider(); load();
+  });
+  el.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") pick(Math.max(0, (BR.a ? 4 : range) - 1));
+    if (e.key === "ArrowRight") pick(Math.min(4, (BR.a ? 4 : range) + 1));
+  });
   drawSlider();
 })();
 
@@ -507,6 +618,8 @@ function render() {
   const m = $("#main");
   if (!D.has) {
     $("#nav").style.visibility = "hidden";
+    if (WEB) { m.innerHTML = `<div class="card empty"><h2>No dashboards backed up yet</h2>
+      <p class="sub">In JustDashboards on your computer, turn Sync2Stuff on (the button at the top of the dashboard). Your dashboards show here after its next backup.</p></div>`; return; }
     m.innerHTML = `<div class="card empty"><h2>Import your first sessions</h2>
       <p class="sub">Connect the watch and import JustGoUp's sessions: this page then shows how your climbing is going.</p>
       <button class="btn" onclick="importWatch()">Import from watch</button></div>`;
@@ -533,7 +646,7 @@ function render() {
   h += `</div>`;
   /* 2 · Strava / Oura: level line and totals */
   h += `<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline">
-      <div><div class="label">Your level, ${esc(D.label === "All" ? "since " + fmtDate(D.since, {day:"2-digit",month:"short",year:"numeric"}) : "last " + D.label.replace("1 ", ""))}</div>
+      <div><div class="label">Your level, ${esc(D.start ? D.label : D.label === "All" ? "since " + fmtDate(D.since, {day:"2-digit",month:"short",year:"numeric"}) : "last " + D.label.replace("1 ", ""))}</div>
       <div class="big">${esc(last && last.level ? last.level : "–")}</div></div><div class="label">as JustGoUp calculates it: the hardest grade flashed twice in 10 sessions</div></div>
       ${levelChart(S)}
       <div class="grid g4" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
@@ -547,7 +660,7 @@ function render() {
   h += `</section>`;
   /* 4 · climbing: pyramid, calendar, climb times */
   h += `<section id="grades"><h2>Grades</h2><p class="sub">Your grade pyramid and your climbing days.</p><div class="grid g2">
-    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent after falls</span><span><i style="background:var(--fell)"></i>Not sent</span></div>${pyramidChart(D.pyramid)}</div>
+    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${pyramidChart(D.pyramid)}</div>
     <div class="card" style="display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Climbing days · darker: more boulders sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></div>
     <div class="card" style="margin-top:14px"><div class="label">Climb time per try · box: the middle half, line: the median, whiskers: 10 % to 90 % · number: tries</div>${spreadChart(D.spreads)}</div></section>`;
   /* time on the wall */
@@ -573,8 +686,8 @@ function render() {
   h += D.projects.length ? `<div class="grid g3">${D.projects.map(projectCard).join("")}</div>` : `<div class="card"><p class="sub" style="margin:0">No projects yet.</p></div>`;
   h += `</section>`;
   /* sessions: stacked bars, then a card per session */
-  h += `<section id="sessions"><h2>Sessions</h2><p class="sub">Each session's tries. Click a session for its details.</p>
-    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent after falls</span><span><i style="background:var(--fell)"></i>Fell</span></div>
+  h += `<section id="sessions"><h2>Sessions</h2><p class="sub">Each session's boulders: flashed, sent or tried. Click a session for its details.</p>
+    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>
     <div class="scroll" id="barscroll">${triesChart(S)}</div></div>
     <div class="card" style="margin-top:14px;padding:12px"><div class="label" style="margin:0 4px 8px">${S.length} session(s), newest first</div>
     <div class="grid" style="height:520px;overflow-y:auto;padding:2px 4px;align-content:start">${S.slice().reverse().map(sessionCard).join("") || `<p class="sub">No sessions in this time range.</p>`}</div></div></section>`;
@@ -607,29 +720,30 @@ function levelChart(S) {
 }
 
 /* one bar per session: its whole duration, with the time on the wall inside it */
-function wallChart(S) {
+function wallChart(S) {          /* per session: its duration (grey) and time on the wall (blue), both as 1h 30m */
   if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
-  const sw = slotW(S.length), ht = 210, base = ht - 26, room = base - 22, top = Math.max(...S.map(s => s.minutes), 1), bw = Math.min(34, sw * .55);
+  const sw = slotW(S.length), ht = 224, base = ht - 26, room = base - 36, top = Math.max(...S.map(s => s.minutes), 1), bw = Math.min(34, sw * .55);
   let h = `<svg width="${sw * S.length}" height="${ht}">`;
   S.forEach((s, i) => {
     const x = i * sw + sw / 2 - bw / 2, hd = room * s.minutes / top, hw = room * s.wall / top;
     h += `<rect x="${x}" y="${base - hd}" width="${bw}" height="${hd}" rx="3" fill="${css("--faint")}"><title>${fmtHM(s.minutes)} session</title></rect>
           <rect x="${x}" y="${base - hw}" width="${bw}" height="${Math.max(hw, 1)}" rx="3" fill="${css("--level")}"><title>${fmtHM(s.wall)} on the wall</title></rect>
-          <text x="${x + bw/2}" y="${base - hd - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${fmtHM(s.wall)}</text>
+          <text x="${x + bw/2}" y="${base - hd - 20}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtHM(s.minutes)}</text>
+          <text x="${x + bw/2}" y="${base - hd - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="${css("--level")}">${fmtHM(s.wall)}</text>
           <text x="${x + bw/2}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
   });
   return h + "</svg>";
 }
 function triesChart(S) {
   if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
-  const sw = slotW(S.length), ht = 210, base = ht - 26, room = base - 22, top = Math.max(...S.map(s => s.tries), 1), bw = Math.min(34, sw * .55);
+  const sw = slotW(S.length), ht = 210, base = ht - 26, room = base - 22, top = Math.max(...S.map(s => s.boulders), 1), bw = Math.min(34, sw * .55);
   let h = `<svg width="${sw * S.length}" height="${ht}">`;
   S.forEach((s, i) => {
     let y = base; const x = i * sw + sw / 2 - bw / 2;
-    for (const [k, c] of [["flashed", "--flash"], ["sent_late", "--send"], ["fell", "--fell"]]) {
+    for (const [k, c] of [["flashed", "--flash"], ["sent_late", "--send"], ["tried", "--tried"]]) {
       const hh = room * s[k] / top; if (hh > 0) h += `<rect x="${x}" y="${y - hh}" width="${bw}" height="${hh}" rx="3" fill="${css(c)}"/>`; y -= hh;
     }
-    h += `<text x="${x + bw/2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${s.tries}</text>
+    h += `<text x="${x + bw/2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${s.boulders}</text>
           <text x="${x + bw/2}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
   });
   return h + "</svg>";
@@ -637,7 +751,7 @@ function triesChart(S) {
 
 let HAS = {hr: true, bb: true, place: true};
 function sessionCard(s) {
-  const colour = s.flashed ? "var(--flash)" : s.sent ? "var(--send)" : "var(--fell)", r = s.hr;
+  const colour = s.flashed ? "var(--flash)" : s.sent ? "var(--send)" : "var(--tried)", r = s.hr;
   const det = [["Send rate", s.rate + " %"], ["Flashed", s.flashed], ["Hardest flash", s.flash_grade], ["Your level after it", s.level || "–"]];
   if (HAS.hr) det.push(["Average heart rate", r && r.avg ? r.avg + " bpm" : "–"], ["Max heart rate", r && r.max ? r.max + " bpm" : "–"],
     ["Drop in 60 s after a try", r && r.recovery != null ? r.recovery + " bpm" : "–"],
@@ -648,7 +762,7 @@ function sessionCard(s) {
     <div class="label">${s.boulders} boulders · ${s.sent} sent · ${s.tries} tries · hardest ${esc(s.hardest)} · ${fmtHM(s.minutes)} · ${fmtHM(s.wall)} on the wall</div></div>
     <span class="label">▾</span></div>
     <div class="details grid g3">${det.map(([k, v]) => `<div><div class="label">${k}</div><div style="font-weight:600">${esc(v)}</div></div>`).join("")}
-      <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn2" onclick="event.stopPropagation();openEdit('${s.id}')">Edit session</button></div></div></div>`;
+      <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn2 app-only" onclick="event.stopPropagation();openEdit('${s.id}')">Edit session</button></div></div></div>`;
 }
 
 function trendTile(t) {
@@ -666,7 +780,7 @@ function pyramidChart(P) {
   P.forEach((r, i) => {
     const y = 3 + i * rh, tot = r.flashed + r.sent + r.not_sent; let x = mid - room * tot / widest / 2;
     h += `<text x="40" y="${y + 15}" text-anchor="end" font-size="12" font-weight="600" fill="${css("--text")}">${esc(r.grade)}</text>`;
-    for (const [k, c] of [["flashed", "--flash"], ["sent", "--send"], ["not_sent", "--fell"]]) {
+    for (const [k, c] of [["flashed", "--flash"], ["sent", "--send"], ["not_sent", "--tried"]]) {
       const ww = room * r[k] / widest; if (ww > 0) h += `<rect x="${x}" y="${y}" width="${ww}" height="${rh - 6}" fill="${css(c)}"/>`; x += ww;
     }
     h += `<text x="${x + 6}" y="${y + 14}" font-size="11" fill="${css("--muted")}">${r.flashed + r.sent}/${tot}</text>`;
@@ -717,7 +831,7 @@ function spreadChart(B) {
     const tip = `${b.grade} · ${b.n} ${b.n === 1 ? "try" : "tries"}\nShortest ${fmtMS(b.min)} · longest ${fmtMS(b.max)}\nMedian ${fmtMS(b.median)} · middle half ${fmtMS(b.q1)}–${fmtMS(b.q3)}`;
     h += `<g data-tip="${esc(tip)}" style="cursor:default"><rect x="${left + i * sw}" y="0" width="${sw}" height="${ht}" fill="transparent"/>
       <line x1="${x}" y1="${Y(b.low)}" x2="${x}" y2="${Y(b.high)}" stroke="${css("--muted")}"/>
-      <rect x="${x - bw/2}" y="${Y(b.q3)}" width="${bw}" height="${Math.max(2, Y(b.q1) - Y(b.q3))}" rx="4" fill="${css("--fell")}"/>
+      <rect x="${x - bw/2}" y="${Y(b.q3)}" width="${bw}" height="${Math.max(2, Y(b.q1) - Y(b.q3))}" rx="4" fill="${css("--tried")}"/>
       <line x1="${x - bw/2}" y1="${Y(b.median)}" x2="${x + bw/2}" y2="${Y(b.median)}" stroke="${css("--send")}" stroke-width="3"/>
       <text x="${x}" y="${base + 18}" text-anchor="middle" font-size="12" font-weight="600" fill="${css("--text")}">${esc(b.grade)}</text>
       <text x="${x}" y="${base + 33}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${b.n}</text></g>`;
