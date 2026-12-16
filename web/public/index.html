@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JustDoStuff · apps that track your activities</title>
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="description" content="JustDoStuff is a suite of Garmin watch apps that track your activities: JustGoUp for bouldering, JustGoHigher for climbing, JustGoFurther for running.">
 <style>
   :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fafafa; --card: #fff; --line: #e5e5ea;
@@ -16,6 +19,12 @@
   header p { font-size: 21px; color: var(--muted); margin: 0 0 56px; max-width: 560px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px; border-top: 5px solid var(--c); }
+  .card { position: relative; overflow: hidden; }
+  .card > * { position: relative; }
+  .card[data-icon]::before { content: ""; position: absolute; right: -40px; bottom: -40px; width: 220px; height: 220px;
+            background: var(--icon) center / contain no-repeat; opacity: 0.10; pointer-events: none; }
+  a.status { text-decoration: none; }
+  a.status:hover { text-decoration: underline; }
   .card h2 { margin: 0 0 2px; font-size: 24px; }
   .sport { color: var(--c); font-weight: 600; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; }
   .card p { margin: 12px 0 0; color: var(--muted); }
@@ -45,12 +54,12 @@
   </header>
 
   <section class="grid">
-    <article class="card" style="--c: var(--up)">
+    <article class="card" data-icon style="--c: var(--up); --icon: url(/justgoup-icon.svg)">
       <div class="sport">Bouldering</div>
       <h2>JustGoUp</h2>
       <p>Every attempt, grade and send with one button. The climb clock stops by itself when you land,
          your gym is recognised, and each session ends with a summary of how it went.</p>
-      <span class="status">Available on Connect IQ</span>
+      <a class="status" href="https://apps.garmin.com/apps/4454087d-31ac-4e06-a0f4-7c2521fb9a45" target="_blank" rel="noopener">Available on Connect IQ ↗</a>
     </article>
     <article class="card" style="--c: var(--higher)">
       <div class="sport">Climbing</div>
