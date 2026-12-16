@@ -4,6 +4,7 @@ Add the new version's entry here when bumping __version__. Each item: (what chan
 A fresh install shows nothing (there's nothing it was updated from); a version without notes
 shows nothing either.
 """
+import os
 from pathlib import Path
 
 NOTES = {
@@ -21,6 +22,9 @@ SEEN = "seen-version.txt"
 def pending(state, version):
     """The notes to show now, or None. Records the version, so they show only once."""
     state = Path(state)
+    if os.environ.get("GOUP_WHATSNEW") in NOTES:          # previews and tests: show these notes now
+        v = os.environ["GOUP_WHATSNEW"]
+        return {"version": v, "items": [list(i) for i in NOTES[v]]}
     f = state / SEEN
     seen = f.read_text().strip() if f.exists() else None
     if seen == version:
