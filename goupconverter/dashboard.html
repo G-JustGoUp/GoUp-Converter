@@ -50,6 +50,10 @@ svg text{font-family:inherit}
 .btn:disabled,.btn2:disabled{opacity:.35;cursor:default}
 .menu{position:absolute;right:24px;top:58px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 0;
  min-width:230px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:none;z-index:9}
+.sw{position:relative;display:inline-block;width:44px;height:26px;flex:none}.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:var(--line);border-radius:13px;cursor:pointer;transition:.2s}
+.sw span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--good)}.sw input:checked+span:before{transform:translateX(18px)}
 .menu div{padding:8px 16px;cursor:pointer}.menu div:hover{background:var(--faint)}
 .panel{max-width:1120px;margin:14px auto 0;padding:0 24px}
 .prog{height:6px;border-radius:3px;background:var(--faint);margin:10px 0}.prog div{height:6px;border-radius:3px;background:var(--level);transition:width .4s}
@@ -95,6 +99,7 @@ svg text{font-family:inherit}
   <div onclick="openEdit()">Edit sessions</div>
   <div onclick="call('show_activities')">Show activities folder</div>
   <div onclick="doExport()">Export to CSV/JSON</div>
+  <div onclick="openSync()" id="syncItem">Sync2Stuff</div>
   <div id="updItem" style="display:none;border-top:1px solid var(--line)" onclick="doUpdate()"></div>
  </div>
  <nav id="nav">
@@ -106,6 +111,7 @@ svg text{font-family:inherit}
 <main id="edit" style="display:none"></main>
 <div id="tip"></div>
 <main id="share" style="display:none"></main>
+<main id="sync" style="display:none"></main>
 <div id="modal" class="modal"><div class="card"><div id="mtext" style="margin-bottom:16px;white-space:pre-wrap"></div><div id="mbtns" style="display:flex;gap:8px;justify-content:flex-end"></div></div></div>
 <main id="main"><p class="sub">Loading…</p></main>
 <script>
@@ -164,6 +170,7 @@ async function tick() {
   drawJob();
   if (view === "dash" && ST.stamp !== stamp) load();
   if (view === "edit") tickEdit();
+  if (view === "sync" && SY && ST.sync && SY.running !== ST.sync.running) refreshSync();
 }
 window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(tick, 1000); showWhatsNew(); });
 
@@ -181,11 +188,12 @@ function setView(v) {
   $("#main").style.display = v === "dash" ? "block" : "none";
   $("#edit").style.display = v === "edit" ? "block" : "none";
   $("#share").style.display = v === "share" ? "block" : "none";
+  $("#sync").style.display = v === "sync" ? "block" : "none";
   $("#nav").style.display = v === "dash" ? "flex" : "none";
   $("#slider").style.visibility = v === "dash" ? "visible" : "hidden";
   $("#shareBtn").style.display = v === "dash" ? "flex" : "none";
   $("#back").style.display = v === "dash" ? "none" : "inline";
-  $("#title").textContent = {dash: "Dashboard", edit: "Edit sessions", share: "Help make it better"}[v];
+  $("#title").textContent = {dash: "Dashboard", edit: "Edit sessions", share: "Help make it better", sync: "Sync2Stuff"}[v];
   window.scrollTo(0, 0);
 }
 
@@ -258,6 +266,60 @@ async function sendShare() {
   const r = await api().share_send();
   if (r) { $("#sendBtn").disabled = false; return info(r); }
   await info("Sent. Thank you!"); leaveView();
+}
+
+/* ---- Sync2Stuff: the backup to justdostuff.eu, with a switch per kind of optional data ---- */
+let SY = null;
+async function openSync() {
+  closeMenu(); SY = await api().sync_info(); setView("sync"); drawSync();
+}
+function syncStatus() {
+  if (!SY.on) return SY.account ? "Off. Your backup stays on justdostuff.eu until you delete it, or 12 months after the last sync." : "Off. Nothing is uploaded.";
+  if (SY.running) return "Backing up…";
+  if (SY.error) return `On, but the last backup failed: ${SY.error}. It tries again after the next import or edit.`;
+  return SY.last ? `On. ${SY.count ?? 0} session(s) backed up, last checked ${SY.last.replace("T", " ")}.` : "On.";
+}
+function drawSync() {
+  const sw = (id, on, onchange) => `<label class="sw"><input type="checkbox" id="${id}" ${on ? "checked" : ""} onchange="${onchange}"><span></span></label>`;
+  $("#sync").innerHTML = `<div class="card">
+    <div style="display:flex;gap:16px;align-items:center;justify-content:space-between">
+      <div><h2 style="margin:0">Back up my sessions to justdostuff.eu</h2>
+      <p class="sub" id="systatus" style="margin:6px 0 0">${esc(syncStatus())}</p></div>${sw("syMain", SY.on, "syncMain(this)")}</div>
+    <p>While this is on, every session you import or correct is uploaded, so it's safe if this computer isn't, and you can see
+    it on the web. Always included: date, times and every try (grade, result, climb time, landing, motion) and the watch model.
+    Never the watch's serial number, your name or email. ${SY.on ? "" : "Turning it on means you agree to the <a href='#' onclick='api().open_privacy();return false'>privacy policy</a>."}</p>
+    <h2>Also back up (each off until you turn it on)</h2>
+    ${SY.toggles.map(t => `<div class="row" style="align-items:center"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
+      ${sw("sy_" + t.key, t.on, "syncToggle(this)")}</div>`).join("")}
+    <p class="label">Switching one off deletes that data from every session already on justdostuff.eu, at once.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my backup on the web</button>
+      <button class="btn2" onclick="api().sync_now();setTimeout(refreshSync,1500)" ${SY.on ? "" : "disabled"}>Back up now</button>
+      <button class="btn2" onclick="api().open_privacy()">Privacy policy</button>
+      <button class="btn2" style="color:var(--bad)" onclick="syncDelete()" ${SY.account ? "" : "disabled"}>Delete my data from justdostuff.eu</button>
+    </div></div>`;
+}
+const syncShare = () => Object.fromEntries(SY.toggles.map(t => [t.key, $("#sy_" + t.key).checked]));
+async function refreshSync() { if (view !== "sync") return; SY = await api().sync_info(); drawSync(); }
+async function syncMain(el) {
+  el.disabled = true;
+  const r = el.checked ? await api().sync_turn_on(syncShare()) : await api().sync_turn_off();
+  if (r) { el.checked = !el.checked; info(r); }
+  el.disabled = false; await refreshSync(); setTimeout(refreshSync, 2000);
+}
+async function syncToggle(el) {
+  const t = SY.toggles.find(t => "sy_" + t.key === el.id);
+  if (!el.checked && SY.account && !await modal(`Switch off ${t.name}? It is deleted from every session on justdostuff.eu, now.`, [["Cancel", false], ["Switch off", true, true]])) { el.checked = true; return; }
+  el.disabled = true;
+  const r = await api().sync_set(syncShare());
+  if (r) { el.checked = !el.checked; info(r); }
+  el.disabled = false; await refreshSync();
+}
+async function syncWeb() { const r = await api().sync_open_web(); if (r) info(r); }
+async function syncDelete() {
+  if (!await modal("Delete everything this app backed up on justdostuff.eu? This can't be undone. Your sessions on this computer stay.", [["Cancel", false], ["Delete", true, true]])) return;
+  const r = await api().sync_delete(); if (r) return info(r);
+  await refreshSync(); info("Deleted. Sync2Stuff is off.");
 }
 
 /* ---- Edit sessions: the sessions waiting on the watch, a session's boulders and tries ---- */

@@ -166,7 +166,7 @@ try {
                 jds_json(['error' => 'not a session record (JSON with a "date": "YYYY-MM-DD")'], 422); exit;
             }
             if (jds_strip($rec, jds_flags($db, $sync))) {             // the app should strip it; never store it anyway
-                $body = json_encode($rec, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $body = json_encode($rec, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
             }
             if (!is_dir(dirname($file)) && !mkdir(dirname($file), 0700, true)) {
                 jds_json(['error' => 'storage'], 500); exit;

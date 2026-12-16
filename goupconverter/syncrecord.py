@@ -16,9 +16,9 @@ TOGGLES = {                      # record key -> name in the ••• menu (all
 }
 
 
-def build(s, identity=None, share=None):
-    """s: a parsed session (sessions.parse_line). identity: (manufacturer, product, serial) or None.
-    share: {toggle key: bool}; anything missing is off."""
+def build(s, identity=None, share=None, family=None):
+    """s: a parsed session (sessions.parse_line). identity: (manufacturer, product, serial) or None;
+    family: the watch family the app noted at import ("fenix", ...). share: {toggle key: bool}; missing = off."""
     on = lambda k: bool((share or {}).get(k))
     day = datetime.datetime.fromtimestamp(s["start"] + s["tz"], datetime.timezone.utc).date()
     rec = {
@@ -30,6 +30,8 @@ def build(s, identity=None, share=None):
     }
     if identity:
         rec["watch"] = {"manufacturer": identity[0], "product": identity[1]}   # identity[2], the serial, stays here
+    if family and "watch" not in rec:
+        rec["watch"] = {"family": family}
     if on("heart_rate"):
         rec["heart_rate"] = {"avg": s["avg_hr"], "max": s["max_hr"], "kcal": s["kcal"], "aerobic": s["ae"],
                              "anaerobic": s["an"], "series": s["hr"], "recovery": [a["hrr"] for a in s["attempts"]]}

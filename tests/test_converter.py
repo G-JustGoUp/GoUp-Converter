@@ -271,6 +271,33 @@ def test_sync_record_follows_the_toggles():
     assert "pressure" not in json.dumps(off["tries"]) and "hrr" not in json.dumps(off["tries"])
 
 
+def test_sync2stuff_uploads_only_what_changed(tmp_path, monkeypatch):
+    import hashlib
+    from goupconverter import sync2stuff
+    (tmp_path / "sessions").mkdir()
+    (tmp_path / "sessions" / "6b101ec7.json").write_text(json.dumps({"line": SHARE_LINE, "family": "fenix"}))
+    server, calls = {}, []
+
+    def fake(method, path, s=None, body=None):
+        calls.append((method, path))
+        if path == "/api/sessions":
+            return [{"sport": "boulder", "session_id": k, "sha256": hashlib.sha256(v).hexdigest()} for k, v in server.items()]
+        if method == "PUT" and path.startswith("/api/sessions/"):
+            server[path.rsplit("/", 1)[1]] = body
+        return {}
+    monkeypatch.setattr(sync2stuff, "_call", fake)
+    assert sync2stuff.sync(tmp_path) == 0 and not calls               # off: nothing leaves the computer
+    sync2stuff.turn_on({"location": True}, tmp_path)
+    assert calls[0][1] == "/api/register" and sync2stuff.settings(tmp_path)["on"]
+    assert sync2stuff.sync(tmp_path) == 1 and sync2stuff.sync(tmp_path) == 0
+    rec = json.loads(server["6b101ec7"])
+    assert rec["location"] == {"place": "Boulderhaus Darmstadt"} and "heart_rate" not in rec
+    sync2stuff.set_share({"location": True, "heart_rate": True}, tmp_path)
+    assert sync2stuff.sync(tmp_path) == 1                                 # heart rate added: uploaded again
+    sync2stuff.delete_all(tmp_path)
+    assert calls[-1] == ("DELETE", "/api/account") and "sync_id" not in sync2stuff.settings(tmp_path)
+
+
 def test_whats_new_shows_once_after_an_update():
     from goupconverter import whatsnew
     v = next(iter(whatsnew.NOTES))

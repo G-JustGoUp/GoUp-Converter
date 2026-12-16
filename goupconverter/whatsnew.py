@@ -8,6 +8,14 @@ import os
 from pathlib import Path
 
 NOTES = {
+    "0.3.6": [
+        ("Sync2Stuff (••• menu): back up your sessions to justdostuff.eu, and see them on the web.",
+         "So your sessions are safe even if this computer isn't. It's off until you turn it on."),
+        ("Separate switches for heart rate, Body Battery, stress, location, Atmospheric Info and skin temperature.",
+         "So you decide about each kind of personal data on its own; switching one off deletes it online at once."),
+        ("The watch's serial number is never uploaded.",
+         "Nothing needs it, so it stays on your computer."),
+    ],
     "0.3.5": [
         ("Help make it better now says which activity each share is from (bouldering for now).",
          "So climbing and running shares can go to their own tables later, without mixing with bouldering."),

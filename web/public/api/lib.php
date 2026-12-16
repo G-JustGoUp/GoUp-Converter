@@ -99,7 +99,7 @@ function jds_strip_all(PDO $db, string $dataDir, string $syncId, array $flags): 
         $file = "$dataDir/$syncId/{$f['sport']}/{$f['session_id']}.json";
         $rec = is_file($file) ? json_decode(file_get_contents($file), true) : null;
         if (!is_array($rec) || !jds_strip($rec, $flags)) continue;
-        $body = json_encode($rec, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $body = json_encode($rec, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
         file_put_contents("$file.tmp", $body);
         rename("$file.tmp", $file);
         $up->execute([strlen($body), hash('sha256', $body), $syncId, $f['sport'], $f['session_id']]);
