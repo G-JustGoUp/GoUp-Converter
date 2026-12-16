@@ -56,6 +56,7 @@ h2{font-size:17px;font-weight:600;margin:0 0 4px}
 svg text{font-family:inherit}
 .pill{font-size:12px;line-height:1.3;padding:4px 12px;border-radius:12px;white-space:pre-line;text-align:center;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;align-self:center}
 .pill:empty{display:none}
+@media (max-width:1000px){.bar{gap:16px}}
 .btn2{border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:13px;cursor:pointer;background:var(--card);color:var(--text);white-space:nowrap}
 .btn2:hover{border-color:var(--muted)}
 .btn:disabled,.btn2:disabled{opacity:.35;cursor:default}
@@ -559,7 +560,8 @@ async function leaveView() {
 /* ---- time range brush: your whole history (boulders sent per week) with a window you drag;
    its handles change the start and end, the window itself moves the range; presets below ---- */
 const STOPS = ["1 month", "3 months", "6 months", "1 year", "All"], SHORT = ["1M", "3M", "6M", "1Y", "All"];
-const BW = 380, BH = 40, BP = 8, DAY = 864e5;
+let BW = 380;                       // the time-range graph: narrower in a small window, so ••• stays in view
+const BH = 40, BP = 8, DAY = 864e5;
 const dms = iso => Date.parse(iso + "T00:00:00Z"), isoOf = ms => new Date(ms).toISOString().slice(0, 10);
 function brushDomain() {
   const o = (D && D.overview) || [];
@@ -575,6 +577,7 @@ function brushWindow() {            /* [start ms, end ms] now shown */
   return [days ? Math.max(t0, t1 - (days - 1) * DAY) : t0, t1];
 }
 function drawSlider() {
+  BW = window.innerWidth < 1100 ? 280 : 380; $("#slider").style.width = BW + "px";
   const o = (D && D.overview) || [], top = Math.max(1, ...o.map(w => w.sent)), lvl = css("--level");
   const [a, b] = brushWindow(), xa = bx(a), xb = bx(b), y = v => BH - 3 - (BH - 8) * v / top;
   const pts = o.map(w => `${bx(dms(w.week) + 3.5 * DAY).toFixed(1)},${y(w.sent).toFixed(1)}`);
@@ -900,7 +903,7 @@ function projectCard(p) {
     <div><div class="label">Days</div><div class="big" style="font-size:22px">${p.days.length}</div></div>
     <div><div class="label">${done ? "Sent on" : "Since"}</div><div style="font-weight:600;margin-top:4px">${fmtDate(done ? p.sent : p.first)}</div></div></div></div>`;
 }
-window.addEventListener("resize", () => D && render());
+window.addEventListener("resize", () => { drawSlider(); if (D) render(); });
 </script>
 </body>
 </html>
