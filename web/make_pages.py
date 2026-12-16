@@ -22,11 +22,18 @@ APPS = [
          ("Activities with routes", "Imports your sessions from the watch by USB and adds each one to your watch app "
           "as an activity, with every boulder as its own lap."),
          ("Dashboards", "Send rate, your level, trends, the grade pyramid, climbing days, time on the wall, heart "
-          "rate, records and projects, for any time range you pick."),
+          "rate, records and projects. Drag the time slider to look at any stretch, and every sport gets its own tab."),
+         ("Flashed, Sent, Tried", "Every boulder in one of three colours: green for a first-try send, orange for a "
+          "send after falls, grey for not yet."),
          ("Correct a session", "Change a grade, mark a try Sent or Tried, merge or split boulders. The activity is "
           "rebuilt to match."),
-         ("Sync2Stuff (optional)", "Back up your sessions to JustDoStuff.eu and see them on the web. Off until you "
-          "turn it on, with a separate switch for each kind of personal data."),
+         ("Sync2Stuff (optional)", "Backs up every session to JustDoStuff.eu. Off until you turn it on, with its own "
+          "switch for heart rate, Body Battery, stress, location, weather and skin temperature: switch one off and "
+          "it's deleted online at once."),
+         ("Your dashboards on the web", "With Sync2Stuff on, open the same dashboards in any browser with one click "
+          "from the app. No account, no password."),
+         ("Recovery code", "New computer, or reinstalled? Type your recovery code, and your backup and every session "
+          "come back."),
          ("Export", "Every try as CSV or JSON, for your own spreadsheets."),
          ("Help make it better (optional)", "Share anonymised sessions to improve landing detection. You see exactly "
           "what is sent first."),
