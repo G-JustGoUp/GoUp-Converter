@@ -83,6 +83,7 @@
           b.onclick = function () { current = k; draw(rows, k); };
           $("tabs").appendChild(b);
         });
+        $("tabs").hidden = sports.length < 2;            // tabs only when there is more than one sport
         draw(rows, tab);
         show("in");
       });
