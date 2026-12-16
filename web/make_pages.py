@@ -15,12 +15,12 @@ STORE = "https://apps.garmin.com/apps/4454087d-31ac-4e06-a0f4-7c2521fb9a45"
 APPS = [
     {"slug": "justdashboards", "name": "JustDashboards", "sport": "Mac & Windows", "colour": "#7048e8",
      "icon": "/justdashboards-icon.svg",
-     "tagline": "The free companion for your JustDoStuff apps: every session becomes a Garmin activity with its "
-                "routes, and your progress shows in dashboards.",
+     "tagline": "The free companion for your JustDoStuff apps: every session becomes an activity with its "
+                "routes in your watch's fitness app, and your progress shows in dashboards.",
      "cta": "download",
      "features": [
-         ("Garmin activities with routes", "Imports your sessions from the watch by USB and adds each one to Garmin "
-          "Connect as an activity, with every boulder as its own lap."),
+         ("Activities with routes", "Imports your sessions from the watch by USB and adds each one to your "
+          "watch's fitness app as an activity, with every boulder as its own lap."),
          ("Dashboards", "Send rate, your level, trends, the grade pyramid, climbing days, time on the wall, heart "
           "rate, records and projects, for any time range you pick."),
          ("Correct a session", "Change a grade, mark a try Sent or Tried, merge or split boulders. The activity is "
@@ -158,7 +158,7 @@ def page(a):
         cta = f'    <h2>Get {e(a["name"])}</h2>\n    <p>Free, for Mac and Windows.</p>\n    {DOWNLOAD}'
         script = '\n<script src="/download.js"></script>'
     elif a["cta"] == "store":
-        cta = (f'    <h2>Get {e(a["name"])}</h2>\n    <p>Free on the Garmin Connect IQ Store, for your watch. '
+        cta = (f'    <h2>Get {e(a["name"])}</h2>\n    <p>Free on the Connect IQ Store, for your watch. '
                f'Then use <a href="/justdashboards/">JustDashboards</a> on your computer for the details.</p>\n'
                f'    <div class="dl"><a class="button" href="{STORE}" target="_blank" rel="noopener">Open in Connect IQ ↗</a></div>')
     else:
