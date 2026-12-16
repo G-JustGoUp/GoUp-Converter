@@ -7,6 +7,9 @@ MariaDB (cPanel). Design: [JustDashboards web sync on justdostuff.eu](https://cl
 |---|---|
 | `public/` | Copied into `public_html` on deploy: the landing page, `.htaccess`, `api/` |
 | `public/api/health.php` | Setup check: PHP, config, database, data folder |
+| `public/api/index.php` | The Sync2Stuff API (calls listed at the top of the file) |
+| `public/api/cron.php` | Daily cleanup: deletes data 12 months after its last sync |
+| `public/privacy.html` | The privacy policy the app links to |
 | `schema.sql` | The database tables, run once |
 | `config.example.php` | Template for `~/jds-config.php` (database password; never in git) |
 | `../.cpanel.yml` | What cPanel runs on deploy |
@@ -28,6 +31,11 @@ files) sit outside it and are never served directly.
 5. Test that JSON uploads get past the host's filter:
    `curl -X POST -d '{"test":[1,2,3]}' https://justdostuff.eu/api/health.php` should answer `"valid_json": true`.
    A 403 or 406 means ModSecurity blocked it: ask the host to allow POST to `/api/`.
+
+## Daily cleanup (once)
+
+**cPanel › Cron Jobs:** add a job **Once Per Day** with the command
+`php /home/justdost/public_html/api/cron.php`. It deletes users who haven't synced for 12 months.
 
 ## Deploy a new version
 

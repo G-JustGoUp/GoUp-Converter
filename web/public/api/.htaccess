@@ -1,0 +1,5 @@
+RewriteEngine On
+# Everything under /api/ except health.php goes to the router
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.php [L]
+RewriteRule ^(lib|cron)\.php$ - [F,L]
