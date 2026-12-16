@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JustDoStuff · apps that track your activities</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="description" content="JustDoStuff is a suite of Garmin watch apps that track your activities: JustGoUp for bouldering, JustGoHigher for climbing, JustGoFurther for running.">
 <style>
   :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fafafa; --card: #fff; --line: #e5e5ea;
@@ -12,6 +14,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
   main { max-width: 960px; margin: 0 auto; padding: 72px 24px 48px; }
+  header .logo { width: 96px; height: 96px; display: block; margin: 0 0 20px; }
   header h1 { font-size: clamp(40px, 7vw, 64px); line-height: 1.05; margin: 0 0 16px; letter-spacing: -0.02em; }
   header p { font-size: 21px; color: var(--muted); margin: 0 0 56px; max-width: 560px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
@@ -40,6 +43,7 @@
 <body>
 <main>
   <header>
+    <img class="logo" src="/logo.svg" alt="JustDoStuff logo">
     <h1>JustDoStuff</h1>
     <p>Apps for your Garmin watch that track what you do, so you can just go and do it.</p>
   </header>
