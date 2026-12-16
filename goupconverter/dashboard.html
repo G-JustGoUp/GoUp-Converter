@@ -373,12 +373,9 @@ function drawSync() {
 async function syncShowCode(first) {
   const r = await api().sync_recovery_code(); if (r.error) return info(r.error);
   const head = first ? "Sync2Stuff is on. Save your recovery code now:" : "Your recovery code:";
-  for (;;) {
-    const a = await modal(`${head}\n\n${r.code}\n\nIf this computer is lost, or you reinstall it, this code brings your backup back. Keep it somewhere safe that isn't this computer. Anyone with it can see and change your backup.`,
-      [["Copy", "copy"], ["Save as a file", "save"], ["Done", "", true]]);
-    if (!a) return;
-    await info(a === "copy" ? await api().sync_copy_code() : await api().sync_save_code());
-  }
+  const a = await modal(`${head}\n\n${r.code}\n\nIf this computer is lost, or you reinstall it, this code brings your backup back. Keep it somewhere safe that isn't this computer. Anyone with it can see and change your backup.`,
+    [["Copy", "copy"], ["Save as a file", "save"], ["Done", "", true]]);
+  if (a) await info(a === "copy" ? await api().sync_copy_code() : await api().sync_save_code());   /* then closed: OK ends it */
 }
 async function syncRecover() {
   const code = $("#syCode").value.trim(); if (!code) return $("#syCode").focus();
