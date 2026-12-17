@@ -240,7 +240,7 @@ window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(ti
 async function showWhatsNew() {
   const w = await api().whats_new();
   if (!w) return;
-  const text = `What's new, and why: version ${w.version}\n\n` +
+  const text = `What's new, and why: version${w.version.includes(" to ") ? "s" : ""} ${w.version}\n\n` +
     w.items.map(([what, why]) => `• ${what}\n   Why: ${why}`).join("\n\n");
   await info(text);
 }

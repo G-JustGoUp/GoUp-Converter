@@ -386,10 +386,17 @@ def test_whats_new_shows_once_after_an_update():
         assert whatsnew.pending(d, v) is None                   # fresh install: nothing was updated
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "imported.json").write_text("[]")            # an earlier version was used here
+        (Path(d) / whatsnew.SEEN).write_text(list(whatsnew.NOTES)[1])
         w = whatsnew.pending(d, v)
         assert w["version"] == v and all(len(i) == 2 for i in w["items"])
         assert whatsnew.pending(d, v) is None                   # only once
-        assert whatsnew.pending(d, "99.0.0") is None            # a version without notes shows nothing
+        assert whatsnew.pending(d, "99.0.0") is None            # nothing newer with notes: nothing
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "imported.json").write_text("[]")            # from 0.3.4 (no record of what was seen)
+        w = whatsnew.pending(d, "0.3.7")
+        assert w["version"] == "0.3.5 to 0.3.7" and len(w["items"]) == sum(len(whatsnew.NOTES[v]) for v in ("0.3.5", "0.3.6", "0.3.7"))
+        (Path(d) / whatsnew.SEEN).write_text("0.3.7")
+        assert whatsnew.pending(d, "0.3.8")["version"] == "0.3.8"   # only what's newer than the last seen
 
 
 def test_unshared_and_marking():
