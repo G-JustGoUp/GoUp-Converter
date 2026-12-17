@@ -8,6 +8,10 @@ import os
 from pathlib import Path
 
 NOTES = {
+    "0.3.9": [
+        ("The watch setting is now called Save to › MyStuff (it was Save to › GoUp).",
+         "To match the JustDoStuff names. It works the same; older JustGoUp versions on the watch still say GoUp."),
+    ],
     "0.3.8": [
         ("The app is now called JustDashboards on your computer too (it was still GoUp Converter).",
          "Same name everywhere. This update replaces the old app; your sessions and settings stay."),

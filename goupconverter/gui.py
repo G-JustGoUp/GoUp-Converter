@@ -12,7 +12,8 @@ from tkinter import messagebox, scrolledtext, ttk
 
 from . import __version__, core, editor, export, share, theme, updater
 
-STEPS = ("1. On the watch, in JustGoUp: Settings › Save to › GoUp.\n"
+STEPS = ("1. On the watch, in JustGoUp: Settings › Save to › MyStuff\n"
+         "    (called GoUp in older versions).\n"
          "2. Climb, and save your sessions as usual.\n"
          "3. Connect the watch by USB and click Import.\n"
          "4. Unplug the watch and sync it: the sessions appear in Garmin Connect,\n"

@@ -132,7 +132,7 @@ def read_watch(watch, log=lambda *_: None):
             seen = [n for n, _ in watch.list(SETTINGS) if n.upper().endswith(".SET")]
         except Exception as e:
             seen = [f"(could not open {SETTINGS}: {e})"]
-        raise RuntimeError("JustGoUp was not found on the watch, or it is too old (GoUp mode needs version 1.0 or newer). "
+        raise RuntimeError("JustGoUp was not found on the watch, or it is too old (Save to › MyStuff needs version 1.0 or newer). "
                            "Open JustGoUp on the watch once, then try again. "
                            f"Watch: {model or 'unknown'}; settings files: {', '.join(seen) or 'none'}.")
     return set_name, settings
