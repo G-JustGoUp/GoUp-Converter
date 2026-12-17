@@ -962,6 +962,9 @@ def test_import_both_apps():
             assert [r["sport"] for r in al["by_sport"]] == ["boulder", "climb"] and al["rings"]["value"]["days"] > 0 and "kcal" in al["rings"]["value"] and "bb" in al["rings"]["value"]
             assert [x["sport"] for x in d["activities"]] == ["climb"]                                # a tab filters it
             assert sum(w["sessions"] for w in al["overview"]) == 2                                    # slider: sessions a week
+            from goupconverter import dashboard
+            api = dashboard.Api.__new__(dashboard.Api)                       # the page's call, no window
+            assert api.data(4, None, None, "all")["sport"] == "all" and api.data(4, None, None, "climb")["sport"] == "climb"
             b = progress.dashboard_data(4, state=tmp)["summary"]
             assert b["boulders"] == 1 and b["tries"] == 2 and b["metres"] == 0          # bouldering apart
         finally:

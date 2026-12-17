@@ -123,9 +123,9 @@ class Api:
         files = list((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []
         return f"{len(files)}:{max((f.stat().st_mtime for f in files), default=0)}"
 
-    def data(self, i, start=None, end=None, sport="boulder"):
+    def data(self, i, start=None, end=None, sport="all"):
         return progress.dashboard_data(int(i), start=start, end=end,
-                                       sport=sport if sport in progress.SPORTS else "boulder")
+                                       sport=sport if sport in progress.SPORTS + ("all",) else "all")
 
     def sports(self):
         """The sports with imported sessions (JustGoUp "boulder", JustGoHigher "climb"): a tab each."""
