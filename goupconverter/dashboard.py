@@ -556,6 +556,10 @@ class Api:
         import webbrowser
         webbrowser.open(sync2stuff.SITE + "/idea/?app=justdashboards")    # the idea form, about this app
 
+    def open_site(self):
+        import webbrowser
+        webbrowser.open(sync2stuff.SITE)
+
     def open_privacy(self):
         import webbrowser
         webbrowser.open(sync2stuff.SITE + "/privacy.html")

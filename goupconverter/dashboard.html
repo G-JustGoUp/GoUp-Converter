@@ -12,6 +12,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#0e0e0e;--card:#1a1a1a;--line:rgba(255,255,255,.07);--text:#f2f2f2;
 --muted:#9a9a9a;--faint:#2c2c2c;--tried:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
 *{box-sizing:border-box}
+a{color:#FFAA55}a:hover{opacity:.85}
 /* on JustDoStuff.eu (web mode): only what works without the app and the watch */
 .web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
 #sports{max-width:1440px;margin:-12px auto 0;padding:0 24px 12px;display:flex;gap:6px}#sports[hidden]{display:none!important}#sports button{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;padding:5px 14px;border-radius:8px;cursor:pointer}
@@ -407,7 +408,7 @@ function drawSync() {
   const sw = (id, on, onchange) => `<label class="sw"><input type="checkbox" id="${id}" ${on ? "checked" : ""} onchange="${onchange}"><span></span></label>`;
   $("#sync").innerHTML = `<div class="card">
     <div style="display:flex;gap:16px;align-items:center;justify-content:space-between">
-      <div><h2 style="margin:0">Back up my sessions to JustDoStuff.eu</h2>
+      <div><h2 style="margin:0">Back up my sessions to <a href="#" onclick="openSite();return false">JustDoStuff.eu</a></h2>
       <p class="sub" id="systatus" style="margin:6px 0 0">${esc(syncStatus())}</p></div>${sw("syMain", SY.on, "syncMain(this)")}</div>
     <p>While this is on, every session you import or correct is uploaded, so it's safe if this computer isn't, and you can see
     it on the web. Always included: date, times and every try (grade, result, climb time, landing, motion) and the watch model.
@@ -468,6 +469,7 @@ async function syncToggle(el) {
   if (r) { el.checked = !el.checked; info(r); }
   el.disabled = false; await refreshSync();
 }
+function openSite() { if (WEB) location.href = "/"; else api().open_site(); }
 async function syncWeb() { const r = await api().sync_open_web(); if (r) info(r); }
 async function openWebDashboards() {          /* ••• › My dashboards on the web: needs Sync2Stuff set up */
   closeMenu();
