@@ -14,15 +14,24 @@
 *{box-sizing:border-box}
 /* on JustDoStuff.eu (web mode): only what works without the app and the watch */
 .web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
-#sports{max-width:1120px;margin:-12px auto 0;padding:0 24px 12px;display:flex;gap:6px}#sports[hidden]{display:none!important}#sports button{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;padding:5px 14px;border-radius:8px;cursor:pointer}
+#sports{max-width:1440px;margin:-12px auto 0;padding:0 24px 12px;display:flex;gap:6px}#sports[hidden]{display:none!important}#sports button{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;padding:5px 14px;border-radius:8px;cursor:pointer}
 #sports button.on{background:var(--faint);color:var(--text);font-weight:600}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
-.bar{max-width:1120px;margin:0 auto;padding:10px 24px 22px;display:flex;align-items:center;gap:24px}
+.bar{max-width:1440px;margin:0 auto;padding:10px 24px 22px;display:flex;align-items:center;gap:24px}
 h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em;white-space:nowrap}
-nav{max-width:1120px;margin:0 auto;padding:0 24px 8px;display:flex;gap:18px}
+nav{max-width:1440px;margin:0 auto;padding:0 24px 8px 348px;display:flex;gap:18px}
 nav a{color:var(--muted);text-decoration:none;font-size:13px}nav a:hover{color:var(--text)}
 main{max-width:1120px;margin:0 auto;padding:18px 24px 60px}
+#layout{max-width:1440px;margin:0 auto;display:grid;grid-template-columns:324px minmax(0,1fr)}
+#layout>#main{max-width:none;margin:0;min-width:0}
+#alist{position:sticky;top:var(--hh,120px);align-self:start;max-height:calc(100vh - var(--hh,120px));overflow-y:auto;padding:18px 0 24px 24px}
+#alist .act{display:flex;gap:10px;padding:10px 12px;border-radius:12px;cursor:pointer;margin-bottom:6px;background:var(--card);border:1px solid var(--line)}
+#alist .act:hover{border-color:var(--muted)}#alist .act i{width:4px;border-radius:2px;flex:none}
+#alist .act .top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+#alist .act .top span{font-weight:400;color:var(--muted);font-size:12px;white-space:nowrap}
+#alist h3{margin:0 0 10px 2px;font-size:13px;color:var(--muted);font-weight:600}
+@media (max-width:1000px){#layout{grid-template-columns:260px minmax(0,1fr)}nav{padding-left:284px}}
 section{margin:0 0 34px;scroll-margin-top:110px}
 h2{font-size:17px;font-weight:600;margin:0 0 4px}
 .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
@@ -129,7 +138,7 @@ svg text{font-family:inherit}
 <main id="share" style="display:none"></main>
 <main id="sync" style="display:none"></main>
 <div id="modal" class="modal"><div class="card"><div id="mtext" style="margin-bottom:16px;white-space:pre-wrap"></div><div id="mbtns" style="display:flex;gap:8px;justify-content:flex-end"></div></div></div>
-<main id="main"><p class="sub">Loading…</p></main>
+<div id="layout"><aside id="alist"></aside><main id="main"><p class="sub">Loading…</p></main></div>
 <script>
 let D = null, range = 4, stamp = null;
 const BR = {a: null, b: null, drag: null};    /* the brush's chosen days (ISO), or null for a preset range */
@@ -165,19 +174,15 @@ if (WEB) {
     if (!snap) return;
     SNAP = snap;
     const sports = Object.keys(SPORTS).filter(k => snap.sports[k]);
-    WSPORT = sports[0] || null;
-    const st = $("#sports");                       /* a tab per sport, only with two or more */
-    st.hidden = sports.length < 2;
-    st.innerHTML = sports.map(k => `<button data-k="${k}" class="${k === WSPORT ? "on" : ""}">${SPORTS[k]}</button>`).join("");
-    st.onclick = e => { const b = e.target.closest("button"); if (!b) return; WSPORT = b.dataset.k;
-      st.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); load(); };
+    WSPORT = null;
+    sportTabs(sports);
     $("#menu").innerHTML = `<div onclick="location.href='/d/?files'">My backed-up sessions (files)</div>
       <div onclick="fetch('/api/signout',{method:'POST',credentials:'same-origin'}).then(()=>location.replace('/d/'))">Sign out</div>
       <div onclick="location.href='/'">JustDoStuff home</div><div id="updItem" style="display:none"></div>
       ${snap.made ? `<div class="label" style="cursor:default;border-top:1px solid var(--line)">Backed up ${esc(snap.made.replace("T", " "))}</div>` : ""}`;
     const empty = {has: false, ranges: STOPS, range: 4};
     window.pywebview = {api: new Proxy({
-      data: async i => WSPORT ? SNAP.sports[WSPORT].ranges[i] : empty,
+      data: async i => (SNAP.sports[WSPORT || "all"] || {ranges: []}).ranges[i] || empty,
       stamp: async () => (SNAP.made || "") + WSPORT,
       state: async () => ({watch: undefined, busy: false, job: null, sync: {}}),
       whats_new: async () => null,
@@ -186,19 +191,22 @@ if (WEB) {
   });
 }
 /* the app: a tab per sport too (JustGoUp's bouldering, JustGoHigher's rope climbing), only with two or more */
-async function appSports() {
-  if (WEB) return;
-  const sports = (await api().sports()) || [];
-  if (!sports.includes(WSPORT)) WSPORT = sports[0] || "boulder";
+/* the sport tabs (JustGoUp's bouldering, JustGoHigher's rope climbing): none selected shows every activity;
+   a selected tab filters the activity list and shows that sport's dashboards; clicked again, it's unselected */
+function sportTabs(sports) {
+  if (WSPORT && !sports.includes(WSPORT)) WSPORT = null;
   const st = $("#sports");
-  st.hidden = sports.length < 2;
+  st.hidden = !sports.length;
   st.innerHTML = sports.map(k => `<button data-k="${k}" class="${k === WSPORT ? "on" : ""}">${SPORTS[k]}</button>`).join("");
-  st.onclick = e => { const b = e.target.closest("button"); if (!b) return; WSPORT = b.dataset.k;
-    st.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); load(); };
+  st.onclick = e => { const b = e.target.closest("button"); if (b) pickSport(b.dataset.k === WSPORT ? null : b.dataset.k); };
+}
+function pickSport(k, then) {
+  WSPORT = k; $("#sports").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.k === k));
+  load().then(then || (() => {}));
 }
 async function load() {
-  if (!WEB) await appSports();
-  D = await api().data(range, BR.a, BR.b, WSPORT || "boulder");
+  if (!WEB) sportTabs((await api().sports()) || []);
+  D = await api().data(range, BR.a, BR.b, WSPORT || "all");
   stamp = await api().stamp();
   render();
   drawSlider();
@@ -260,13 +268,14 @@ async function showWhatsNew() {
 
 function setView(v) {
   view = v;
-  $("#main").style.display = v === "dash" ? "block" : "none";
+  $("#main").style.display = "block";
   $("#edit").style.display = v === "edit" ? "block" : "none";
   $("#share").style.display = v === "share" ? "block" : "none";
   $("#sync").style.display = v === "sync" ? "block" : "none";
   $("#syncChip").style.display = v === "dash" ? "inline-flex" : "none";
   $("#nav").style.display = v === "dash" ? "flex" : "none";
   $("#sports").style.display = v === "dash" ? "" : "none";
+  $("#layout").style.display = v === "dash" ? "" : "none";
   $("#slider").style.visibility = v === "dash" ? "visible" : "hidden";
   $("#shareBtn").style.display = v === "dash" ? "flex" : "none";
   $("#back").style.display = v === "dash" ? "none" : "inline";
@@ -663,6 +672,9 @@ function trendLine(t, unit = "") {
 /* ---- the page ---- */
 function render() {
   const m = $("#main");
+  drawList();
+  if (D.has && D.sport === "all") return renderAll();
+  for (const a of $("#nav").querySelectorAll("a")) a.style.display = "";
   if (!D.has) {
     $("#nav").style.visibility = "hidden";
     if (WEB) { m.innerHTML = `<div class="card empty"><h2>No dashboards backed up yet</h2>
@@ -683,13 +695,17 @@ function render() {
   $("#navHeart").style.display = HAS.hr ? "" : "none";
   let h = "";
   /* 1 · Whoop: three big scores */
-  const sr = T("Send rate"), lv = T("Your level"), tp = T("Tries per send");
+  const sr = T("Send rate"), lv = T("Your level"), tp = T("Tries per send"), mt = T("Metres a session");
   const last = S.length ? S[S.length - 1] : null;
   h += `<section id="overview"><p class="sub">${esc(D.trend_text)}.</p><div class="grid g3">`;
   h += `<div class="card ring">${ringSvg((a ? a.rate : 0) / 100, (a ? a.rate : 0) + "%", css("--flash"))}<b>Send rate</b>${trendLine(sr)}</div>`;
   const lg = last && last.level_g != null ? last.level_g : null;
   h += `<div class="card ring">${ringSvg(lg != null ? (lg + 1) / D.grades : 0, last && last.level ? last.level : "–", css("--level"))}<b>Your level</b>${trendLine(lv)}</div>`;
   const eff = a && a.tries ? a.sent / a.tries : 0;
+  if (ROPE) {                       /* rope: metres a session, the ring full at the best session in this range */
+    const per = S.length ? a.metres / S.length : 0, best = Math.max(...S.map(s => s.metres), 1);
+    h += `<div class="card ring">${ringSvg(per / best, S.length ? Math.round(per) + " m" : "–", css("--send"))}<b>Metres a session</b>${trendLine(mt)}</div>`;
+  } else
   h += `<div class="card ring">${ringSvg(eff, a && a.sent ? (a.tries / a.sent).toFixed(1) : "–", css("--send"))}<b>Tries per send</b>${trendLine(tp)}</div>`;
   h += `</div>`;
   /* 2 · Strava / Oura: level line and totals */
@@ -744,6 +760,66 @@ function render() {
     h += `<p class="label" style="text-align:center;margin:24px 0">Not shown: ${esc(D.off.join(", "))}, switched off in Sync2Stuff.</p>`;
   m.innerHTML = h;
   for (const id of ["#barscroll", "#hrscroll", "#wallscroll"]) { const el = $(id); if (el) el.scrollLeft = el.scrollWidth; }
+  drawCalendar();
+}
+
+/* ---- the activity list (left): every session, newest first, whatever its sport; a tab filters it ---- */
+const SCOL = {boulder: "#e8590c", climb: "#2f9e44", run: "#1c7ed6"};
+function drawList() {
+  const el = $("#alist"), A = (D && D.activities) || [];
+  const hh = document.querySelector("header").offsetHeight; document.documentElement.style.setProperty("--hh", hh + "px");
+  if (!D || !D.has) { el.innerHTML = ""; return; }
+  el.innerHTML = `<h3>${WSPORT ? SPORTS[WSPORT] : "All activities"} · ${A.length}</h3>` + (A.map(x => `
+    <div class="act" onclick="openActivity('${x.sport}','${x.id}')"><i style="background:${SCOL[x.sport] || "var(--muted)"}"></i>
+      <div style="flex:1;min-width:0"><div class="top">${esc(x.type)}<span>${fmtDate(x.date, {weekday:"short",day:"2-digit",month:"short",year:"numeric"})}</span></div>
+      <div class="label">Total routes <b style="color:var(--text)">${x.routes}</b> · Max difficulty <b style="color:var(--text)">${esc(x.hardest)}</b></div>
+      ${HAS_PLACE(x) ? `<div class="label" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.place)}</div>` : ""}</div></div>`).join("")
+    || `<p class="sub">No activities in this time range.</p>`);
+}
+const HAS_PLACE = x => !!x.place;
+/* an activity in the list: its sport's dashboards, scrolled to its session, opened */
+function openActivity(sport, id) {
+  const show = () => { const c = $("#s-" + id); if (!c) return; c.classList.add("open"); c.scrollIntoView({behavior: "smooth", block: "center"}); };
+  if (WSPORT === sport) show(); else pickSport(sport, show);
+}
+
+/* ---- no tab selected: every activity together ---- */
+function cmp(now, before, fmt, higherBetter = true) {
+  if (now == null || before == null) return null;
+  const same = before === now || (before && Math.abs(now - before) / Math.abs(before) < .05);
+  return {now: fmt(now), before: fmt(before), change: same ? "same" : now > before ? "up" : "down",
+          better: same ? null : (now > before) === higherBetter};
+}
+function renderAll() {
+  const m = $("#main"), S = D.sessions, R = D.rings, v = R.value, n = R.now, b = R.before;
+  ROPE = false;
+  HAS = {hr: S.some(s => s.hr && (s.hr.avg || s.hr.max)), bb: false, place: S.some(s => s.place)};
+  $("#nav").style.visibility = "visible";
+  for (const a of $("#nav").querySelectorAll("a"))
+    a.style.display = ["#overview", "#wall", "#heart"].includes(a.getAttribute("href")) && (a.id !== "navHeart" || HAS.hr) ? "" : "none";
+  const days = cmp(n.days, b && b.days, x => x.toFixed(1)), hours = cmp(n.hours, b && b.hours, x => fmtHM(60 * x)),
+        te = cmp(n.te, b && b.te, x => x.toFixed(1));
+  let h = `<section id="overview"><p class="sub">${esc(D.trend_text)}.</p><div class="grid g3">`;
+  h += `<div class="card ring">${ringSvg(v.days / 7, v.days.toFixed(1), css("--flash"))}<b>Active days a week</b>${trendLine(days)}</div>`;
+  h += `<div class="card ring">${ringSvg(v.hours / Math.max(v.hours, b ? b.hours : 0, 1e-9), fmtHM(60 * v.hours), css("--level"))}<b>Active time a week</b>${trendLine(hours)}</div>`;
+  h += `<div class="card ring">${ringSvg((v.te || 0) / 5, v.te != null ? v.te.toFixed(1) : "–", css("--send"))}<b>Training effect a session</b>${trendLine(te)}</div>`;
+  h += `</div><div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">By activity · click one to see its dashboards</div>
+    ${D.by_sport.map(r => `<div class="row" style="cursor:pointer" onclick="pickSport('${r.sport}')"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${SCOL[r.sport]};margin-right:8px"></i><b>${esc(r.name)}</b></span>
+      <span>${r.sessions} sessions · ${r.boulders} routes · ${r.sent} sent (${r.rate} %) · hardest ${esc(r.hardest)}${r.sport === "climb" ? ` · ${r.metres} m` : ""} · ${fmtHM(r.minutes)}</span></div>`).join("")}
+    <div class="label" style="margin-top:10px">Active days: days with an activity. Active time: every session's length. Training effect: Garmin's aerobic Training Effect, 0 to 5. The active-time ring is full at the busier of this stretch and the one before.</div></div>
+    <div class="card" style="margin-top:14px;display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Active days · darker: more routes sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></section>`;
+  const wall = S.reduce((t, s) => t + s.wall, 0), dur = S.reduce((t, s) => t + s.minutes, 0);
+  h += `<section id="wall"><h2>Time on the wall</h2><p class="sub">Every climb's time against the whole session, all activities.</p>
+    <div class="card"><div class="grid g4" style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)">
+      ${[["On the wall", fmtHM(wall)], ["A session", S.length ? fmtHM(wall / S.length) : "–"], ["Share of the session", dur ? `${Math.round(100 * wall / dur)} %` : "–"],
+         ["Sessions", S.length]].map(([k, x]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${x}</div></div>`).join("")}</div>
+    <div class="legend"><span><i style="background:var(--level)"></i>On the wall</span><span><i style="background:var(--faint)"></i>Session duration</span></div>
+    <div class="scroll" id="wallscroll">${wallChart(S)}</div></div></section>`;
+  if (HAS.hr) h += `<section id="heart"><h2>Heart rate</h2><p class="sub">Minutes in each zone, from your highest recorded heart rate (${D.max_hr || "–"} bpm), all activities.</p>
+    <div class="card"><div class="legend">${[1,2,3,4,5].map(z => `<span><i style="background:var(--z${z})"></i>Zone ${z}</span>`).join("")}<span><i style="background:var(--z5);height:2px;width:14px"></i>Average heart rate</span></div>
+    <div class="scroll" id="hrscroll">${hrChart(S)}</div></div></section>`;
+  m.innerHTML = h;
+  for (const id of ["#hrscroll", "#wallscroll"]) { const el = $(id); if (el) el.scrollLeft = el.scrollWidth; }
   drawCalendar();
 }
 
@@ -804,10 +880,10 @@ function sessionCard(s) {
   const det = [["Send rate", s.rate + " %"], ["Flashed", s.flashed], ["Hardest flash", s.flash_grade], ["Your level after it", s.level || "–"]];
   if (ROPE) det.push(["Metres climbed", s.metres + " m"], ["Falls", s.falls], ["Takes", s.takes]);
   if (HAS.hr) det.push(["Average heart rate", r && r.avg ? r.avg + " bpm" : "–"], ["Max heart rate", r && r.max ? r.max + " bpm" : "–"],
-    ["Drop in 60 s after a try", r && r.recovery != null ? r.recovery + " bpm" : "–"],
+    [ROPE ? "Drop in 60 s after a climb" : "Drop in 60 s after a try", r && r.recovery != null ? r.recovery + " bpm" : "–"],
     ["Aerobic / anaerobic", r && (r.ae != null || r.an != null) ? `${r.ae ?? "–"} / ${r.an ?? "–"}` : "–"]);
   if (HAS.bb) det.push(["Body Battery", r && (r.bb[0] != null || r.bb[1] != null) ? `${r.bb[0] ?? "–"} → ${r.bb[1] ?? "–"}` : "–"]);
-  return `<div class="card" onclick="this.classList.toggle('open')"><div class="session"><div class="stripe" style="background:${colour}"></div>
+  return `<div class="card" id="s-${s.id}" onclick="this.classList.toggle('open')"><div class="session"><div class="stripe" style="background:${colour}"></div>
     <div style="flex:1"><div style="font-weight:600">${fmtDate(s.date, {weekday:"short",day:"2-digit",month:"short",year:"numeric"})}${HAS.place ? " · " + esc(s.place || "no place") : ""}</div>
     <div class="label">${ROPE ? `${s.boulders} routes · ${s.sent} sent · ${s.tries} climbs · ${s.metres} m` : `${s.boulders} boulders · ${s.sent} sent · ${s.tries} tries`} · hardest ${esc(s.hardest)} · ${fmtHM(s.minutes)} · ${fmtHM(s.wall)} on the wall</div></div>
     <span class="label">▾</span></div>

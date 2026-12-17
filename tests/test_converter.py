@@ -956,6 +956,11 @@ def test_import_both_apps():
             d = progress.dashboard_data(4, state=tmp, sport="climb")
             assert d["has"] and d["summary"]["boulders"] == 2 and d["summary"]["metres"] == 26
             assert d["sessions"][0]["falls"] == 1 and d["pyramid"][0]["grade"] == "6b" and d["pyramid"][0]["sent"] == 1
+            al = progress.dashboard_data(4, state=tmp, sport="all")
+            assert [x["type"] for x in al["activities"]] == ["Rope climbing", "Bouldering"]          # newest first
+            assert al["activities"][0]["routes"] == 2 and al["activities"][0]["hardest"] == "6b"
+            assert [r["sport"] for r in al["by_sport"]] == ["boulder", "climb"] and al["rings"]["value"]["days"] > 0
+            assert [x["sport"] for x in d["activities"]] == ["climb"]                                # a tab filters it
             b = progress.dashboard_data(4, state=tmp)["summary"]
             assert b["boulders"] == 1 and b["tries"] == 2 and b["metres"] == 0          # bouldering apart
         finally:

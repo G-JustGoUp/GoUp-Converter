@@ -19,6 +19,8 @@ def load(state=None, sport="boulder"):
     """Every imported session of one sport ("boulder": JustGoUp, "climb": JustGoHigher), oldest first:
     parse_line's dict plus "scale" (JustGoHigher's: sessions.ROPE_OFFSET + its own) and, per attempt,
     "g" (the grade's index on that scale)."""
+    if sport == "all":
+        return sorted((s for k in SPORTS for s in load(state, k)), key=lambda s: s["start"])
     state = Path(state or core.data_dir())
     out = []
     for f in sorted((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []:
@@ -417,6 +419,33 @@ def overview(all_sessions, today=None):
     return [{"week": w.isoformat(), "sent": n} for w, n in sorted(weeks.items())]
 
 
+SPORT_NAMES = {"boulder": "Bouldering", "climb": "Rope climbing"}
+
+
+def activities(group):
+    """The activity list, newest first: one row per session, whatever its sport: type, total
+    routes (boulders or routes), max difficulty (the hardest send, like Garmin Connect), date, gym."""
+    out = []
+    for s in sorted(group, key=lambda s: s["start"], reverse=True):
+        r = _row([s])
+        t = datetime.datetime.fromtimestamp(s["start"] + s["tz"], datetime.timezone.utc)
+        out.append({"id": s["id"], "sport": s.get("sport", "boulder"), "type": SPORT_NAMES.get(s.get("sport", "boulder")),
+                    "date": day(s).isoformat(), "time": f"{t:%H:%M}", "place": s["place"] or "",
+                    "routes": r["boulders"], "sent": r["sent"], "hardest": r["hardest"], "minutes": r["minutes"]})
+    return out
+
+
+def all_rings(group, before, days, days_before):
+    """The three rings with no sport chosen, for any kind of activity: active days a week (of 7),
+    active time a week, and the average Training Effect (aerobic, of 5); each with the stretch before."""
+    def per(g, d):
+        te = [s["ae"] for s in g if s.get("ae") is not None]
+        weeks = max(d, 1) / 7
+        return {"days": len({day(s) for s in g}) / weeks, "hours": sum(s["active"] for s in g) / 3600 / weeks,
+                "te": sum(te) / len(te) if te else None, "n": len(g)}
+    return {"now": per(group, days), "before": per(before, days_before) if len(before) >= 2 else None}
+
+
 def sports_with_data(state=None):
     """The sports that have imported sessions, in SPORTS order."""
     return [k for k in SPORTS if load(state, k)]
@@ -425,7 +454,8 @@ def sports_with_data(state=None):
 def dashboard_data(i, state=None, today=None, start=None, end=None, sport="boulder"):
     """Everything the dashboard shows for time range i (RANGES), ready for JSON; or, with start and
     end (ISO dates, from the brush), for those days, compared with as many days just before them.
-    sport: "boulder" (JustGoUp) or "climb" (JustGoHigher)."""
+    sport: "boulder" (JustGoUp), "climb" (JustGoHigher) or "all" (every activity: the list, the rings
+    for any activity, time on the wall and heart rate)."""
     all_s = load(state, sport)
     label, days = RANGES[i]
     out = {"ranges": [l for l, _ in RANGES], "range": i, "has": bool(all_s), "sport": sport}
@@ -446,6 +476,30 @@ def dashboard_data(i, state=None, today=None, start=None, end=None, sport="bould
         recent, base = trend_windows(all_s, days, today)
         tr, ttext = trends(all_s, today, recent, base), trend_text(all_s, days, today)
     top = max_hr(all_s)
+    out["activities"] = activities(group)
+    if sport == "all":
+        if start and end:
+            n_days, recent, base, cut = span, span, span, a
+        else:
+            n_days = days if days is not None else (today - day(all_s[0])).days + 1
+            recent, base = trend_windows(all_s, days, today)
+            cut = today - datetime.timedelta(days=recent - 1)
+        end_day = b if start and end else today
+        now_g = [x for x in all_s if cut <= day(x) <= end_day]
+        base_g = [x for x in all_s if cut - datetime.timedelta(days=base) <= day(x) < cut]
+        out.update({"label": label, "since": iso(day(all_s[0])), "today": iso(today), "trend_text": ttext,
+                    "halves": halves(all_s, today), "overview": overview(all_s, today), "max_hr": top,
+                    "rings": dict(all_rings(now_g, base_g, recent, base), value=all_rings(group, [], n_days, 1)["now"]),
+                    "by_sport": [dict(_row([x for x in group if x.get("sport") == k]), sport=k, name=SPORT_NAMES[k])
+                                 for k in SPORTS if any(x.get("sport") == k for x in group)],
+                    "summary": _row(group) if group else None, "sessions": []})
+        for x in group:
+            r, h = _row([x]), hr_row(x, top)
+            out["sessions"].append({"id": x["id"], "sport": x.get("sport", "boulder"), "date": iso(day(x)),
+                                    "place": x["place"] or "", "boulders": r["boulders"], "sent": r["sent"],
+                                    "minutes": r["minutes"], "wall": r["wall"], "tries": r["tries"],
+                                    "hr": dict(h, bb=list(h["bb"])) if h else None})
+        return out
     scale = _main_scale(all_s)
     out.update({
         "label": label, "since": iso(day(all_s[0])), "today": iso(today),

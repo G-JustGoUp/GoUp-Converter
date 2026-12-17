@@ -168,6 +168,8 @@ def strip_dashboard(d, share):
     if not loc:
         for p in d.get("projects", []):
             p["place"] = ""
+        for x in d.get("activities", []):
+            x["place"] = ""
     d["off"] = [n for k, n in SHOWN.items() if not share.get(k)]
     return d
 
@@ -175,7 +177,7 @@ def strip_dashboard(d, share):
 def dashboard_snapshot(state=None, share=None):
     """What JustDoStuff.eu/d/ shows: the dashboards for each preset time range, per sport."""
     sports = {}
-    for sport in progress.SPORTS:
+    for sport in ("all",) + progress.SPORTS:              # "all": no tab selected, every activity
         ranges = [strip_dashboard(progress.dashboard_data(i, state=state, sport=sport), share or {})
                   for i in range(len(progress.RANGES))]
         if ranges[0].get("has"):
