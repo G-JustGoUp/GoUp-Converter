@@ -10,6 +10,7 @@ MariaDB (cPanel). Design: [JustDashboards web sync on JustDoStuff.eu](https://cl
 | `public/api/index.php` | The Sync2Stuff API (calls listed at the top of the file) |
 | `public/api/cron.php` | Daily cleanup: deletes data 12 months after its last sync |
 | `public/privacy.html` | The privacy policy the app links to |
+| `public/justgoup/request-region/`, `public/idea/`, `public/contact/` | The forms (written by `make_pages.py`), sent to `POST /api/form` |
 | `public/<app>/` | One presentation page per app (the homepage cards open them), written by `make_pages.py` |
 | `public/download.js` | Picks the JustDashboards download for the visitor's computer (homepage and its page) |
 | `schema.sql` | The database tables, run once |
@@ -59,3 +60,16 @@ Or automatically: **cPanel › Cron Jobs**, every 15 minutes (`*/15 * * * *`), w
 `main` and deploys it, so whatever is merged on GitHub is live within 15 minutes:
 
     uapi VersionControl update repository_root=/home/justdost/repositories/GoUp-Converter branch=main >/dev/null && uapi VersionControlDeployment create repository_root=/home/justdost/repositories/GoUp-Converter >/dev/null
+
+## Forms: region requests, ideas, contact
+
+`/justgoup/request-region/`, `/idea/` and `/contact/` post to `/api/form` (`jds_form` in `public/api/lib.php`).
+Each one is saved in the database and emailed: region requests and contact to admin@justdostuff.eu, ideas to
+ideas@justdostuff.eu (change with `notify_region`, `notify_idea`, `notify_contact` in `~/jds-config.php`).
+
+- **Read them:** the emails, or **phpMyAdmin** › `region_requests` (one row per region; `asks` = how many asked;
+  set `status` to `added` or `declined` when done, so a new ask starts a new row) and `messages` (ideas, contact).
+- **Flood limits:** each form twice a day per visitor; 100 sends a day for the whole site; a hidden field and a
+  3-second minimum stop simple bots (they get "ok" and nothing is stored). The visitor is a keyed hash of IP and
+  day (table `request_limits`), never the IP; `cron.php` deletes it the next day, and requests and messages after
+  12 months.

@@ -269,3 +269,94 @@ function jds_migrate(PDO $db): array {
     }
     return $out;
 }
+
+// ---- Forms on the site: region request (JustGoUp), idea, contact ----
+// kind => where its email goes (override with notify_<kind> in jds-config.php)
+const JDS_FORMS = ['region' => 'admin@justdostuff.eu', 'idea' => 'ideas@justdostuff.eu', 'contact' => 'admin@justdostuff.eu'];
+const JDS_FORM_PER_IP = 2;       // sends per visitor per day, for each form
+const JDS_FORM_PER_DAY = 100;    // all forms and visitors together, per day: a flood stops here
+const JDS_FORM_MIN_MS = 3000;    // a person takes longer than this to fill a form
+const JDS_FORM_KEEP_MONTHS = 12; // kept this long after the last send (region: after its last ask)
+
+// Trimmed text, at most $max characters; control characters removed (line breaks kept if $multiline). Null if empty.
+function jds_text($v, int $max, bool $multiline = false): ?string {
+    if (!is_string($v) || !mb_check_encoding($v, 'UTF-8')) return null;
+    $v = $multiline ? preg_replace("/[^\\P{C}\n]/u", '', str_replace("\r", '', $v))
+                    : preg_replace('/\p{C}/u', ' ', $v);
+    if ($v === null) return null;
+    $v = trim(preg_replace($multiline ? "/[ \t]+/" : '/\s+/', ' ', $v));
+    if ($multiline) $v = preg_replace("/\n{3,}/", "\n\n", $v);
+    return $v === '' ? null : mb_substr($v, 0, $max);
+}
+
+// Handles POST /api/form. Returns [http status, JSON body].
+//   {kind: "region", region, gyms, email?}   {kind: "idea", text, email?}   {kind: "contact", text, email}
+// plus ms (time since the page opened) and website (a hidden field only bots fill).
+function jds_form(PDO $db, array $c, ?array $b, string $ip): array {
+    $kind = $b['kind'] ?? '';
+    if (!$b || !is_string($kind) || !isset(JDS_FORMS[$kind])) return [400, ['error' => 'bad request']];
+    // A bot fills the hidden field or sends at once: answer as if it worked, store nothing.
+    if (!empty($b['website']) || (int)($b['ms'] ?? 0) < JDS_FORM_MIN_MS) return [200, ['ok' => true]];
+
+    $email = jds_text($b['email'] ?? null, 200);
+    if ($email !== null && !filter_var($email, FILTER_VALIDATE_EMAIL)) return [400, ['error' => 'That email address looks wrong.']];
+    if ($kind === 'region') {
+        $region = jds_text($b['region'] ?? null, 120);
+        $text = jds_text($b['gyms'] ?? null, 1500, true);
+        if (!$region || mb_strlen($region) < 2 || !$text) return [400, ['error' => 'Please fill in the region and at least one gym.']];
+    } else {
+        $text = jds_text($b['text'] ?? null, 3000, true);
+        if (!$text || mb_strlen($text) < 5) return [400, ['error' => 'Please write a few words first.']];
+        if ($kind === 'contact' && $email === null) return [400, ['error' => 'Please add your email, so we can answer.']];
+    }
+
+    // Limits first, so a flood costs one or two small queries each.
+    $total = (int)$db->query('SELECT COALESCE(SUM(n), 0) FROM request_limits WHERE day = CURDATE()')->fetchColumn();
+    if ($total >= JDS_FORM_PER_DAY) return [429, ['error' => 'Too many messages today. Please try again tomorrow.']];
+    // Keyed with a secret that never leaves the server, and the day: not reversible, not linkable across days.
+    $who = hash_hmac('sha256', date('Y-m-d') . "|$kind|$ip", 'jds-forms|' . $c['db_pass']);
+    $q = $db->prepare('SELECT n FROM request_limits WHERE ip_hash = ? AND day = CURDATE()');
+    $q->execute([$who]);
+    if ((int)$q->fetchColumn() >= JDS_FORM_PER_IP) {   // refused sends aren't counted, so they can't fill the daily cap
+        return [429, ['error' => 'You can send this form ' . JDS_FORM_PER_IP . ' times a day. Please try again tomorrow.']];
+    }
+    $db->prepare('INSERT INTO request_limits (ip_hash, day, n) VALUES (?, CURDATE(), 1)
+                  ON DUPLICATE KEY UPDATE n = n + 1')->execute([$who]);
+
+    $to = $c['notify_' . $kind] ?? JDS_FORMS[$kind];
+    if ($kind !== 'region') {
+        $db->prepare('INSERT INTO messages (kind, text, email, created) VALUES (?, ?, ?, NOW())')->execute([$kind, $text, $email]);
+        $first = mb_substr(strtok($text, "\n"), 0, 60);
+        jds_notify($to, ($kind === 'idea' ? 'Idea: ' : 'Contact: ') . $first,
+            "$text\n\nFrom: " . ($email ?? '(no email)') . "\n", $email);
+        return [201, ['ok' => true]];
+    }
+
+    $key = mb_substr(preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($region)), 0, 120);
+    $q = $db->prepare("SELECT id, gyms, emails FROM region_requests WHERE region_key = ? AND status = 'new'");
+    $q->execute([$key]);
+    if ($row = $q->fetch()) {                 // asked before: add to it
+        $g = $row['gyms'];
+        if (mb_stripos($g, $text) === false) $g = mb_substr($g . "\n---\n" . $text, 0, 20000);
+        $e = $row['emails'];
+        if ($email !== null && mb_stripos((string)$e, $email) === false) $e = mb_substr(trim($e . "\n" . $email), 0, 5000);
+        $db->prepare('UPDATE region_requests SET gyms = ?, emails = ?, asks = asks + 1, last_ask = NOW() WHERE id = ?')
+           ->execute([$g, $e, $row['id']]);
+        return [200, ['ok' => true, 'again' => true]];
+    }
+    $db->prepare('INSERT INTO region_requests (region, region_key, gyms, emails, created, last_ask)
+                  VALUES (?, ?, ?, ?, NOW(), NOW())')->execute([$region, $key, $text, $email]);
+    jds_notify($to, "JustGoUp region request: $region",
+        "Region: $region\n\nGyms:\n$text\n\nEmail: " . ($email ?? '(none)') .
+        "\n\nAll requests: phpMyAdmin, table region_requests (asks = how many asked).\n", $email);
+    return [201, ['ok' => true]];
+}
+
+// Sends a plain-text email. Best effort: a failure is only logged (the message is in the database anyway).
+function jds_notify(string $to, string $subject, string $text, ?string $replyTo = null): void {
+    if (!$to || !function_exists('mail')) return;
+    $subject = '=?UTF-8?B?' . base64_encode(mb_substr(str_replace(["\r", "\n"], ' ', $subject), 0, 150)) . '?=';
+    $h = "From: JustDoStuff.eu <no-reply@justdostuff.eu>\r\nContent-Type: text/plain; charset=utf-8";
+    if ($replyTo) $h .= "\r\nReply-To: $replyTo";   // validated by FILTER_VALIDATE_EMAIL: no line breaks
+    if (!@mail($to, $subject, $text, $h)) error_log('jds notify: mail() failed');
+}
