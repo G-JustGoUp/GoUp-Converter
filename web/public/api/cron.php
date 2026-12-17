@@ -22,6 +22,10 @@ foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $id) {
 }
 $db->exec('DELETE FROM login_codes WHERE expires < NOW()');
 $db->exec('DELETE FROM web_sessions WHERE expires < NOW()');
+// the forms: yesterday's rate limits, and requests and messages after 12 months
+$db->exec('DELETE FROM request_limits WHERE day < CURDATE()');
+$db->prepare('DELETE FROM region_requests WHERE last_ask < DATE_SUB(NOW(), INTERVAL ? MONTH)')->execute([JDS_FORM_KEEP_MONTHS]);
+$db->prepare('DELETE FROM messages WHERE created < DATE_SUB(NOW(), INTERVAL ? MONTH)')->execute([JDS_FORM_KEEP_MONTHS]);
 // leftovers of uploads that failed half-way
 foreach (glob($c['data_dir'] . '/*/*/*.tmp') ?: [] as $t) {
     if (filemtime($t) < time() - 86400) unlink($t);
