@@ -437,12 +437,13 @@ def activities(group):
 
 def all_rings(group, before, days, days_before):
     """The three rings with no sport chosen, for any kind of activity: active days a week (of 7),
-    active time a week, and the average Training Effect (aerobic, of 5); each with the stretch before."""
+    calories a week, and Body Battery used a session (start minus end); each with the stretch before."""
     def per(g, d):
-        te = [s["ae"] for s in g if s.get("ae") is not None]
         weeks = max(d, 1) / 7
-        return {"days": len({day(s) for s in g}) / weeks, "hours": sum(s["active"] for s in g) / 3600 / weeks,
-                "te": sum(te) / len(te) if te else None, "n": len(g)}
+        kcal = [x["kcal"] for x in g if x.get("kcal")]
+        bb = [x["bb_start"] - x["bb_end"] for x in g if x.get("bb_start") is not None and x.get("bb_end") is not None]
+        return {"days": len({day(x) for x in g}) / weeks, "kcal": sum(kcal) / weeks if kcal else None,
+                "bb": sum(bb) / len(bb) if bb else None, "n": len(g)}
     return {"now": per(group, days), "before": per(before, days_before) if len(before) >= 2 else None}
 
 

@@ -788,7 +788,7 @@ function cmp(now, before, fmt, higherBetter = true) {
   if (now == null || before == null) return null;
   const same = before === now || (before && Math.abs(now - before) / Math.abs(before) < .05);
   return {now: fmt(now), before: fmt(before), change: same ? "same" : now > before ? "up" : "down",
-          better: same ? null : (now > before) === higherBetter};
+          better: same || higherBetter == null ? null : (now > before) === higherBetter};
 }
 function renderAll() {
   const m = $("#main"), S = D.sessions, R = D.rings, v = R.value, n = R.now, b = R.before;
@@ -797,16 +797,16 @@ function renderAll() {
   $("#nav").style.visibility = "visible";
   for (const a of $("#nav").querySelectorAll("a"))
     a.style.display = ["#overview", "#wall", "#heart"].includes(a.getAttribute("href")) && (a.id !== "navHeart" || HAS.hr) ? "" : "none";
-  const days = cmp(n.days, b && b.days, x => x.toFixed(1)), hours = cmp(n.hours, b && b.hours, x => fmtHM(60 * x)),
-        te = cmp(n.te, b && b.te, x => x.toFixed(1));
+  const days = cmp(n.days, b && b.days, x => x.toFixed(1)), kcal = cmp(n.kcal, b && b.kcal, x => Math.round(x) + " kcal", null),
+        bb = cmp(n.bb, b && b.bb, x => Math.round(x).toString(), null);
   let h = `<section id="overview"><p class="sub">${esc(D.trend_text)}.</p><div class="grid g3">`;
   h += `<div class="card ring">${ringSvg(v.days / 7, v.days.toFixed(1), css("--flash"))}<b>Active days a week</b>${trendLine(days)}</div>`;
-  h += `<div class="card ring">${ringSvg(v.hours / Math.max(v.hours, b ? b.hours : 0, 1e-9), fmtHM(60 * v.hours), css("--level"))}<b>Active time a week</b>${trendLine(hours)}</div>`;
-  h += `<div class="card ring">${ringSvg((v.te || 0) / 5, v.te != null ? v.te.toFixed(1) : "–", css("--send"))}<b>Training effect a session</b>${trendLine(te)}</div>`;
+  h += `<div class="card ring">${ringSvg(v.kcal ? v.kcal / Math.max(v.kcal, b && b.kcal || 0) : 0, v.kcal ? Math.round(v.kcal).toString() : "–", css("--send"))}<b>Calories a week</b>${trendLine(kcal)}</div>`;
+  h += `<div class="card ring">${ringSvg((v.bb || 0) / 100, v.bb != null ? Math.round(v.bb).toString() : "–", css("--level"))}<b>Body Battery used a session</b>${trendLine(bb)}</div>`;
   h += `</div><div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">By activity · click one to see its dashboards</div>
     ${D.by_sport.map(r => `<div class="row" style="cursor:pointer" onclick="pickSport('${r.sport}')"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${SCOL[r.sport]};margin-right:8px"></i><b>${esc(r.name)}</b></span>
       <span>${r.sessions} sessions · ${r.boulders} routes · ${r.sent} sent (${r.rate} %) · hardest ${esc(r.hardest)}${r.sport === "climb" ? ` · ${r.metres} m` : ""} · ${fmtHM(r.minutes)}</span></div>`).join("")}
-    <div class="label" style="margin-top:10px">Active days: days with an activity. Active time: every session's length. Training effect: Garmin's aerobic Training Effect, 0 to 5. The active-time ring is full at the busier of this stretch and the one before.</div></div>
+    <div class="label" style="margin-top:10px">Active days: days with an activity. Calories: every session's, a week; the ring is full at the higher of this stretch and the one before. Body Battery used: start minus end of a session, on average (the ring is full at 100).</div></div>
     <div class="card" style="margin-top:14px;display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Active days · darker: more routes sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></section>`;
   const wall = S.reduce((t, s) => t + s.wall, 0), dur = S.reduce((t, s) => t + s.minutes, 0);
   h += `<section id="wall"><h2>Time on the wall</h2><p class="sub">Every climb's time against the whole session, all activities.</p>
