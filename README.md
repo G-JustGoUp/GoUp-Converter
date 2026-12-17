@@ -11,13 +11,13 @@ watch. The watch uploads it to Garmin Connect at its next sync.
 
 ## Download
 
-Version 0.3.8 (all versions: [releases](https://github.com/G-JustGoUp/GoUp-Converter/releases)):
+Version 0.3.8 (all versions: [releases](https://github.com/G-JustGoUp/JustDashboards/releases)):
 
 | Computer | Download |
 |---|---|
-| Mac with Apple silicon (M1 and newer) | [JustDashboards-mac-arm64.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-mac-arm64.zip) |
-| Mac with Intel | [JustDashboards-mac-intel.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-mac-intel.zip) |
-| Windows | [JustDashboards-windows.zip](https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-windows.zip) |
+| Mac with Apple silicon (M1 and newer) | [JustDashboards-mac-arm64.zip](https://github.com/G-JustGoUp/JustDashboards/releases/latest/download/JustDashboards-mac-arm64.zip) |
+| Mac with Intel | [JustDashboards-mac-intel.zip](https://github.com/G-JustGoUp/JustDashboards/releases/latest/download/JustDashboards-mac-intel.zip) |
+| Windows | [JustDashboards-windows.zip](https://github.com/G-JustGoUp/JustDashboards/releases/latest/download/JustDashboards-windows.zip) |
 
 Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is Apple silicon. Installing: see [Install](#install) below.
 
@@ -108,7 +108,7 @@ On a Mac, the Terminal line below is the quickest; otherwise download the zip fo
 - **Mac, easiest**: open **Terminal** (Applications › Utilities), paste this line and press Return:
 
   ```
-  curl -fsSL https://raw.githubusercontent.com/G-JustGoUp/GoUp-Converter/main/install-mac.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/G-JustGoUp/JustDashboards/main/install-mac.sh | sh
   ```
 
   It downloads the newest version for your Mac into Applications and opens it, without macOS's

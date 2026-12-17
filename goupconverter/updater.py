@@ -33,7 +33,7 @@ from pathlib import Path
 
 from . import __version__
 
-API = "https://api.github.com/repos/G-JustGoUp/GoUp-Converter/releases/latest"
+API = "https://api.github.com/repos/G-JustGoUp/JustDashboards/releases/latest"
 UA = {"User-Agent": f"GoUp-Converter/{__version__}"}
 OLD = ".old"
 NAMES = ("JustDashboards", "GoUp Converter")     # the app's file name since 0.3.8, and before it

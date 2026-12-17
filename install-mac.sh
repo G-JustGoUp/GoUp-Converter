@@ -1,14 +1,14 @@
 #!/bin/sh
 # Installs (or updates) JustDashboards (the app "GoUp Converter" before 0.3.8) on a Mac:
-#   curl -fsSL https://raw.githubusercontent.com/G-JustGoUp/GoUp-Converter/main/install-mac.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/G-JustGoUp/JustDashboards/main/install-mac.sh | sh
 # Downloads the newest release for this Mac (Apple silicon or Intel) into Applications.
 # Downloaded with curl, the app isn't marked as coming from a browser, so macOS opens
 # it without the "could not verify" message.
 set -e
 case "$(uname -m)" in arm64) f=mac-arm64 ;; *) f=mac-intel ;; esac
-url=$(curl -fsSL https://api.github.com/repos/G-JustGoUp/GoUp-Converter/releases/latest \
-      | grep -o "https://github.com/G-JustGoUp/GoUp-Converter/releases/download/[^\"]*-$f.zip" | head -1)
-[ -n "$url" ] || { echo "Could not find the download. Get it from https://github.com/G-JustGoUp/GoUp-Converter/releases"; exit 1; }
+url=$(curl -fsSL https://api.github.com/repos/G-JustGoUp/JustDashboards/releases/latest \
+      | grep -o "https://github.com/G-JustGoUp/JustDashboards/releases/download/[^\"]*-$f.zip" | head -1)
+[ -n "$url" ] || { echo "Could not find the download. Get it from https://github.com/G-JustGoUp/JustDashboards/releases"; exit 1; }
 dest="${GOUP_DEST:-/Applications}"
 [ -w "$dest" ] || dest="$HOME/Applications"
 mkdir -p "$dest"

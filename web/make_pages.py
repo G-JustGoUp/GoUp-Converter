@@ -68,13 +68,13 @@ APPS = [
 ]
 
 DOWNLOAD = """<div class="dl">
-      <a id="dl-main" class="button" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest">Download JustDashboards</a>
+      <a id="dl-main" class="button" href="https://github.com/G-JustGoUp/JustDashboards/releases/latest">Download JustDashboards</a>
       <span id="dl-version" class="muted"></span>
     </div>
     <p id="dl-others" class="others"><span class="muted">Other downloads:</span>
-      <a data-asset="mac-arm64" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-mac-arm64.zip">Mac with Apple silicon</a> ·
-      <a data-asset="mac-intel" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-mac-intel.zip">Mac with Intel</a> ·
-      <a data-asset="windows" href="https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/JustDashboards-windows.zip">Windows</a>
+      <a data-asset="mac-arm64" href="https://github.com/G-JustGoUp/JustDashboards/releases/latest/download/JustDashboards-mac-arm64.zip">Mac with Apple silicon</a> ·
+      <a data-asset="mac-intel" href="https://github.com/G-JustGoUp/JustDashboards/releases/latest/download/JustDashboards-mac-intel.zip">Mac with Intel</a> ·
+      <a data-asset="windows" href="https://github.com/G-JustGoUp/JustDashboards/releases/latest/download/JustDashboards-windows.zip">Windows</a>
     </p>"""
 
 PAGE = """<!DOCTYPE html>

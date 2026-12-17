@@ -1,7 +1,7 @@
 # Builds JustDashboards for macOS (Apple silicon and Intel) and Windows. The app file is "JustDashboards"
 # from 0.3.8 (before: "GoUp Converter"); updates from 0.3.4 on install it under the new name (updater.py).
 # Release files have no version in their name (JustDashboards-mac-arm64.zip ...), so
-# https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/<file> always gets the newest.
+# https://github.com/G-JustGoUp/JustDashboards/releases/latest/download/<file> always gets the newest.
 # Every push runs the tests only. The builds run when a tag "v*" is pushed (e.g. v0.1.0),
 # and attach to its GitHub release, or when started by hand (Actions > Run workflow;
 # download them from the run's "Artifacts").

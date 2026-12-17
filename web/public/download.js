@@ -11,7 +11,7 @@
       if (ext && /Intel/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))) os = "mac-intel";
     } catch (e) {}
   }
-  var LATEST = "https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/";
+  var LATEST = "https://github.com/G-JustGoUp/JustDashboards/releases/latest/download/";
   var names = { "mac-arm64": "Mac with Apple silicon", "mac-intel": "Mac with Intel", "windows": "Windows" };
   var main = document.getElementById("dl-main"), links = document.querySelectorAll("#dl-others a[data-asset]");
   function show(urls, version) {
@@ -29,7 +29,7 @@
   var urls = {};
   Object.keys(names).forEach(function (k) { urls[k] = LATEST + "JustDashboards-" + k + ".zip"; });
   show(urls);
-  fetch("https://api.github.com/repos/G-JustGoUp/GoUp-Converter/releases/latest")
+  fetch("https://api.github.com/repos/G-JustGoUp/JustDashboards/releases/latest")
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
     .then(function (rel) { show(urls, rel.tag_name); })
     .catch(function () {});
