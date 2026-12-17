@@ -405,7 +405,7 @@ def halves(all_sessions, today=None):
 
 
 def overview(all_sessions, today=None):
-    """The whole history for the time-range brush: boulders sent per week (Monday), oldest first."""
+    """The whole history for the time-range brush: sessions per week (Monday), oldest first."""
     today = today or datetime.date.today()
     if not all_sessions:
         return []
@@ -415,8 +415,8 @@ def overview(all_sessions, today=None):
         weeks[w] = 0
         w += datetime.timedelta(days=7)
     for s in all_sessions:
-        weeks[monday(day(s))] = weeks.get(monday(day(s)), 0) + _row([s])["sent"]
-    return [{"week": w.isoformat(), "sent": n} for w, n in sorted(weeks.items())]
+        weeks[monday(day(s))] = weeks.get(monday(day(s)), 0) + 1
+    return [{"week": w.isoformat(), "sessions": n} for w, n in sorted(weeks.items())]
 
 
 SPORT_NAMES = {"boulder": "Bouldering", "climb": "Rope climbing"}
