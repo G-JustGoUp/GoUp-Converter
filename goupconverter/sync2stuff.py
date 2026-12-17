@@ -185,8 +185,32 @@ def dashboard_snapshot(state=None, share=None):
     all_s = progress.load(state, "all")
     top = progress.max_hr(all_s)
     details = {x["id"]: strip_detail(progress.session_detail(x, top), share or {}) for x in all_s}
+    projects = {p["id"]: strip_project(progress.project_detail(all_s, p["id"], top), share or {})
+                for p in progress.projects(all_s)}
     return {"format": 1, "app_version": __version__, "made": datetime.datetime.now().isoformat(timespec="minutes"),
-            "sports": sports, "details": details}
+            "sports": sports, "details": details, "projects": projects}
+
+
+def strip_project(d, share):
+    """One project's page without what the user doesn't share (as strip_detail)."""
+    on = lambda k: bool(share.get(k))
+    if not on("location"):
+        d["place"] = ""
+    if not on("heart_rate"):
+        d["max_hr"] = None
+    for x in d["days"]:
+        if not on("body_battery"):
+            x["bb"] = [None, None]
+        if not on("stress"):
+            x["stress"] = [None, None]
+        if not on("skin_temp"):
+            x["skin"] = None
+        if not on("atmospheric"):
+            x["air"] = x["humidity"] = None
+        if not on("heart_rate"):
+            for t in x["tries"]:
+                t.update(hr=[], hr_avg=None, hr_max=None, hrr=None)
+    return d
 
 
 def strip_detail(d, share):

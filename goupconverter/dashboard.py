@@ -168,6 +168,11 @@ class Api:
             d["sent"] = True
         return d
 
+    def project(self, pid):
+        """One project's own page (a project card clicked), or None."""
+        all_s = progress.load(sport="all")
+        return progress.project_detail(all_s, pid, progress.max_hr(all_s))
+
     def send_to_watch(self, sid):
         """Send to watch: one session's activity file built and copied to the watch."""
         if self._attached is False:

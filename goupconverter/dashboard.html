@@ -18,6 +18,7 @@ a{color:#FFAA55}a:hover{opacity:.85}
 html:not(.web) .web-only{display:none!important}
 #alist .act b.n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--text);color:var(--bg);font-size:12px;display:flex;align-items:center;justify-content:center;align-self:center}
 .ctab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.ctab th{text-align:left;font-weight:400;color:var(--muted);font-size:12px;padding:4px 8px}
+.pcard[onclick]{cursor:pointer}.pcard[onclick]:hover{border-color:var(--muted)}
 .ctab td{padding:8px;border-top:1px solid var(--line)}.ctab td:not(:first-child),.ctab th:not(:first-child){text-align:right}.ctab.l td,.ctab.l th{text-align:left!important}
 #sports{max-width:1440px;margin:-12px auto 0;padding:0 24px 12px;display:flex;gap:6px}#sports[hidden]{display:none!important}#sports button{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;padding:5px 14px;border-radius:8px;cursor:pointer}
 #sports button.on{background:var(--faint);color:var(--text);font-weight:600}
@@ -92,6 +93,7 @@ svg text{font-family:inherit}
 .ed{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
 .slist div.s{padding:10px 12px;border-radius:10px;cursor:pointer}.slist div.s:hover{background:var(--faint)}
 .slist div.s.on{background:rgba(47,127,216,.18)}
+#hdot{position:fixed;z-index:19;pointer-events:none;display:none;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid var(--card);box-sizing:content-box;transform:translate(-2px,-2px)}
 #tip{position:fixed;z-index:20;pointer-events:none;display:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.5;white-space:pre;box-shadow:0 4px 16px rgba(0,0,0,.35)}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 #epane .tools{position:sticky;top:-18px;z-index:2;background:var(--card);margin:-18px -20px 12px;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
@@ -143,7 +145,7 @@ svg text{font-family:inherit}
 </header>
 <div id="job" class="panel" style="display:none"></div>
 <main id="edit" style="display:none"></main>
-<div id="tip"></div>
+<div id="tip"></div><div id="hdot"></div>
 <main id="share" style="display:none"></main>
 <main id="settings" style="display:none;padding-bottom:0"></main>
 <main id="sync" style="display:none;padding-top:0"></main>
@@ -160,10 +162,24 @@ const fmtMS = sec => { sec = Math.round(sec); return `${Math.floor(sec / 60)}:${
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
 /* a hover box for chart items with data-tip (the window's own tooltips don't show in every web view) */
+/* line charts (svg with data-hov: [[x, y, text], ...] in its own units): the nearest point's value, with a dot on the line */
+const HOV = new WeakMap();
+function hoverPoint(e) {
+  const svg = e.target.closest && e.target.closest("svg[data-hov]"), dot = $("#hdot");
+  if (!svg) { dot.style.display = "none"; return null; }
+  if (!HOV.has(svg)) HOV.set(svg, JSON.parse(svg.dataset.hov));
+  const P = HOV.get(svg), m = svg.getScreenCTM(); if (!P.length || !m) return null;
+  const vx = (e.clientX - m.e) / m.a, vy = (e.clientY - m.f) / m.d, xy = "hovXy" in svg.dataset;   /* several lines: the nearest point */
+  const dist = q => xy ? Math.hypot((q[0] - vx) * m.a, (q[1] - vy) * m.d) : Math.abs(q[0] - vx);
+  let best = P[0]; for (const q of P) if (dist(q) < dist(best)) best = q;
+  dot.style.display = "block"; dot.style.left = (m.a * best[0] + m.e) + "px"; dot.style.top = (m.d * best[1] + m.f) + "px";
+  dot.style.background = best[3] || "var(--text)";
+  return best[2];
+}
 document.addEventListener("mousemove", e => {
-  const t = $("#tip"), el = e.target.closest && e.target.closest("[data-tip]");
-  if (!el) { t.style.display = "none"; return; }
-  t.textContent = el.dataset.tip; t.style.display = "block";
+  const t = $("#tip"), el = e.target.closest && e.target.closest("[data-tip]"), hv = el ? ($("#hdot").style.display = "none", null) : hoverPoint(e);
+  if (!el && !hv) { t.style.display = "none"; return; }
+  t.textContent = el ? el.dataset.tip : hv; t.style.display = "block";
   const x = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8), y = e.clientY + 16 + t.offsetHeight > innerHeight ? e.clientY - t.offsetHeight - 10 : e.clientY + 16;
   t.style.left = x + "px"; t.style.top = y + "px";
 });
@@ -198,6 +214,7 @@ if (WEB) {
       state: async () => ({watch: undefined, busy: false, job: null, sync: {}}),
       whats_new: async () => null,
       session: async id => (SNAP.details || {})[id] || null,
+      project: async id => (SNAP.projects || {})[id] || null,
     }, {get: (t, k) => t[k] || (async () => "")})};
     window.dispatchEvent(new Event("pywebviewready"));
   });
@@ -719,6 +736,7 @@ function trendLine(t, unit = "") {
 function render() {
   const m = $("#main");
   drawList();
+  if (PSEL) return showProject(PSEL);
   if (CMP && CMP.length === 2) return showCompare(CMP[0], CMP[1]);
   if (CMP && CMP.length === 1) return showSession(CMP[0]);
   if (SEL) return showSession(SEL);
@@ -839,9 +857,10 @@ let SEL = null;
 function openActivity(sport, id) {
   if (CMP) { const i = CMP.indexOf(id); i >= 0 ? CMP.splice(i, 1) : CMP.length < 2 ? CMP.push(id) : (CMP = [CMP[0], id]); }
   else SEL = SEL === id ? null : id;
+  PSEL = null;
   render(); window.scrollTo(0, 0);
 }
-function closeSession() { SEL = null; CMP = null; render(); window.scrollTo(0, 0); }
+function closeSession() { SEL = null; CMP = null; PSEL = null; render(); window.scrollTo(0, 0); }
 async function showSession(id) {
   const x = await api().session(id), m = $("#main");
   for (const a of $("#nav").querySelectorAll("a")) a.style.display = "none";
@@ -1000,6 +1019,9 @@ function sessionHr(x, col) {
   for (const [a, b] of x.climbs) h += `<rect x="${X(a / 10)}" y="0" width="${Math.max(2, X(b / 10) - X(a / 10))}" height="${ht - 18}" fill="${col}" opacity=".22"/>`;
   const pts = v.map((b, i) => b ? `${X(i).toFixed(1)},${Y(b).toFixed(1)}` : null).filter(Boolean);
   if (pts.length > 1) h += `<polyline points="${pts.join(" ")}" fill="none" stroke="${css("--z5")}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  const [hh, mm] = x.time.split(":").map(Number), clock = sec => { const t = hh * 60 + mm + Math.floor(sec / 60); return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+  const hov = v.map((b, i) => b ? [+X(i).toFixed(1), +Y(b).toFixed(1), `${clock(i * 10)} · ${b} bpm${x.climbs.some(([a, c]) => i * 10 + 10 > a && i * 10 < c) ? " · on the wall" : ""}`, css("--z5")] : null).filter(Boolean);
+  h = h.replace("<svg ", `<svg data-hov='${esc(JSON.stringify(hov)).replace(/'/g, "&#39;")}' `);
   h += `<text x="4" y="${ht - 4}" font-size="11" fill="${css("--muted")}">${esc(x.time)}</text><text x="${w - 4}" y="${ht - 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">+${fmtHM(x.minutes)}</text>`;
   return h + "</svg>";
 }
@@ -1064,7 +1086,8 @@ function levelChart(S) {
   }
   const lvl = SCOL[D.sport] || css("--level"); let labels = "", lastName = null;
   pts.forEach(([i, g]) => { const n = S[i].level; if (n !== lastName) { labels += `<text x="${X(i)}" y="${Y(g) - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="${lvl}">${esc(n)}</text>`; lastName = n; } });
-  return `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" preserveAspectRatio="none" style="overflow:visible;margin-top:6px">
+  const hov = pts.map(([i, g]) => [+X(i).toFixed(1), +Y(g).toFixed(1), `${fmtDate(S[i].date, {day: "2-digit", month: "short", year: "numeric"})} · level ${S[i].level}`, lvl]);
+  return `<svg data-hov='${esc(JSON.stringify(hov)).replace(/'/g, "&#39;")}' viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" preserveAspectRatio="none" style="overflow:visible;margin-top:6px">
     <path d="${d} L${X(pts[pts.length-1][0])} ${ht} L${X(pts[0][0])} ${ht} Z" fill="${lvl}" opacity=".10"/>
     <path d="${d}" fill="none" stroke="${lvl}" stroke-width="3" vector-effect="non-scaling-stroke"/>
     <circle cx="${X(pts[pts.length-1][0])}" cy="${Y(pts[pts.length-1][1])}" r="5" fill="${lvl}"/>${labels}</svg>`;
@@ -1211,9 +1234,84 @@ function hrChart(S) {
   return h + "</svg>";
 }
 
+/* ---- a project's own page (a project card clicked): every try across the sessions it was tried in ---- */
+let PSEL = null;
+const RCOL = r => r === "Flashed" ? css("--flash") : r === "Sent" ? css("--send") : css("--tried");
+function openProject(id) { PSEL = id; SEL = null; CMP = null; render(); window.scrollTo(0, 0); }
+async function showProject(id) {
+  const p = await api().project(id), m = $("#main");
+  for (const a of $("#nav").querySelectorAll("a")) a.style.display = "none";
+  if (!p) { PSEL = null; return render(); }
+  const T = p.days.flatMap(d => d.tries.map(t => Object.assign({date: d.date}, t)));
+  const done = p.sent != null, day = d => fmtDate(d, {weekday: "short", day: "2-digit", month: "short", year: "numeric"});
+  const stat = (k, v) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v ?? "–"}</div></div>`;
+  const avg = v => (v = v.filter(x => x != null)).length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
+  let h = `<section><div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+    <button class="btn2" onclick="closeSession()">← Back</button>
+    <i style="width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:${PCOL[p.colour] || "var(--faint)"}"></i>
+    <div><div style="font-size:22px;font-weight:600">${esc(p.colour)} project · ${esc(p.grade)}</div>
+    <div class="label">${p.place ? esc(p.place) + " · " : ""}${done ? `sent on ${day(p.sent)}` : "not sent yet"} · first tried ${day(p.first)}</div></div></div>
+    <div class="card"><div class="grid g4">
+      ${stat("Tries", p.tries)}${stat("Sessions", p.days.length)}${stat(done ? "Tries until the send" : "Status", done ? p.to_send : "Open")}
+      ${stat("Best climb time", T.length ? fmtMS(Math.max(...T.map(t => t.climb_s))) : null)}
+      ${stat("Average heart rate on the wall", avg(T.map(t => t.hr_avg)) != null ? avg(T.map(t => t.hr_avg)) + " bpm" : null)}
+      ${stat("Highest heart rate", T.some(t => t.hr_max) ? Math.max(...T.map(t => t.hr_max || 0)) + " bpm" : null)}
+      ${stat("Average drop in 60 s after a try", avg(T.map(t => t.hrr)) != null ? avg(T.map(t => t.hrr)) + " bpm" : null)}
+      ${stat("Average climb time", T.length ? fmtMS(T.reduce((a, t) => a + t.climb_s, 0) / T.length) : null)}</div></div>
+    <div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Every try, in order: how long you stayed on the wall</div>
+      <div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${projectTries(T)}</div>`;
+  if (T.some(t => t.hr.length)) h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Heart rate in each try, from 10 s before leaving the ground to 60 s after; the shaded band is the time on the wall of the longest try</div>
+      <div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${projectHr(T)}</div>`;
+  for (const d of p.days) {
+    const chips = [
+      d.bb[0] != null || d.bb[1] != null ? ["Body Battery", `${d.bb[0] ?? "–"} → ${d.bb[1] ?? "–"}`] : null,
+      d.stress[0] != null || d.stress[1] != null ? ["Stress", `${d.stress[0] ?? "–"} → ${d.stress[1] ?? "–"}`] : null,
+      d.skin != null ? ["Skin temperature", d.skin.toFixed(1) + " °C"] : null,
+      d.air != null ? ["Air", d.air.toFixed(1) + " °C" + (d.humidity != null ? ` · ${d.humidity}% humidity` : "")] : null,
+    ].filter(Boolean);
+    const hasHr = d.tries.some(t => t.hr_avg != null);
+    h += `<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+      <b>${day(d.date)} · ${esc(d.time)}</b><a href="#" onclick="event.preventDefault();openActivity('','${d.session}')">Open session</a></div>
+      ${chips.length ? `<div class="grid g4" style="margin:10px 0 4px">${chips.map(([k, v]) => stat(k, v)).join("")}</div>` : ""}
+      <table class="ctab l" style="margin-top:8px"><tr><th>#</th><th>Result</th><th>Grade</th><th>Climb time</th>${hasHr ? "<th>Average heart rate</th><th>Max</th><th>Drop in 60 s</th>" : ""}<th>Landing</th></tr>
+      ${d.tries.map((t, i) => `<tr><td>${i + 1}</td><td style="color:${RCOL(t.result)};font-weight:600">${t.result}</td><td>${esc(t.grade)}</td><td>${fmtMS(t.climb_s)}</td>
+        ${hasHr ? `<td>${t.hr_avg ?? "–"}${t.hr_avg ? " bpm" : ""}</td><td>${t.hr_max ?? "–"}${t.hr_max ? " bpm" : ""}</td><td>${t.hrr ?? "–"}${t.hrr != null ? " bpm" : ""}</td>` : ""}
+        <td>${t.landing_g != null ? t.landing_g.toFixed(1) + " g" : "–"}</td></tr>`).join("")}</table></div>`;
+  }
+  m.innerHTML = h + "</section>";
+}
+/* the project's tries in order: a bar per try, its climb time, coloured by result; a gap between sessions */
+function projectTries(T) {
+  if (!T.length) return `<p class="sub">No tries.</p>`;
+  const w = 1000, ht = 150, base = ht - 22, top = Math.max(...T.map(t => t.climb_s), 1), bw = Math.min(36, (w - 20) / T.length * .7);
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}">`, last = null;
+  T.forEach((t, i) => {
+    const x = 10 + (i + .5) * (w - 20) / T.length, hh = (base - 16) * t.climb_s / top;
+    if (t.date !== last) { h += `<text x="${x - bw / 2}" y="${ht - 6}" font-size="11" fill="${css("--muted")}">${fmtDate(t.date)}</text>`; last = t.date; }
+    h += `<rect x="${x - bw / 2}" y="${base - hh}" width="${bw}" height="${Math.max(hh, 1)}" rx="3" fill="${RCOL(t.result)}" data-tip="${esc(fmtDate(t.date, {day: "2-digit", month: "short", year: "numeric"}))} · try ${i + 1}: ${t.result}, ${fmtMS(t.climb_s)}${t.hr_avg ? ` · ${t.hr_avg} bpm` : ""}"/>`;
+  });
+  return h + `</svg>`;
+}
+/* each try's heart rate on one time axis (0 = leaving the ground), one line per try in its result's colour */
+function projectHr(T) {
+  const R = T.filter(t => t.hr.length), w = 1000, ht = 200;
+  const vals = R.flatMap(t => t.hr.filter(Boolean)), lo = Math.min(...vals) - 5, hi = Math.max(...vals) + 5;
+  const t0 = Math.min(...R.map(t => t.hr_from)), t1 = Math.max(...R.map(t => t.hr_from + t.hr.length)), wall = Math.max(...R.map(t => t.climb_s));
+  const X = s => 30 + (s - t0) * (w - 40) / Math.max(t1 - t0, 1), Y = b => ht - 22 - (ht - 34) * (b - lo) / (hi - lo);
+  let h = `<rect x="${X(0)}" y="4" width="${Math.max(2, X(wall) - X(0))}" height="${ht - 26}" fill="var(--faint)" opacity=".6"/>`, hov = [];
+  for (const v of [lo + 5, Math.round((lo + hi) / 2), hi - 5]) h += `<text x="0" y="${Y(v) + 4}" font-size="10" fill="${css("--muted")}">${Math.round(v)}</text>`;
+  R.forEach((t, k) => {
+    const pts = t.hr.map((b, i) => b ? [+X(t.hr_from + i).toFixed(1), +Y(b).toFixed(1), b, t.hr_from + i] : null).filter(Boolean);
+    const n = T.indexOf(t) + 1, c = RCOL(t.result);
+    h += `<polyline points="${pts.map(q => q[0] + "," + q[1]).join(" ")}" fill="none" stroke="${c}" stroke-width="1.6" opacity=".85" vector-effect="non-scaling-stroke"/>`;
+    for (const q of pts.filter((_, i) => i % 2 === 0)) hov.push([q[0], q[1], `Try ${n} (${fmtDate(t.date)}, ${t.result}) · ${q[3] < 0 ? q[3] + " s" : "+" + q[3] + " s"} · ${q[2]} bpm`, c]);
+  });
+  h += `<text x="${X(0)}" y="${ht - 6}" font-size="11" fill="${css("--muted")}">Leaving the ground</text><text x="${w - 4}" y="${ht - 6}" text-anchor="end" font-size="11" fill="${css("--muted")}">+${t1} s</text>`;
+  return `<svg data-hov-xy data-hov='${esc(JSON.stringify(hov)).replace(/'/g, "&#39;")}' viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" preserveAspectRatio="none">${h}</svg>`;
+}
 function projectCard(p) {
   const done = p.sent != null;
-  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>${esc(p.colour)} project</b>
+  return `<div class="card pcard" ${p.id ? `onclick="openProject('${p.id}')" title="Open this project"` : ""}><div style="display:flex;justify-content:space-between;align-items:center"><b><i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;border:1px solid var(--line);background:${PCOL[p.colour] || "var(--faint)"}"></i>${esc(p.colour)} project</b>
     <span class="label" style="padding:2px 10px;border-radius:999px;background:${done ? "var(--good-bg)" : "var(--faint)"};color:${done ? "var(--good)" : "var(--muted)"}">${done ? "Sent" : "Open"}</span></div>
     <div class="label">${p.place ? esc(p.place) + " · " : ""}${esc(p.grade)}</div>
     <div class="grid g3" style="margin-top:12px"><div><div class="label">Tries</div><div class="big" style="font-size:22px">${p.tries}</div></div>

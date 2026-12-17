@@ -17,6 +17,10 @@ NOTES = {
          "So the app does what you want when you plug the watch in, without extra clicks."),
         ("Help make it better is now called Help us with Stuff.",
          "Same anonymised sharing, named like the rest of JustDoStuff."),
+        ("Click a project to open it: every try across your sessions, with heart rate, stress, skin and air temperature.",
+         "So you can see what changed on the day you finally sent it."),
+        ("Hover a line chart to see its value at that point.",
+         "So you can read exact numbers without guessing from the axis."),
     ],
     "0.3.9": [
         ("The watch setting is now called Save to › MyStuff (it was Save to › GoUp).",
