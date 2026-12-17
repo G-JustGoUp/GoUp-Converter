@@ -30,6 +30,9 @@ main{max-width:1120px;margin:0 auto;padding:18px 24px 60px}
 #alist .act:hover{border-color:var(--muted)}#alist .act.sel{border-color:var(--text);box-shadow:0 0 0 1px var(--text)}#alist .act i{width:4px;border-radius:2px;flex:none}
 #alist .act .top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
 #alist .act .top span{font-weight:400;color:var(--muted);font-size:12px;white-space:nowrap}
+.btab{width:100%;border-collapse:collapse;font-size:14px}.btab th{text-align:left;font-weight:400;color:var(--muted);font-size:12px;padding:4px 8px}
+.btab td{padding:9px 8px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.btab tr:not(:first-child){cursor:pointer}.btab tr:not(:first-child):hover td{background:var(--faint)}
+.btab td i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
 #alist h3{margin:0 0 10px 2px;font-size:13px;color:var(--muted);font-weight:600}
 @media (max-width:1000px){#layout{grid-template-columns:260px minmax(0,1fr)}nav{padding-left:284px}}
 section{margin:0 0 34px;scroll-margin-top:110px}
@@ -862,8 +865,10 @@ function renderAll() {
   h += `<div class="card ring">${ringSvg(v.kcal ? v.kcal / Math.max(v.kcal, b && b.kcal || 0) : 0, v.kcal ? Math.round(v.kcal).toString() : "–", css("--send"))}<b>Calories a week</b>${trendLine(kcal)}</div>`;
   h += `<div class="card ring">${ringSvg((v.bb || 0) / 100, v.bb != null ? Math.round(v.bb).toString() : "–", css("--level"))}<b>Body Battery used a session</b>${trendLine(bb)}</div>`;
   h += `</div><div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">By activity · click one to see its dashboards</div>
-    ${D.by_sport.map(r => `<div class="row" style="cursor:pointer" onclick="pickSport('${r.sport}')"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${SCOL[r.sport]};margin-right:8px"></i><b>${esc(r.name)}</b></span>
-      <span>${r.sessions} sessions · ${r.boulders} routes · ${r.sent} sent (${r.rate} %) · hardest ${esc(r.hardest)}${r.sport === "climb" ? ` · ${r.metres} m` : ""} · ${fmtHM(r.minutes)}</span></div>`).join("")}
+    <table class="btab"><tr><th>Activity</th><th>Sessions</th><th>Routes</th><th>Sent</th><th>Hardest</th><th>Metres</th><th>Time</th></tr>
+    ${D.by_sport.map(r => `<tr onclick="pickSport('${r.sport}')"><td><i style="background:${SCOL[r.sport]}"></i><b>${esc(r.name)}</b></td>
+      <td>${r.sessions}</td><td>${r.boulders}</td><td>${r.sent} <span class="label">(${r.rate} %)</span></td><td>${esc(r.hardest)}</td>
+      <td>${r.sport === "climb" ? r.metres + " m" : "–"}</td><td>${fmtHM(r.minutes)}</td></tr>`).join("")}</table>
     <div class="label" style="margin-top:10px">Active days: days with an activity. Calories: every session's, a week; the ring is full at the higher of this stretch and the one before. Body Battery used: start minus end of a session, on average (the ring is full at 100).</div></div>
     <div class="card" style="margin-top:14px;display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Active days · darker: more routes sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></section>`;
   const wall = S.reduce((t, s) => t + s.wall, 0), dur = S.reduce((t, s) => t + s.minutes, 0);
