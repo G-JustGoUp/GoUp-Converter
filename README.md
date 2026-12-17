@@ -1,6 +1,6 @@
 # JustDashboards
 
-*Formerly GoUp Converter. The app file is still called* GoUp Converter *so that downloads and updates keep working.*
+*Formerly GoUp Converter. From 0.3.8 the app is called JustDashboards on your computer too; updating replaces the old* GoUp Converter *app.*
 
 Puts your **JustGoUp** bouldering sessions into Garmin Connect **with one route per boulder**:
 the Routes tab, route count, hardest grade and climbing time, like Garmin's own climbing activity.
@@ -114,12 +114,12 @@ On a Mac, the Terminal line below is the quickest; otherwise download the zip fo
   It downloads the newest version for your Mac into Applications and opens it, without macOS's
   "could not verify" message (that message is for apps downloaded in a browser). Run it again to update.
   What it does: [install-mac.sh](install-mac.sh).
-- **Mac, from the zip**: unzip and move *GoUp Converter* to Applications. The first time, macOS says it
+- **Mac, from the zip**: unzip and move *JustDashboards* to Applications. The first time, macOS says it
   could not verify the app (it isn't from the App Store): click **Done**, open **System Settings ›
   Privacy & Security**, click **Open Anyway** and confirm.
 - **Mac, both ways**: when you connect the watch, click **Allow** if macOS asks about the accessory.
   Close OpenMTP and Garmin Express while importing: only one program can use the watch at a time.
-- **Windows**: unzip and run *GoUp Converter.exe*. Windows SmartScreen may warn about an unknown app:
+- **Windows**: unzip and run *JustDashboards.exe*. Windows SmartScreen may warn about an unknown app:
   click **More info › Run anyway**.
 
 ### Updates
@@ -129,7 +129,7 @@ appears at the bottom of the window. It downloads the new version from this page
 it against GitHub's checksum, replaces the app and restarts it, without macOS or Windows warnings. From 0.2.11 the button always
 installs: in /Applications on a standard Mac account macOS asks for an administrator password, and a
 copy in a folder that can't be changed installs to your own Applications (Mac) or
-`%LOCALAPPDATA%\Programs\GoUp Converter` (Windows).
+`%LOCALAPPDATA%\Programs\JustDashboards` (Windows).
 To check, the app asks GitHub for the newest release at each start; nothing about you or your
 sessions is sent.
 

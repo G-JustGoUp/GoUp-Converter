@@ -553,7 +553,7 @@ def test_update_plan():
                     assert updater.plan()[1] == locked       # Mac: password prompt; Windows: user's folder
             with mock.patch.object(updater, "installed_path", lambda: None):   # place unknown or read-only
                 target, how = updater.plan()
-                assert how == "new" and target == updater.fallback_path() and "GoUp Converter" in str(target)
+                assert how == "new" and target == updater.fallback_path() and "JustDashboards" in str(target)
 
 
 # a session: boulder 0 fell then sent; boulder 1 fell; boulder 2 flashed; boulder 3 fell (a project)

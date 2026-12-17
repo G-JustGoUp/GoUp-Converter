@@ -9,6 +9,8 @@ from pathlib import Path
 
 NOTES = {
     "0.3.8": [
+        ("The app is now called JustDashboards on your computer too (it was still GoUp Converter).",
+         "Same name everywhere. This update replaces the old app; your sessions and settings stay."),
         ("Updating over several versions at once shows what's new in each of them.",
          "So nothing new is missed, like Sync2Stuff when coming from 0.3.4."),
     ],

@@ -11,7 +11,7 @@ browser, so macOS and Windows open it without their "unknown app" warnings.
 The running app is renamed, not deleted (macOS and Windows both allow that);
 the new version removes the renamed copy at its next start.
 
-The app's file was "GoUp Converter" up to 0.3.4 and is "JustDashboards" from 0.3.5:
+The app's file was "GoUp Converter" up to 0.3.7 and is "JustDashboards" from 0.3.8:
 an update takes the name in the download, so a renamed version installs under its
 new name next to where the old one was, and the old one goes.
 
@@ -19,7 +19,7 @@ Where the running copy's folder can't be written to: a Mac copy opened with
 the download mark (macOS runs it from a hidden read-only folder) is updated at
 its real place; /Applications on a standard Mac account asks for an
 administrator password; anything else installs to the user's own app folder
-(~/Applications, %LOCALAPPDATA%\\Programs\\GoUp Converter)."""
+(~/Applications, %LOCALAPPDATA%\\Programs\\JustDashboards)."""
 import hashlib
 import json
 import platform
@@ -36,7 +36,7 @@ from . import __version__
 API = "https://api.github.com/repos/G-JustGoUp/GoUp-Converter/releases/latest"
 UA = {"User-Agent": f"GoUp-Converter/{__version__}"}
 OLD = ".old"
-NAMES = ("JustDashboards", "GoUp Converter")     # the app's file name since 0.3.5, and before it
+NAMES = ("JustDashboards", "GoUp Converter")     # the app's file name since 0.3.8, and before it
 
 
 def parse(v):
@@ -57,7 +57,7 @@ def installed_path():
         return None
     exe = Path(sys.executable).resolve()
     if sys.platform == "darwin":
-        app = exe.parents[2]                       # GoUp Converter.app/Contents/MacOS/GoUp Converter
+        app = exe.parents[2]                       # JustDashboards.app/Contents/MacOS/JustDashboards
         if app.suffix != ".app":
             return None
         if "/AppTranslocation/" in str(app):       # opened with the download mark: macOS runs a read-only copy
@@ -209,14 +209,15 @@ def writable(folder):
         return False
 
 
-def fallback_path():
-    """Where the update goes when the running copy's place can't be used: the user's own app folder."""
+def fallback_path(name=NAMES[0]):
+    """Where the update goes when the running copy's place can't be used: the user's own app folder
+    (name: the app's file name; up to 0.3.7 it was "GoUp Converter")."""
     if sys.platform == "darwin":
-        return Path.home() / "Applications" / "GoUp Converter.app"
+        return Path.home() / "Applications" / f"{name}.app"
     if sys.platform == "win32":
         import os
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-        return base / "Programs" / "GoUp Converter" / "GoUp Converter.exe"
+        return base / "Programs" / name / f"{name}.exe"
     return None
 
 
@@ -260,8 +261,8 @@ def install_new(new, target):
     """Installs into the user's own app folder (replacing an earlier copy there)."""
     target.parent.mkdir(parents=True, exist_ok=True)
     dest = destination(new, target)
-    for there in (target, dest):
-        if there.exists():
+    for there in (target, dest, fallback_path(NAMES[1])):   # also a copy there under the old name
+        if there and there.exists():
             return install(new, there)
     if sys.platform == "darwin":
         subprocess.run(["ditto", str(new), str(dest)], check=True)
