@@ -239,7 +239,7 @@ FORM_BODY = """  <section class="cta">
       <button class="button" type="submit">Send</button>
       <p id="msg" role="status"></p>
     </form>
-    <p class="others muted">Each form can be sent twice a day from one place. {note} See the
+    <p class="others muted">{note} See the
       <a href="/privacy.html#forms">privacy policy</a>.</p>
   </section>"""
 
