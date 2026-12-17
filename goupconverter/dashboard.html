@@ -27,7 +27,7 @@ main{max-width:1120px;margin:0 auto;padding:18px 24px 60px}
 #layout>#main{max-width:none;margin:0;min-width:0}
 #alist{position:sticky;top:var(--hh,120px);align-self:start;max-height:calc(100vh - var(--hh,120px));overflow-y:auto;padding:18px 0 24px 24px}
 #alist .act{display:flex;gap:10px;padding:10px 12px;border-radius:12px;cursor:pointer;margin-bottom:6px;background:var(--card);border:1px solid var(--line)}
-#alist .act:hover{border-color:var(--muted)}#alist .act i{width:4px;border-radius:2px;flex:none}
+#alist .act:hover{border-color:var(--muted)}#alist .act.sel{border-color:var(--text);box-shadow:0 0 0 1px var(--text)}#alist .act i{width:4px;border-radius:2px;flex:none}
 #alist .act .top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
 #alist .act .top span{font-weight:400;color:var(--muted);font-size:12px;white-space:nowrap}
 #alist h3{margin:0 0 10px 2px;font-size:13px;color:var(--muted);font-weight:600}
@@ -186,6 +186,7 @@ if (WEB) {
       stamp: async () => (SNAP.made || "") + WSPORT,
       state: async () => ({watch: undefined, busy: false, job: null, sync: {}}),
       whats_new: async () => null,
+      session: async id => (SNAP.details || {})[id] || null,
     }, {get: (t, k) => t[k] || (async () => "")})};
     window.dispatchEvent(new Event("pywebviewready"));
   });
@@ -199,7 +200,7 @@ function sportTabs(sports) {
   st.hidden = !sports.length;
   st.innerHTML = sports.map(k => `<button data-k="${k}">${SPORTS[k]}</button>`).join("");
   tabColours();
-  st.onclick = e => { const b = e.target.closest("button"); if (b) pickSport(b.dataset.k === WSPORT ? null : b.dataset.k); };
+  st.onclick = e => { const b = e.target.closest("button"); if (b) { SEL = null; pickSport(b.dataset.k === WSPORT ? null : b.dataset.k); } };
 }
 function tabColours() {             /* the selected tab in its app's colour */
   $("#sports").querySelectorAll("button").forEach(x => {
@@ -681,6 +682,7 @@ function trendLine(t, unit = "") {
 function render() {
   const m = $("#main");
   drawList();
+  if (SEL) return showSession(SEL);
   if (D.has && D.sport === "all") return renderAll();
   for (const a of $("#nav").querySelectorAll("a")) a.style.display = "";
   if (!D.has) {
@@ -780,17 +782,63 @@ function drawList() {
   const hh = document.querySelector("header").offsetHeight; document.documentElement.style.setProperty("--hh", hh + "px");
   if (!D || !D.has) { el.innerHTML = ""; return; }
   el.innerHTML = `<h3>${WSPORT ? SPORTS[WSPORT] : "All activities"} · ${A.length}</h3>` + (A.map(x => `
-    <div class="act" onclick="openActivity('${x.sport}','${x.id}')"><i style="background:${SCOL[x.sport] || "var(--muted)"}"></i>
+    <div class="act${x.id === SEL ? " sel" : ""}" onclick="openActivity('${x.sport}','${x.id}')"><i style="background:${SCOL[x.sport] || "var(--muted)"}"></i>
       <div style="flex:1;min-width:0"><div class="top">${esc(x.type)}<span>${fmtDate(x.date, {weekday:"short",day:"2-digit",month:"short",year:"numeric"})}</span></div>
       <div class="label">Total routes <b style="color:var(--text)">${x.routes}</b> · Max difficulty <b style="color:var(--text)">${esc(x.hardest)}</b></div>
       ${HAS_PLACE(x) ? `<div class="label" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.place)}</div>` : ""}</div></div>`).join("")
     || `<p class="sub">No activities in this time range.</p>`);
 }
 const HAS_PLACE = x => !!x.place;
-/* an activity in the list: its sport's dashboards, scrolled to its session, opened */
-function openActivity(sport, id) {
-  const show = () => { const c = $("#s-" + id); if (!c) return; c.classList.add("open"); c.scrollIntoView({behavior: "smooth", block: "center"}); };
-  if (WSPORT === sport) show(); else pickSport(sport, show);
+/* an activity in the list: that one session's own summary in the main area (clicked again: back) */
+let SEL = null;
+function openActivity(sport, id) { SEL = SEL === id ? null : id; render(); window.scrollTo(0, 0); }
+function closeSession() { SEL = null; render(); window.scrollTo(0, 0); }
+async function showSession(id) {
+  const x = await api().session(id), m = $("#main");
+  for (const a of $("#nav").querySelectorAll("a")) a.style.display = "none";
+  if (!x) { SEL = null; return render(); }
+  const col = SCOL[x.sport] || css("--level"), rope = x.sport === "climb", h0 = x.hr || {};
+  const stat = (k, v) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v ?? "–"}</div></div>`;
+  const word = rope ? "climbs" : "tries";
+  let h = `<section><div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+    <button class="btn2" onclick="closeSession()">← Back</button>
+    <div style="width:4px;align-self:stretch;border-radius:2px;background:${col}"></div>
+    <div><div style="font-size:22px;font-weight:600">${esc(x.type)}</div>
+    <div class="label">${fmtDate(x.date, {weekday:"long",day:"2-digit",month:"long",year:"numeric"})} · ${esc(x.time)}${x.place ? " · " + esc(x.place) : ""}</div></div></div>
+    <div class="grid g3">
+    <div class="card ring">${ringSvg(x.routes ? x.sent / x.routes : 0, x.rate + "%", col)}<b>Send rate</b><span class="label">${x.sent} of ${x.routes} ${rope ? "routes" : "boulders"} sent</span></div>
+    <div class="card ring">${ringSvg(x.routes ? x.flashes / x.routes : 0, String(x.flashes), col)}<b>Flashed</b><span class="label">hardest flash ${esc(x.flash_grade)}</span></div>
+    <div class="card ring">${ringSvg(x.minutes ? x.wall / x.minutes : 0, fmtHM(x.wall), col)}<b>Time on the wall</b><span class="label">of a ${fmtHM(x.minutes)} session</span></div></div>
+    <div class="card" style="margin-top:14px"><div class="grid g4">
+      ${stat(rope ? "Routes" : "Boulders", x.routes)}${stat("Sent", x.sent)}${stat(rope ? "Climbs" : "Tries", x.tries)}${stat("Hardest send", esc(x.hardest))}
+      ${rope ? stat("Metres climbed", x.metres + " m") + stat("Falls", x.falls) + stat("Takes", x.takes) + stat("Climbs per route", x.routes ? (x.tries / x.routes).toFixed(1) : "–")
+             : stat("Tries per send", x.sent ? (x.tries / x.sent).toFixed(1) : "–")}
+      ${h0.avg ? stat("Average heart rate", h0.avg + " bpm") + stat("Max heart rate", h0.max + " bpm") : ""}
+      ${h0.recovery != null ? stat(`Drop in 60 s after ${rope ? "a climb" : "a try"}`, h0.recovery + " bpm") : ""}
+      ${x.kcal ? stat("Calories", x.kcal + " kcal") : ""}
+      ${h0.ae != null || h0.an != null ? stat("Aerobic / anaerobic", `${h0.ae ?? "–"} / ${h0.an ?? "–"}`) : ""}
+      ${h0.bb && (h0.bb[0] != null || h0.bb[1] != null) ? stat("Body Battery", `${h0.bb[0] ?? "–"} → ${h0.bb[1] ?? "–"}`) : ""}
+    </div></div>`;
+  if (x.hr10.length) h += `<div class="card" style="margin-top:14px"><div class="legend"><span><i style="background:${col}"></i>On the wall</span><span><i style="background:var(--z5);height:2px;width:14px"></i>Heart rate</span></div>${sessionHr(x, col)}</div>`;
+  h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">${rope ? "Routes" : "Boulders"}, in the order climbed</div>
+    <table style="width:100%;border-collapse:collapse;font-size:14px"><tr class="label" style="text-align:left">
+      <th style="padding:4px 6px">#</th><th>Grade</th><th>Result</th><th>${rope ? "Climbs" : "Tries"}</th><th>Time</th>${rope ? "<th>Style</th><th>Height</th><th>Falls</th><th>Takes</th>" : ""}</tr>
+    ${x.list.map((r, i) => `<tr style="border-top:1px solid var(--line)"><td style="padding:6px">${i + 1}</td><td><b>${esc(r.grade)}</b></td>
+      <td><span style="color:${r.result === "Flashed" ? "var(--flash)" : r.result === "Sent" ? "var(--send)" : "var(--muted)"};font-weight:600">${r.result}</span></td>
+      <td>${r.tries}</td><td>${fmtMS(r.climb_s)}</td>${rope ? `<td>${esc(r.style)}</td><td>${r.height.toFixed(1)} m</td><td>${r.falls}</td><td>${r.takes}</td>` : ""}</tr>`).join("")}</table></div></section>`;
+  m.innerHTML = h;
+}
+/* the session's heart rate (highest every 10 s), climbs shaded in the sport's colour */
+function sessionHr(x, col) {
+  const w = 1000, ht = 160, v = x.hr10, top = Math.max(...v, 100), lo = Math.min(...v.filter(Boolean), top - 20) - 5;
+  const n = Math.max(v.length, 60 * x.minutes / 10, ...x.climbs.map(c => c[1] / 10));     /* 10 s steps across the whole session */
+  const X = i => i * w / Math.max(n - 1, 1), Y = b => ht - 18 - (ht - 30) * (b - lo) / (top - lo);
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" preserveAspectRatio="none">`;
+  for (const [a, b] of x.climbs) h += `<rect x="${X(a / 10)}" y="0" width="${Math.max(2, X(b / 10) - X(a / 10))}" height="${ht - 18}" fill="${col}" opacity=".22"/>`;
+  const pts = v.map((b, i) => b ? `${X(i).toFixed(1)},${Y(b).toFixed(1)}` : null).filter(Boolean);
+  if (pts.length > 1) h += `<polyline points="${pts.join(" ")}" fill="none" stroke="${css("--z5")}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  h += `<text x="4" y="${ht - 4}" font-size="11" fill="${css("--muted")}">${esc(x.time)}</text><text x="${w - 4}" y="${ht - 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">+${fmtHM(x.minutes)}</text>`;
+  return h + "</svg>";
 }
 
 /* ---- no tab selected: every activity together ---- */

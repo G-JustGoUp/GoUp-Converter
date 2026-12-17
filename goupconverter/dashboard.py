@@ -127,6 +127,12 @@ class Api:
         return progress.dashboard_data(int(i), start=start, end=end,
                                        sport=sport if sport in progress.SPORTS + ("all",) else "all")
 
+    def session(self, sid):
+        """One session's own summary (an activity picked in the list), or None."""
+        all_s = progress.load(sport="all")
+        s = next((x for x in all_s if x["id"] == sid), None)
+        return progress.session_detail(s, progress.max_hr(all_s)) if s else None
+
     def sports(self):
         """The sports with imported sessions (JustGoUp "boulder", JustGoHigher "climb"): a tab each."""
         return progress.sports_with_data()

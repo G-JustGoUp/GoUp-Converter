@@ -182,8 +182,27 @@ def dashboard_snapshot(state=None, share=None):
                   for i in range(len(progress.RANGES))]
         if ranges[0].get("has"):
             sports[sport] = {"ranges": ranges}
+    all_s = progress.load(state, "all")
+    top = progress.max_hr(all_s)
+    details = {x["id"]: strip_detail(progress.session_detail(x, top), share or {}) for x in all_s}
     return {"format": 1, "app_version": __version__, "made": datetime.datetime.now().isoformat(timespec="minutes"),
-            "sports": sports}
+            "sports": sports, "details": details}
+
+
+def strip_detail(d, share):
+    """One session's own summary without what the user doesn't share (as strip_dashboard)."""
+    hr, bb, loc = (bool(share.get(k)) for k in ("heart_rate", "body_battery", "location"))
+    h = d.get("hr")
+    if h and not hr:
+        h.update(avg=None, max=None, wall=None, rest=None, recovery=None, ae=None, an=None, zones=[0] * 5)
+        d.update(hr10=[], kcal=None)
+    if h and not bb:
+        h["bb"] = [None, None]
+    if h and not hr and not bb:
+        d["hr"] = None
+    if not loc:
+        d["place"] = ""
+    return d
 
 
 def sync(state=None, log=lambda *_: None):

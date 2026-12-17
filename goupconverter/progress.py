@@ -435,6 +435,37 @@ def activities(group):
     return out
 
 
+def session_detail(s, top=None):
+    """One session's summary for its own page (an activity picked in the list): its numbers, each
+    route (boulder or route) with its tries, and the heart rate every 10 s with the climbs marked."""
+    r, h = _row([s]), hr_row(s, top)
+    t = datetime.datetime.fromtimestamp(s["start"] + s["tz"], datetime.timezone.utc)
+    rope = s.get("sport") == "climb"
+    word = {"Flash": "Flashed", "Sent": "Sent", "Fell": "Tried"}
+    routes = []
+    for b in boulders_of(s):
+        res = "Flashed" if b[0]["result"] == "Flash" else "Sent" if _sent(b) else "Tried"
+        row = {"grade": b[-1]["grade"], "result": res, "tries": len(b), "start": b[0]["start"],
+               "climb_s": round(sum(a["climb_ms"] for a in b) / 1000),
+               "goes": [{"result": word[a["result"]], "climb_s": round(a["climb_ms"] / 1000), "start": a["start"],
+                         **({"height": a["height"], "falls": a["falls"], "takes": a["takes"], "style": a["style"]}
+                            if rope else {"landing_g": a["landing_g"], "ended_by": a["ended_by"]})} for a in b]}
+        if rope:
+            row.update(height=max(a["height"] for a in b), falls=sum(a["falls"] for a in b),
+                       takes=sum(a["takes"] for a in b), style=b[-1]["style"])
+        routes.append(row)
+    hr = s["hr"]
+    return {"id": s["id"], "sport": s.get("sport", "boulder"), "type": SPORT_NAMES.get(s.get("sport", "boulder")),
+            "date": day(s).isoformat(), "time": f"{t:%H:%M}", "place": s["place"] or "", "version": s.get("version"),
+            "minutes": r["minutes"], "wall": r["wall"], "routes": r["boulders"], "sent": r["sent"],
+            "flashes": r["flashes"], "tries": r["tries"], "rate": r["rate"], "hardest": r["hardest"],
+            "flash_grade": r["flash_grade"], "metres": r["metres"], "falls": r["falls"], "takes": r["takes"],
+            "kcal": s.get("kcal"), "hr": dict(h, bb=list(h["bb"])) if h else None,
+            "hr10": [max(hr[i:i + 10]) for i in range(0, len(hr), 10)] if any(hr) else [],
+            "climbs": [[a["start"], a["start"] + max(1, a["climb_ms"] // 1000)] for a in s["attempts"]],
+            "list": routes}
+
+
 def all_rings(group, before, days, days_before):
     """The three rings with no sport chosen, for any kind of activity: active days a week (of 7),
     calories a week, and Body Battery used a session (start minus end); each with the stretch before."""
