@@ -53,6 +53,7 @@ APPS = [
          ("Summary", "Each session ends with how it went: boulders, sends, hardest grade, time on the wall."),
      ]},
     {"slug": "justgohigher", "name": "JustGoHigher", "sport": "Climbing", "colour": "#2f9e44",
+     "icon": "/justgohigher-icon.svg",
      "tagline": "Similar to JustGoUp on how it's tracking and its features, but ropes are involved.",
      "cta": "soon",
      "features": [
@@ -60,11 +61,36 @@ APPS = [
          ("The same simple wrist", "One button for each route; the details come afterwards in JustDashboards."),
      ]},
     {"slug": "justgofurther", "name": "JustGoFurther", "sport": "Running", "colour": "#1c7ed6",
+     "icon": "/justgofurther-icon.svg",
      "tagline": "Running, built the same way: simplicity on the wrist, detailed afterwards.",
      "cta": "soon",
      "features": [
          ("Simple on the wrist", "Only what you need while running."),
          ("Detailed afterwards", "Your runs in JustDashboards, next to your climbing."),
+     ]},
+    {"slug": "justpushmore", "name": "JustPushMore", "sport": "Cycling", "colour": "#f59f00",
+     "icon": "/justpushmore-icon.svg",
+     "tagline": "Cycling, built the same way: simplicity on the wrist, detailed afterwards.",
+     "cta": "soon",
+     "features": [
+         ("Simple on the wrist", "Only what you need while riding."),
+         ("Detailed afterwards", "Your rides in JustDashboards, next to everything else you do."),
+     ]},
+    {"slug": "justpullharder", "name": "JustPullHarder", "sport": "Weight lifting", "colour": "#e03131",
+     "icon": "/justpullharder-icon.svg",
+     "tagline": "Sets, reps and weights, logged from the wrist without fuss.",
+     "cta": "soon",
+     "features": [
+         ("Simple on the wrist", "Log each set as you go."),
+         ("Detailed afterwards", "Your lifts and progress in JustDashboards."),
+     ]},
+    {"slug": "justpumpmore", "name": "JustPumpMore", "sport": "Cardio", "colour": "#d6336c",
+     "icon": "/justpumpmore-icon.svg",
+     "tagline": "Cardio sessions, with your heart rate front and centre.",
+     "cta": "soon",
+     "features": [
+         ("Simple on the wrist", "Your effort and heart rate, at a glance."),
+         ("Detailed afterwards", "Your sessions in JustDashboards, next to everything else you do."),
      ]},
 ]
 

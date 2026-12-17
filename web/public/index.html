@@ -10,7 +10,7 @@
 <meta name="description" content="JustDoStuff is a suite of apps that track your activities: JustGoUp for bouldering, JustGoHigher for climbing, JustGoFurther for running.">
 <style>
   :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fafafa; --card: #fff; --line: #e5e5ea;
-          --up: #e8590c; --higher: #2f9e44; --further: #1c7ed6; --more: #868e96; --dash: #7048e8; }
+          --up: #e8590c; --higher: #2f9e44; --further: #1c7ed6; --push: #f59f00; --pull: #e03131; --pump: #d6336c; --more: #868e96; --dash: #7048e8; }
   @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --bg: #0d0d0f; --card: #1a1a1d; --line: #2c2c2e; } }
   * { box-sizing: border-box; }
   body { margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
@@ -80,16 +80,34 @@
          your gym is recognised, and each session ends with a summary of how it went.</p>
       <a class="status" href="https://apps.garmin.com/apps/4454087d-31ac-4e06-a0f4-7c2521fb9a45" target="_blank" rel="noopener">Available on Connect IQ ↗</a>
     </article>
-    <article class="card" style="--c: var(--higher)">
+    <article class="card" data-icon style="--c: var(--higher); --icon: url(/justgohigher-icon.svg)">
       <div class="sport">Climbing</div>
       <h2><a href="/justgohigher/">JustGoHigher</a></h2>
       <p>Similar to JustGoUp on how it's tracking and its features, but ropes are involved.</p>
       <span class="status">Coming soon</span>
     </article>
-    <article class="card" style="--c: var(--further)">
+    <article class="card" data-icon style="--c: var(--further); --icon: url(/justgofurther-icon.svg)">
       <div class="sport">Running</div>
       <h2><a href="/justgofurther/">JustGoFurther</a></h2>
       <p>Running, built the same way: simplicity on the wrist, detailed afterwards.</p>
+      <span class="status">Coming soon</span>
+    </article>
+    <article class="card" data-icon style="--c: var(--push); --icon: url(/justpushmore-icon.svg)">
+      <div class="sport">Cycling</div>
+      <h2><a href="/justpushmore/">JustPushMore</a></h2>
+      <p>Cycling, built the same way: simplicity on the wrist, detailed afterwards.</p>
+      <span class="status">Coming soon</span>
+    </article>
+    <article class="card" data-icon style="--c: var(--pull); --icon: url(/justpullharder-icon.svg)">
+      <div class="sport">Weight lifting</div>
+      <h2><a href="/justpullharder/">JustPullHarder</a></h2>
+      <p>Sets, reps and weights, logged from the wrist without fuss.</p>
+      <span class="status">Coming soon</span>
+    </article>
+    <article class="card" data-icon style="--c: var(--pump); --icon: url(/justpumpmore-icon.svg)">
+      <div class="sport">Cardio</div>
+      <h2><a href="/justpumpmore/">JustPumpMore</a></h2>
+      <p>Cardio sessions, with your heart rate front and centre.</p>
       <span class="status">Coming soon</span>
     </article>
     <article class="card more">
