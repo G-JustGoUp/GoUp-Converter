@@ -979,7 +979,8 @@ def test_import_both_apps():
 
 
 def test_import_without_fit_then_send():
-    """Build activity files off: sessions come into Dashboards only; Send to Garmin Connect makes one later."""
+    """Build activity files off: sessions come into Dashboards only; Send to watch makes one later.
+    Build on, send off: the file stays on the computer."""
     from goupconverter import core
     w = FakeWatch()
     with tempfile.TemporaryDirectory() as tmp:
@@ -988,11 +989,22 @@ def test_import_without_fit_then_send():
         try:
             assert core.run(w, log=lambda *_: None, fit=False) == 0
             rec = json.loads((Path(tmp) / "sessions" / "6b101ec7.json").read_text())
-            assert rec["fit"] is False and not any(p.startswith("/GARMIN/Activity/") for p in w.files)
+            assert rec["fit"] is False and rec["sent"] is False and not any(p.startswith("/GARMIN/Activity/") for p in w.files)
             assert mi.parse_set(w.files["/GARMIN/Apps/SETTINGS/GBUD3543.SET"])["jg1"] == ""      # off the watch
-            name = core.send_to_garmin(w, "6b101ec7")
+            name = core.send_to_watch(w, "6b101ec7")
             assert f"/GARMIN/Activity/{name}" in w.files and (Path(tmp) / "activities" / name).exists()
-            assert json.loads((Path(tmp) / "sessions" / "6b101ec7.json").read_text())["fit"] is True
+            assert json.loads((Path(tmp) / "sessions" / "6b101ec7.json").read_text())["sent"] is True
+        finally:
+            core.data_dir = original
+    w = FakeWatch()
+    with tempfile.TemporaryDirectory() as tmp:
+        original = core.data_dir
+        core.data_dir = lambda: Path(tmp)
+        try:
+            assert core.run(w, log=lambda *_: None, send=False) == 0
+            rec = json.loads((Path(tmp) / "sessions" / "6b101ec7.json").read_text())
+            assert rec["fit"] is True and rec["sent"] is False and list((Path(tmp) / "activities").glob("*.fit"))
+            assert not any(p.startswith("/GARMIN/Activity/") for p in w.files)
         finally:
             core.data_dir = original
 

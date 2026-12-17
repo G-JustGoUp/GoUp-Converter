@@ -23,7 +23,7 @@ def grade_names(line, circuits):
     return list(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else circuits)
 
 
-SETTINGS_DEFAULT = {"auto_import": False, "build_fit": True}     # Settings page switches, in the data folder (app-settings.json)
+SETTINGS_DEFAULT = {"auto_import": False, "build_fit": True, "send_to_watch": True}     # Settings page switches, in the data folder (app-settings.json)
 
 
 def app_settings():
@@ -162,13 +162,13 @@ class Api:
             return None
         d = progress.session_detail(s, progress.max_hr(all_s))
         try:
-            d["fit"] = json.loads((core.data_dir() / "sessions" / f"{sid}.json").read_text()).get("fit", True)
+            d["sent"] = json.loads((core.data_dir() / "sessions" / f"{sid}.json").read_text()).get("sent", True)
         except (OSError, ValueError):
-            d["fit"] = True
+            d["sent"] = True
         return d
 
-    def send_to_garmin(self, sid):
-        """Send to Garmin Connect: one session's activity file built and copied to the watch."""
+    def send_to_watch(self, sid):
+        """Send to watch: one session's activity file built and copied to the watch."""
         if self._attached is False:
             return "No watch connected: connect it by USB first."
 
@@ -177,7 +177,7 @@ class Api:
             try:
                 log("Connecting to the watch...")
                 watch = core.open_watch(log=log, stop=lambda: self._stop)
-                core.send_to_garmin(watch, sid, log)
+                core.send_to_watch(watch, sid, log)
             finally:
                 if watch:
                     watch.close()
@@ -197,7 +197,8 @@ class Api:
             try:
                 log("Connecting to the watch...")
                 watch = core.open_watch(log=log, stop=lambda: self._stop)
-                core.run(watch, log=log, fit=app_settings()["build_fit"])
+                st = app_settings()
+                core.run(watch, log=log, fit=st["build_fit"], send=st["build_fit"] and st["send_to_watch"])
             finally:
                 if watch:
                     watch.close()

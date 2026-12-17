@@ -253,7 +253,7 @@ async function tick() {
   const ib = $("#importBtn");
   ib.disabled = ST.busy || ST.watch === false || view !== "dash";
   ib.title = ST.watch === false ? "Import from watch: connect the watch by USB first." : ST.busy ? "Import from watch: the watch is busy." :
-    "Import from watch: takes JustGoUp's and JustGoHigher's new sessions from the watch, builds each one with its routes (one per boulder, or one per climb) and copies it back to the watch. Sync the watch afterwards to send them to Garmin Connect.";
+    "Import from watch: takes JustGoUp's and JustGoHigher's new sessions from the watch, builds each one with its routes (one per boulder, or one per climb) and copies it back to the watch (as set in Settings). Sync the watch afterwards to pass them on to its app.";
   const u = $("#updItem"); u.style.display = ST.update ? "block" : "none"; u.textContent = ST.update ? `Update to ${ST.update}` : "";
   if (ST.update && !updAsked && !ST.busy && view === "dash") { updAsked = true; doUpdate(true); }
   drawJob();
@@ -373,7 +373,8 @@ async function openSettings() {
   const btn = (label, fn, primary) => `<button class="${primary ? "btn" : "btn2"}" onclick="${fn}">${label}</button>`;
   $("#settings").innerHTML = `<div class="card"><h2 style="margin-top:0">Watch</h2>
     ${row("Import automatically when the watch is connected", "Connecting the watch by USB imports its new sessions into Dashboards straight away, and removes them from the watch. Off: only the import button does this.", sw("stAuto", st.auto_import, "setSetting('auto_import', this)"))}
-    ${row("Build activity files for Garmin Connect", "On: each imported session also becomes an activity file with its routes, copied to the watch, which sends it to Garmin Connect at its next sync. Off: sessions only come into Dashboards (with Save to › MyStuff the watch keeps no activity of its own, so they don't reach Garmin Connect); a session's page has Send to Garmin Connect to do it later.", sw("stFit", st.build_fit, "setSetting('build_fit', this)"))}
+    ${row("Build activity files", "Each imported session also becomes an activity file with its routes, the way the watch's own app shows them. Off: sessions only come into Dashboards (with Save to › MyStuff the watch keeps no activity of its own); a session's page has Send to watch to do it later.", sw("stFit", st.build_fit, "setSetting('build_fit', this)"))}
+    ${row("Send to the watch automatically", "Each activity file is copied to the watch, which passes it on to your watch's app at its next sync. Off: the files stay on this computer (activities folder) until you click Send to watch on a session. Needs Build activity files.", sw("stSend", st.send_to_watch, "setSetting('send_to_watch', this)"))}
     ${row("Edit sessions", "Correct sessions still on the watch before they're imported: grades, results, boulders.", btn("Open", "openEdit()"))}</div>
     <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Your data</h2>
     ${row("Activities folder", "A copy of every activity file built, on this computer.", btn("Show", "call('show_activities')"))}
@@ -823,7 +824,7 @@ async function showSession(id) {
   const word = rope ? "climbs" : "tries";
   let h = `<section><div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
     <button class="btn2" onclick="closeSession()">← Back</button>
-    ${x.fit === false && !WEB ? `<button class="btn" style="order:9;margin-left:auto" onclick="sendToGarmin('${x.id}')">Send to Garmin Connect</button>` : ""}
+    ${x.sent === false && !WEB ? `<button class="btn" style="order:9;margin-left:auto" onclick="sendToWatch('${x.id}')">Send to watch</button>` : ""}
     <div style="width:4px;align-self:stretch;border-radius:2px;background:${col}"></div>
     <div><div style="font-size:22px;font-weight:600">${esc(x.type)}</div>
     <div class="label">${fmtDate(x.date, {weekday:"long",day:"2-digit",month:"long",year:"numeric"})} · ${esc(x.time)}${x.place ? " · " + esc(x.place) : ""}</div></div></div>
@@ -850,8 +851,8 @@ async function showSession(id) {
       <td>${r.tries}</td><td>${fmtMS(r.climb_s)}</td>${rope ? `<td>${esc(r.style)}</td><td>${r.height.toFixed(1)} m</td><td>${r.falls}</td><td>${r.takes}</td>` : ""}</tr>`).join("")}</table></div></section>`;
   m.innerHTML = h;
 }
-async function sendToGarmin(id) {
-  const r = await api().send_to_garmin(id); if (r) return info(r);
+async function sendToWatch(id) {
+  const r = await api().send_to_watch(id); if (r) return info(r);
   jobHidden = false; showLog = true; tick();
 }
 /* the session's heart rate (highest every 10 s), climbs shaded in the sport's colour */
