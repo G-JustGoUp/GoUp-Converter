@@ -1,6 +1,6 @@
 """The app's one window: the dashboard (dashboard.html) in a native window (pywebview:
 WebKit on macOS, Edge WebView2 on Windows), with everything the converter does: import
-from the watch, Edit sessions, Export to CSV/JSON, Show activities folder, Help make it better, updates.
+from the watch, Edit sessions, Export to CSV/JSON, Show activities folder, Help us with Stuff, updates.
 
 The page calls Api's methods (window.pywebview.api.<name>()) and polls state() about
 once a second: the watch on USB, the job running (an import, reading or saving for Edit
@@ -23,7 +23,8 @@ def grade_names(line, circuits):
     return list(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else circuits)
 
 
-SETTINGS_DEFAULT = {"auto_import": True, "build_fit": True, "send_to_watch": True}     # Settings page switches, in the data folder (app-settings.json)
+SETTINGS_DEFAULT = {"auto_import": True, "build_fit": True, "send_to_watch": True,
+                    "share_sessions": False}      # share: consent, so off until the user turns it on     # Settings page switches, in the data folder (app-settings.json)
 
 
 def app_settings():
@@ -199,6 +200,9 @@ class Api:
                 watch = core.open_watch(log=log, stop=lambda: self._stop)
                 st = app_settings()
                 core.run(watch, log=log, fit=st["build_fit"], send=st["build_fit"] and st["send_to_watch"])
+                if st["share_sessions"]:              # Settings › Share anonymised sessions automatically
+                    r = self.share_send()
+                    log(r or "Help us with Stuff: the new sessions were shared, anonymised. Thank you!")
             finally:
                 if watch:
                     watch.close()
@@ -454,6 +458,8 @@ class Api:
 
     def share_send(self):
         records = core.unshared()
+        if not records:
+            return ""
         try:
             for s in share.build(records, __version__):
                 share.send(s)

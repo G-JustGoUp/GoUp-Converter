@@ -47,7 +47,7 @@ across sessions in the dashboard's **Projects**). Every change can be undone.
 on the computer); saved or not, the next import uses them, so the activity files have them too.
 
 JustDashboards is one window: the **dashboard**, with the import button (**Import from watch**, a box with
-an arrow pointing in), the share button (**Help make it better**) and a **•••** menu (**Edit sessions**, **Show activities folder**, **Export to CSV/JSON**, **My dashboards on the web**, **Send an idea**, and **Update** when
+an arrow pointing in), the share button (**Help us with Stuff**) and a **•••** menu (**Edit sessions**, **Show activities folder**, **Export to CSV/JSON**, **My dashboards on the web**, **Send an idea**, and **Update** when
 there is a new version) at the top. The dashboard shows every imported session, for the last month, 3 or 6 months, year,
 or all of it (the slider at the top), and updates by itself after an import. One scrolling page:
 - **Overview:** send rate, your level and tries per send, each with its trend, your level as a line, and
@@ -93,9 +93,9 @@ changes, so an old copy stops working. Sessions backed up before 0.3.7 come back
 Ideas and wishes: **••• › Send an idea**, or [ideas@justdostuff.eu](mailto:ideas@justdostuff.eu).
 Your data, privacy or anything else: [admin@justdostuff.eu](mailto:admin@justdostuff.eu).
 
-## Help make it better (optional)
+## Help us with Stuff (optional)
 
-**Help make it better** shares anonymised session data to improve JustGoUp's landing detection (false stops, missed landings). It only sends
+**Help us with Stuff** shares anonymised session data to improve JustGoUp's landing detection (false stops, missed landings). It only sends
 when you click it, look at the data and press **Send**. The window lists every field with the reason for it,
 and shows exactly what would be sent. Sent: the share format, the activity type (bouldering), JustGoUp version, watch family (e.g. fēnix 7),
 and per session the recorded minutes, each attempt's timing, how it ended, landing impact, result, boulder

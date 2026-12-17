@@ -35,8 +35,8 @@ APPS = [
          ("Recovery code", "New computer, or reinstalled? Type your recovery code, and your backup and every session "
           "come back."),
          ("Export", "Every try as CSV or JSON, for your own spreadsheets."),
-         ("Help make it better (optional)", "Share anonymised sessions to improve landing detection. You see exactly "
-          "what is sent first."),
+         ("Help us with Stuff (optional)", "Share anonymised sessions to improve landing detection, by hand or "
+          "automatically at import. You see exactly what is sent."),
      ]},
     {"slug": "justgoup", "name": "JustGoUp", "sport": "Bouldering", "colour": "#e8590c",
      "icon": "/justgoup-icon.svg",

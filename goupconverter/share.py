@@ -1,6 +1,6 @@
 """Share anonymised session data, to improve JustGoUp's landing detection.
 
-Only when the user clicks "Help make it better" and confirms. What is sent, and why, is listed in
+Only when the user clicks "Help us with Stuff" and confirms, or turns on Settings › Share anonymised sessions automatically. What is sent, and why, is listed in
 FIELDS (shown to the user before anything is sent). Never sent: dates and times,
 time zone, gym or place, positions, the watch's serial number or any ID, heart
 rate and every other health value, max G, grades, colour names.

@@ -13,6 +13,10 @@ NOTES = {
          "So rope climbing gets Garmin Connect's Routes tab and the same dashboards as bouldering."),
         ("A tab for each sport at the top of the dashboard (Bouldering, Rope climbing), also on the web.",
          "So bouldering and rope-climbing numbers never mix."),
+        ("Settings (•••): automatic import when the watch is connected, building and sending activity files, and Share anonymised sessions automatically (off until you turn it on).",
+         "So the app does what you want when you plug the watch in, without extra clicks."),
+        ("Help make it better is now called Help us with Stuff.",
+         "Same anonymised sharing, named like the rest of JustDoStuff."),
     ],
     "0.3.9": [
         ("The watch setting is now called Save to › MyStuff (it was Save to › GoUp).",

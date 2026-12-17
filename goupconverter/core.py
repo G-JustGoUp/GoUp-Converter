@@ -266,7 +266,7 @@ def run_app(watch, sport, set_name, settings, model, done, state, out_dir, log, 
 
 
 def keep_session(state, s, model, settings, sport, fit, sent):
-    """The imported session, kept for the dashboards (and Help make it better, only if the user chooses).
+    """The imported session, kept for the dashboards (and Help us with Stuff, only if the user chooses).
     fit: its activity file was built; sent: copied to the watch (False: Send to watch can do it)."""
     keep = state / "sessions"
     keep.mkdir(exist_ok=True)
@@ -455,7 +455,7 @@ def unshared(state=None):
             continue
         rec = json.loads(f.read_text())
         if sessions.sport_of(rec["line"]) != "boulder":
-            continue                     # Help make it better: bouldering only for now (each sport its own table)
+            continue                     # Help us with Stuff: bouldering only for now (each sport its own table)
         out.append({"id": f.stem, "session": sessions.parse_line(rec["line"]), "family": rec.get("family", "other")})
     return out
 

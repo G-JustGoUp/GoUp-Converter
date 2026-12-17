@@ -292,7 +292,7 @@ def restore(state=None, log=lambda *_: None):
             (keep / f"{sid}.json").write_text(json.dumps({"line": src["line"], "family": src.get("family"),
                                                           "circuits": src.get("circuits")}))
             got.append(sid)
-    if got:                       # never share these again in "Help make it better", nor import them again
+    if got:                       # never share these again in "Help us with Stuff", nor import them again
         core.mark_shared(got, state)
         f = state / "imported.json"
         done = set(json.loads(f.read_text())) if f.exists() else set()
