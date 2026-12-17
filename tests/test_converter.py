@@ -1033,3 +1033,50 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_project_view_and_delete():
+    from goupconverter import progress, projectdel, sync2stuff
+    with tempfile.TemporaryDirectory() as tmp:
+        keep = Path(tmp) / "sessions"
+        keep.mkdir()
+        day2 = EDIT_LINE.replace("6b3000aa", "6b3d0000")                    # 8 days later: the project sent first try
+        day2 = day2.replace("400,90,410,8,X,L,30,-1,3,,,2.4", "400,90,410,8,S,B,0,-1,3,,,2.4")
+        for ln in (EDIT_LINE, day2):
+            (keep / f"{ln.split('|')[1]}.json").write_text(json.dumps({"line": ln, "family": "fenix"}))
+        all_s = progress.load(tmp)
+        p = progress.projects(all_s)[0]
+        d = progress.project_detail(all_s, p["id"])
+        assert [x["session"] for x in d["days"]] == ["6b3000aa", "6b3d0000"]
+        assert [t["result"] for x in d["days"] for t in x["tries"]] == ["Tried", "Sent"]      # a project: no Flash
+        assert d["days"][0]["stress"] == [20, 30] and "skin" in d["days"][0]
+        snap = sync2stuff.dashboard_snapshot(tmp, {"location": True})          # stress / skin / HR off
+        sp = snap["projects"][p["id"]]
+        assert sp["days"][0]["stress"] == [None, None] and sp["days"][0]["skin"] is None
+        assert sp["days"][0]["tries"][0]["hr"] == [] and sp["place"] == "Boulderhaus"
+        projectdel.add(tmp, p["id"], ["6b3000aa", "6b3d0000"])                 # deleted: the tries stay
+        all_s = progress.load(tmp)
+        assert progress.projects(all_s) == [] and len(all_s[1]["attempts"]) == 5
+        assert all_s[1]["attempts"][4]["result"] == "Flash"                    # an ordinary first-try send again
+        assert "3,,,2.4" not in str(sync2stuff.records(Path(tmp), {}))        # the backup has no link either
+        assert projectdel.clean(EDIT_LINE, {}) == EDIT_LINE
+        assert projectdel.clean(EDIT_LINE, {p["id"]: {"sessions": ["other"]}}) == EDIT_LINE   # other sessions: untouched
+
+
+def test_project_deleted_on_the_web():
+    from unittest import mock
+    from goupconverter import projectdel, sync2stuff
+    with tempfile.TemporaryDirectory() as tmp:
+        calls = []
+
+        def fake(method, path, s=None, body=None):
+            calls.append((method, path, body))
+            return [{"project_id": "abcdef012345", "sessions": ["6b3000aa"]}] if path == "/api/project-deletes" else {}
+        with mock.patch.object(sync2stuff, "_call", fake):
+            assert sync2stuff._web_deletes(Path(tmp), {}) == ["abcdef012345"]
+        assert projectdel.load(tmp)["abcdef012345"]["sessions"] == ["6b3000aa"]
+
+        def old(method, path, s=None, body=None):
+            raise sync2stuff.SyncError("no", 404)
+        with mock.patch.object(sync2stuff, "_call", old):                     # a server without project deletes
+            assert sync2stuff._web_deletes(Path(tmp), {}) == []

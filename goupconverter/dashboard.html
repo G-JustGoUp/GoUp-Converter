@@ -215,6 +215,14 @@ if (WEB) {
       whats_new: async () => null,
       session: async id => (SNAP.details || {})[id] || null,
       project: async id => (SNAP.projects || {})[id] || null,
+      delete_project: async id => {               /* gone here at once; the app deletes it at its next backup */
+        const r = await fetch(`/api/me/projects/${id}/delete`, {method: "POST", credentials: "same-origin"});
+        if (r.status === 401) { location.replace("/d/"); return null; }
+        if (!r.ok) return "Couldn't delete this project. Try again in a moment.";
+        delete (SNAP.projects || {})[id];
+        for (const one of Object.values(SNAP.sports)) for (const d of one.ranges || []) if (d && d.projects) d.projects = d.projects.filter(p => p.id !== id);
+        return null;
+      },
     }, {get: (t, k) => t[k] || (async () => "")})};
     window.dispatchEvent(new Event("pywebviewready"));
   });
@@ -1237,6 +1245,14 @@ function hrChart(S) {
 /* ---- a project's own page (a project card clicked): every try across the sessions it was tried in ---- */
 let PSEL = null;
 const RCOL = r => r === "Flashed" ? css("--flash") : r === "Sent" ? css("--send") : css("--tried");
+async function deleteProject(id) {
+  const p = await api().project(id); if (!p) return;
+  const ok = await modal(`Delete the ${p.colour} project (${p.grade}) for good?\n\nIts ${p.tries} ${p.tries === 1 ? "try stays" : "tries stay"} in ${p.days.length === 1 ? "its session" : `their ${p.days.length} sessions`} as ordinary climbs, but the project, this page and its history are gone, here, ${WEB ? "in JustDashboards (at its next backup)" : "and on JustDoStuff.eu (at the next Sync2Stuff backup)"}. This can't be undone.`,
+    [["Cancel", false], ["Delete project", true, true]]);
+  if (!ok) return;
+  const err = await api().delete_project(id); if (err) return info(err);
+  PSEL = null; await load(); window.scrollTo(0, 0);
+}
 function openProject(id) { PSEL = id; SEL = null; CMP = null; render(); window.scrollTo(0, 0); }
 async function showProject(id) {
   const p = await api().project(id), m = $("#main");
@@ -1249,6 +1265,7 @@ async function showProject(id) {
   const avg = v => (v = v.filter(x => x != null)).length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
   let h = `<section><div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
     <button class="btn2" onclick="closeSession()">← Back</button>
+    <button class="btn2" style="order:9;margin-left:auto;color:var(--bad)" onclick="deleteProject('${p.id}')">Delete project</button>
     <i style="width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:${PCOL[p.colour] || "var(--faint)"}"></i>
     <div><div style="font-size:22px;font-weight:600">${esc(p.colour)} project · ${esc(p.grade)}</div>
     <div class="label">${p.place ? esc(p.place) + " · " : ""}${done ? `sent on ${day(p.sent)}` : "not sent yet"} · first tried ${day(p.first)}</div></div></div>

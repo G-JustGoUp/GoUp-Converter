@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, core, edits, export, progress, sessions, share, sync2stuff, syncrecord, updater, whatsnew
+from . import __version__, core, edits, export, progress, projectdel, sessions, share, sync2stuff, syncrecord, updater, whatsnew
 
 
 def grade_names(line, circuits):
@@ -172,6 +172,17 @@ class Api:
         """One project's own page (a project card clicked), or None."""
         all_s = progress.load(sport="all")
         return progress.project_detail(all_s, pid, progress.max_hr(all_s))
+
+    def delete_project(self, pid):
+        """Deletes a project (its page › Delete): its tries stay, as ordinary boulders (projectdel.py);
+        Sync2Stuff takes it to the web. Returns an error text, or None."""
+        all_s = progress.load(sport="all")
+        d = progress.project_detail(all_s, pid)
+        if not d:
+            return "This project no longer exists."
+        projectdel.add(core.data_dir(), pid, [x["session"] for x in d["days"]])
+        self._sync_later()
+        return None
 
     def send_to_watch(self, sid):
         """Send to watch: one session's activity file built and copied to the watch."""

@@ -19,6 +19,8 @@ NOTES = {
          "Same anonymised sharing, named like the rest of JustDoStuff."),
         ("Click a project to open it: every try across your sessions, with heart rate, stress, skin and air temperature.",
          "So you can see what changed on the day you finally sent it."),
+        ("Delete a project from its page, here or on JustDoStuff.eu: its tries stay as ordinary climbs.",
+         "So a project you gave up on, or made by mistake, no longer clutters your Projects."),
         ("Hover a line chart to see its value at that point.",
          "So you can read exact numbers without guessing from the axis."),
     ],

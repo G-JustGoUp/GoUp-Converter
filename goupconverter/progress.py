@@ -8,7 +8,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-from . import core, edits, sessions
+from . import core, edits, projectdel, sessions
 from .theme import BG, FG, FIELD, MUTED, SELECT
 
 SCALE_NAMES = {0: "Font", 1: "V", 2: "circuit", 10: "French", 11: "UIAA", 12: "YDS", 13: "circuit"}
@@ -22,12 +22,13 @@ def load(state=None, sport="boulder"):
     if sport == "all":
         return sorted((s for k in SPORTS for s in load(state, k)), key=lambda s: s["start"])
     state = Path(state or core.data_dir())
-    out = []
+    out, gone = [], projectdel.load(state)
     for f in sorted((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []:
         try:
             rec = json.loads(f.read_text())
             if sessions.sport_of(rec["line"]) != sport:
                 continue
+            rec["line"] = projectdel.clean(rec["line"], gone, rec.get("circuits"))     # deleted projects: no links
             s = sessions.parse_line(rec["line"], rec.get("circuits"))
         except (ValueError, KeyError, IndexError):
             continue
@@ -161,10 +162,7 @@ def projects(all_sessions):
     return sorted(out, key=lambda e: e["last"], reverse=True)
 
 
-def project_id(place, pid):
-    """A project's id for the dashboards: stable, and without the place in it (Location may be off on the web)."""
-    import hashlib
-    return hashlib.sha1(f"{place}|{pid}".encode()).hexdigest()[:12]
+project_id = projectdel.project_id
 
 
 def project_detail(all_sessions, pid, top=None):

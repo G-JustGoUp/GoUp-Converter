@@ -18,6 +18,8 @@
 //                                              toggle is off are removed before it is stored
 //   DELETE /api/sessions/<sport>/<session_id>
 //   DELETE /api/account                        everything, at once
+//   GET    /api/project-deletes                -> [{project_id, sessions}]: projects deleted on the web, to apply
+//   POST   /api/project-deletes/done           {ids}: applied in the app (and uploaded), so the server forgets them
 //   POST   /api/login-code                     -> {code, url}: open url in the browser (works once, 2 min)
 //
 // From the web page (JustDoStuff.eu/d/#<code>):
@@ -25,6 +27,8 @@
 //   GET    /api/me/sessions                    -> [{sport, session_id, date}]
 //   GET    /api/me/snapshot                    -> the dashboards (PUT /api/snapshot from the app)
 //   GET    /api/me/sessions/<sport>/<id>       -> the session record
+//   POST   /api/me/projects/<id>/delete        deletes a project: gone from the web dashboards at once, and in the
+//                                              app at its next Sync2Stuff backup (its tries stay, as ordinary climbs)
 //   POST   /api/signout
 //
 // From the forms on the site (/justgoup/request-region/, /idea/, /contact/):
@@ -141,6 +145,23 @@ try {
             header('Cache-Control: no-store');
             readfile($sf); exit;
         }
+        if ($method === 'POST' && count($parts) === 4 && $parts[1] === 'projects' && $parts[3] === 'delete'
+            && preg_match('/^[0-9a-f]{12}$/', $parts[2])) {
+            $pid = $parts[2];
+            $sf = jds_snapshot_file($c['data_dir'], $sync);
+            $snap = is_file($sf) ? json_decode(file_get_contents($sf), true) : null;
+            $p = is_array($snap) ? ($snap['projects'][$pid] ?? null) : null;
+            if (!is_array($p)) { jds_json(['error' => 'no such project'], 404); exit; }
+            $sids = array_values(array_filter(array_map(fn($d) => is_array($d) ? (string)($d['session'] ?? '') : '', $p['days'] ?? []),
+                                              fn($x) => preg_match('/^[0-9a-f]{1,16}$/', $x)));
+            $db->prepare('INSERT INTO project_deletes (sync_id, project_id, sessions, deleted) VALUES (?, ?, ?, CURDATE())
+                          ON DUPLICATE KEY UPDATE sessions = VALUES(sessions)')
+               ->execute([$sync, $pid, json_encode($sids)]);
+            jds_drop_projects($snap, [$pid]);
+            $out = json_encode($snap, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+            if (file_put_contents("$sf.tmp", $out) !== strlen($out) || !rename("$sf.tmp", $sf)) { jds_json(['error' => 'storage'], 500); exit; }
+            jds_json(['ok' => true]); exit;
+        }
         if ($method === 'GET' && count($parts) > 1 && $parts[1] === 'sessions' && ($sp = session_path($parts, 2))) {
             $file = "{$c['data_dir']}/$sync/{$sp[0]}/{$sp[1]}.json";
             if (!is_file($file)) { jds_json(['error' => 'not found'], 404); exit; }
@@ -197,11 +218,24 @@ try {
         $snap = json_decode($body, true);
         if (!is_array($snap) || !is_array($snap['sports'] ?? null)) { jds_json(['error' => 'not a dashboard snapshot'], 422); exit; }
         jds_strip_snapshot($snap, jds_flags($db, $sync));
+        jds_drop_projects($snap, array_keys(jds_project_deletes($db, $sync)));   // deleted on the web, not yet in the app
         $sf = jds_snapshot_file($c['data_dir'], $sync);
         if (!is_dir(dirname($sf)) && !mkdir(dirname($sf), 0700, true)) { jds_json(['error' => 'storage'], 500); exit; }
         $out = json_encode($snap, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
         if (file_put_contents("$sf.tmp", $out) !== strlen($out) || !rename("$sf.tmp", $sf)) { jds_json(['error' => 'storage'], 500); exit; }
         jds_json(['ok' => true, 'bytes' => strlen($out)]); exit;
+    }
+
+    if ($method === 'GET' && $parts === ['project-deletes']) {
+        $out = [];
+        foreach (jds_project_deletes($db, $sync) as $pid => $sids) $out[] = ['project_id' => $pid, 'sessions' => $sids];
+        jds_json($out); exit;
+    }
+    if ($method === 'POST' && $parts === ['project-deletes', 'done']) {
+        $b = body_json();
+        $ids = array_values(array_filter(is_array($b['ids'] ?? null) ? $b['ids'] : [], fn($x) => is_string($x) && preg_match('/^[0-9a-f]{12}$/', $x)));
+        foreach ($ids as $pid) $db->prepare('DELETE FROM project_deletes WHERE sync_id = ? AND project_id = ?')->execute([$sync, $pid]);
+        jds_json(['ok' => true, 'done' => count($ids)]); exit;
     }
 
     if ($method === 'GET' && $parts === ['sessions']) {
