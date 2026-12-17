@@ -130,6 +130,7 @@ PAGE = """<!DOCTYPE html>
   .menu a:hover {{ border-color: var(--c); }}
   .menu a[aria-current] {{ color: var(--c); border-color: var(--c); }}
   form {{ display: grid; gap: 18px; max-width: 600px; }}
+  select {{ font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }}
   label {{ display: grid; gap: 6px; font-weight: 600; font-size: 15px; }}
   label .muted {{ font-weight: 400; }}
   input, textarea {{ font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }}
@@ -245,9 +246,10 @@ FORMS = [
      "note": "Kept until the region is added, and at most 12 months."},
     {"path": "idea", "kind": "idea", "title": "Submit an idea", "colour": "#7048e8",
      "tagline": "A feature you'd like, an activity to track, something that could be simpler: tell us.",
-     "fields": '<label>Your idea\n        <textarea name="text" maxlength="3000" required></textarea></label>\n      '
+     "fields": '<label>About\n        <select name="app" required>{app_options}</select></label>\n'
+               '      <label>Your idea\n        <textarea name="text" maxlength="3000" required></textarea></label>\n      '
                + EMAIL_OPT.format(why="If you'd like an answer."),
-     "check": "f.text.value.trim().length < 5", "need": "Please write a few words first.",
+     "check": "!f.app.value || f.text.value.trim().length < 5", "need": "Please pick what it's about and write a few words.",
      "thanks": "Thanks! Your idea is in.", "note": "Kept for at most 12 months."},
     {"path": "contact", "kind": "contact", "title": "Contact", "colour": "#7048e8",
      "tagline": "A question, a problem with an app, or your data: write to us and we'll answer by email.",
@@ -293,6 +295,23 @@ FORM_SCRIPT = """
 </script>"""
 
 
+def app_options():
+    """The idea form's "About" choices: every app, then the website (JDS_IDEA_ABOUT in api/lib.php: keep in step).
+    ?app=<slug> in the link picks one (the apps' Send an idea)."""
+    opts = [("", "Choose…")] + [(a["slug"], a["name"]) for a in APPS] + [("site", "The website (justdostuff.eu)")]
+    return "".join(f'<option value="{s}"' + (" disabled selected" if not s else "") + f'>{html.escape(n)}</option>'
+                   for s, n in opts)
+
+
+PICK_APP = """
+<script>
+(function () {
+  var m = /[?&]app=([a-z]+)/.exec(location.search), sel = document.querySelector('select[name=app]');
+  if (m && sel && sel.querySelector('option[value="' + m[1] + '"]')) sel.value = m[1];
+})();
+</script>"""
+
+
 def form_page(fm):
     import json
     e = html.escape
@@ -309,7 +328,8 @@ def form_page(fm):
                                 thanks=j(fm["thanks"]), again=j(fm.get("again", fm["thanks"])))
     return PAGE.format(title=e(fm["title"] + (f' · {app["name"]}' if app else "")), name=e(fm["title"]),
                        sport=e(sport), colour=colour, tagline=e(fm["tagline"]), icon=icon,
-                       body=FORM_BODY.format(fields=fm["fields"], note=e(fm["note"])), script=script,
+                       body=FORM_BODY.format(fields=fm["fields"].replace("{app_options}", app_options()), note=e(fm["note"])),
+                       script=script + (PICK_APP if "{app_options}" in fm["fields"] else ""),
                        back=e(back), back_href=back_href, menu=menu(items, href))
 
 

@@ -524,7 +524,7 @@ class Api:
 
     def send_idea(self):
         import webbrowser
-        webbrowser.open(sync2stuff.SITE + "/idea/")            # the idea form on JustDoStuff.eu
+        webbrowser.open(sync2stuff.SITE + "/idea/?app=justdashboards")    # the idea form, about this app
 
     def open_privacy(self):
         import webbrowser

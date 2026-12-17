@@ -274,6 +274,10 @@ function jds_migrate(PDO $db): array {
 // ---- Forms on the site: region request (JustGoUp), idea, contact ----
 // kind => where its email goes (override with notify_<kind> in jds-config.php)
 const JDS_FORMS = ['region' => 'admin@justdostuff.eu', 'idea' => 'ideas@justdostuff.eu', 'contact' => 'admin@justdostuff.eu'];
+// The idea form's "About" choices (web/make_pages.py app_options: keep in step)
+const JDS_IDEA_ABOUT = ['justdashboards' => 'JustDashboards', 'justgoup' => 'JustGoUp', 'justgohigher' => 'JustGoHigher',
+    'justgofurther' => 'JustGoFurther', 'justpushmore' => 'JustPushMore', 'justpullharder' => 'JustPullHarder',
+    'justpumpmore' => 'JustPumpMore', 'site' => 'The website'];
 const JDS_FORM_PER_IP = 2;       // sends per visitor per day, for each form
 const JDS_FORM_PER_DAY = 100;    // all forms and visitors together, per day: a flood stops here
 const JDS_FORM_MIN_MS = 3000;    // a person takes longer than this to fill a form
@@ -309,6 +313,11 @@ function jds_form(PDO $db, array $c, ?array $b, string $ip): array {
         $text = jds_text($b['text'] ?? null, 3000, true);
         if (!$text || mb_strlen($text) < 5) return [400, ['error' => 'Please write a few words first.']];
         if ($kind === 'contact' && $email === null) return [400, ['error' => 'Please add your email, so we can answer.']];
+        if ($kind === 'idea') {                 // what it's about, kept at the top of the idea (no new column)
+            $about = JDS_IDEA_ABOUT[$b['app'] ?? ''] ?? null;
+            if ($about === null) return [400, ['error' => "Please pick what it's about."]];
+            $text = "About: $about\n\n$text";
+        }
     }
 
     // Limits first, so a flood costs one or two small queries each.
@@ -327,8 +336,9 @@ function jds_form(PDO $db, array $c, ?array $b, string $ip): array {
     $to = $c['notify_' . $kind] ?? JDS_FORMS[$kind];
     if ($kind !== 'region') {
         $db->prepare('INSERT INTO messages (kind, text, email, created) VALUES (?, ?, ?, NOW())')->execute([$kind, $text, $email]);
-        $first = mb_substr(strtok($text, "\n"), 0, 60);
-        jds_notify($to, ($kind === 'idea' ? 'Idea: ' : 'Contact: ') . $first,
+        $first = mb_substr(strtok($kind === 'idea' ? preg_replace('/^About: [^\n]*\n\n/', '', $text) : $text, "\n"), 0, 60);
+        $subject = $kind === 'idea' ? 'Idea (' . (JDS_IDEA_ABOUT[$b['app']] ?? '?') . '): ' : 'Contact: ';
+        jds_notify($to, $subject . $first,
             "$text\n\nFrom: " . ($email ?? '(no email)') . "\n", $email);
         return [201, ['ok' => true]];
     }
