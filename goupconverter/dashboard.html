@@ -947,7 +947,7 @@ async function showCompare(id1, id2) {
     ${pair(x => x.routes ? x.flashes / x.routes : 0, x => String(x.flashes), X.map(x => esc(x.flash_grade)).join(" · "), "Flashed")}
     ${pair(x => x.minutes ? x.wall / x.minutes : 0, x => fmtHM(x.wall), X.map(x => "of " + fmtHM(x.minutes)).join(" · "), "Time on the wall")}</div>
     <div class="card" style="margin-top:14px"><table class="ctab"><tr><th></th><th>${day(a)}</th><th>${day(b)}</th><th>Change</th></tr>${tab}</table></div>`;
-  h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Grades: the older session's bar above the newer one's</div>
+  h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Grades: the older session on the left, the newer on the right</div>
     <div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${compareGrades(X)}</div>`;
   for (const x of X) if (x.hr10 && x.hr10.length) h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Heart rate · ${day(x)}</div>
     <div class="legend"><span><i style="background:${col(x)}"></i>On the wall</span><span><i style="background:var(--z5);height:2px;width:14px"></i>Heart rate</span></div>${sessionHr(x, col(x))}</div>`;
@@ -958,25 +958,31 @@ async function showCompare(id1, id2) {
       <td>${r.tries}</td><td>${fmtMS(r.climb_s)}</td></tr>`).join("")}</table></div>`).join("")}</div></section>`;
   m.innerHTML = h;
 }
-/* both sessions' routes by grade, hardest on top: per grade the older session's bar, then the newer one's */
+/* both sessions' routes by grade, hardest on top: the grade in the middle, the older session's bar
+   to its left and the newer one's to its right (flashed nearest the grade, then sent, then tried) */
 function compareGrades(X) {
   const grades = [...new Set(X.flatMap(x => x.list.map(r => r.grade)))].sort(gradeCmp).reverse();
   if (!grades.length) return `<p class="sub">No routes in these sessions.</p>`;
   const count = (x, g) => { const c = {Flashed: 0, Sent: 0, Tried: 0}; for (const r of x.list) if (r.grade === g) c[r.result]++; return c; };
   const widest = Math.max(1, ...grades.flatMap(g => X.map(x => x.list.filter(r => r.grade === g).length)));
-  const w = 600, bh = 11, rh = 2 * bh + 12, room = w - 60 - 60, ht = grades.length * rh + 4;
-  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" style="max-width:${w}px">`;
+  const w = 760, mid = w / 2, gap = 30, room = mid - gap - 40, rh = 26, bh = 18, top = 22, ht = top + grades.length * rh + 4;
+  const day = x => esc(fmtDate(x.date, {day: "2-digit", month: "short", year: "numeric"}));
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" style="max-width:${w}px;display:block;margin:0 auto">
+    <text x="${mid - gap}" y="12" text-anchor="end" font-size="11" fill="${css("--muted")}">Older · ${day(X[0])}</text>
+    <text x="${mid + gap}" y="12" font-size="11" fill="${css("--muted")}">Newer · ${day(X[1])}</text>`;
   grades.forEach((g, i) => {
-    const y0 = 4 + i * rh;
-    h += `<text x="50" y="${y0 + bh + 4}" text-anchor="end" font-size="12" font-weight="600" fill="${css("--text")}">${esc(g)}</text>`;
+    const y = top + i * rh;
+    h += `<text x="${mid}" y="${y + bh - 5}" text-anchor="middle" font-size="12" font-weight="600" fill="${css("--text")}">${esc(g)}</text>`;
     X.forEach((x, j) => {
-      const c = count(x, g), y = y0 + j * (bh + 2); let px = 60;
-      h += `<rect x="60" y="${y}" width="${room}" height="${bh}" rx="2" fill="${css("--faint")}" opacity=".5"/>`;
+      const c = count(x, g), dir = j ? 1 : -1, x0 = mid + dir * gap; let off = 0;
+      h += `<rect x="${j ? x0 : x0 - room}" y="${y}" width="${room}" height="${bh}" rx="3" fill="${css("--faint")}" opacity=".5"/>`;
       for (const [k, v] of [["Flashed", "--flash"], ["Sent", "--send"], ["Tried", "--tried"]]) {
-        const ww = room * c[k] / widest; if (ww > 0) h += `<rect x="${px}" y="${y}" width="${ww}" height="${bh}" rx="2" fill="${css(v)}" data-tip="${esc(fmtDate(x.date, {day: "2-digit", month: "short", year: "numeric"}))}: ${c[k]} ${k.toLowerCase()}"/>`; px += ww;
+        const ww = room * c[k] / widest;
+        if (ww > 0) h += `<rect x="${j ? x0 + off : x0 - off - ww}" y="${y}" width="${ww}" height="${bh}" rx="3" fill="${css(v)}" data-tip="${day(x)}: ${c[k]} ${k.toLowerCase()}"/>`;
+        off += ww;
       }
       const tot = c.Flashed + c.Sent + c.Tried;
-      if (tot) h += `<text x="${px + 6}" y="${y + bh - 1}" font-size="10" fill="${css("--muted")}">${c.Flashed + c.Sent}/${tot}</text>`;
+      if (tot) h += `<text x="${x0 + dir * (off + 6)}" y="${y + bh - 5}" text-anchor="${j ? "start" : "end"}" font-size="11" fill="${css("--muted")}">${c.Flashed + c.Sent}/${tot}</text>`;
     });
   });
   return h + "</svg>";
