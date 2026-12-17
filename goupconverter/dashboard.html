@@ -197,11 +197,18 @@ function sportTabs(sports) {
   if (WSPORT && !sports.includes(WSPORT)) WSPORT = null;
   const st = $("#sports");
   st.hidden = !sports.length;
-  st.innerHTML = sports.map(k => `<button data-k="${k}" class="${k === WSPORT ? "on" : ""}">${SPORTS[k]}</button>`).join("");
+  st.innerHTML = sports.map(k => `<button data-k="${k}">${SPORTS[k]}</button>`).join("");
+  tabColours();
   st.onclick = e => { const b = e.target.closest("button"); if (b) pickSport(b.dataset.k === WSPORT ? null : b.dataset.k); };
 }
+function tabColours() {             /* the selected tab in its app's colour */
+  $("#sports").querySelectorAll("button").forEach(x => {
+    const on = x.dataset.k === WSPORT; x.classList.toggle("on", on);
+    x.style.cssText = on ? `color:${SCOL[x.dataset.k]};background:${tint(SCOL[x.dataset.k], .16)}` : "";
+  });
+}
 function pickSport(k, then) {
-  WSPORT = k; $("#sports").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.k === k));
+  WSPORT = k; tabColours();
   load().then(then || (() => {}));
 }
 async function load() {
@@ -604,8 +611,8 @@ function drawSlider() {
   const [t0, t1] = brushDomain(), mid = w => Math.min(Math.max(dms(w.week) + 3.5 * DAY, t0), t1);   /* never past the ends */
   const pts = o.map(w => `${bx(mid(w)).toFixed(1)},${y(n(w)).toFixed(1)}`);
   let h = `<svg width="${BW}" height="${BH}"><title>Sessions per week</title><rect x="${BP}" y="1" width="${BW - 2 * BP}" height="${BH - 2}" rx="6" fill="${css("--faint")}" opacity=".55"/>`;
-  if (pts.length > 1) h += `<polygon points="${bx(mid(o[0])).toFixed(1)},${BH - 3} ${pts.join(" ")} ${pts[pts.length - 1].split(",")[0]},${BH - 3}" fill="${css("--muted")}" opacity=".18"/>
-    <polyline points="${pts.join(" ")}" fill="none" stroke="${css("--muted")}" stroke-width="1.3" stroke-linejoin="round"/>`;
+  if (pts.length > 1) h += `<polygon points="${bx(mid(o[0])).toFixed(1)},${BH - 3} ${pts.join(" ")} ${pts[pts.length - 1].split(",")[0]},${BH - 3}" fill="${WSPORT ? SCOL[WSPORT] : css("--muted")}" opacity=".18"/>
+    <polyline points="${pts.join(" ")}" fill="none" stroke="${WSPORT ? SCOL[WSPORT] : css("--muted")}" stroke-width="1.3" stroke-linejoin="round"/>`;
   h += `<rect x="${xa}" y="1" width="${Math.max(xb - xa, 2)}" height="${BH - 2}" fill="${lvl}" opacity=".16"/>`;
   for (const x of [xa, xb]) h += `<rect x="${x - 3}" y="0" width="6" height="${BH}" rx="3" fill="${lvl}"/><rect x="${x - 1}" y="${BH / 2 - 6}" width="2" height="12" rx="1" fill="#fff" opacity=".9"/>`;
   h += "</svg>";
@@ -699,15 +706,15 @@ function render() {
   const sr = T("Send rate"), lv = T("Your level"), tp = T("Tries per send"), mt = T("Metres a session");
   const last = S.length ? S[S.length - 1] : null;
   h += `<section id="overview"><p class="sub">${esc(D.trend_text)}.</p><div class="grid g3">`;
-  h += `<div class="card ring">${ringSvg((a ? a.rate : 0) / 100, (a ? a.rate : 0) + "%", css("--flash"))}<b>Send rate</b>${trendLine(sr)}</div>`;
+  h += `<div class="card ring">${ringSvg((a ? a.rate : 0) / 100, (a ? a.rate : 0) + "%", SCOL[D.sport])}<b>Send rate</b>${trendLine(sr)}</div>`;
   const lg = last && last.level_g != null ? last.level_g : null;
-  h += `<div class="card ring">${ringSvg(lg != null ? (lg + 1) / D.grades : 0, last && last.level ? last.level : "–", css("--level"))}<b>Your level</b>${trendLine(lv)}</div>`;
+  h += `<div class="card ring">${ringSvg(lg != null ? (lg + 1) / D.grades : 0, last && last.level ? last.level : "–", SCOL[D.sport])}<b>Your level</b>${trendLine(lv)}</div>`;
   const eff = a && a.tries ? a.sent / a.tries : 0;
   if (ROPE) {                       /* rope: metres a session, the ring full at the best session in this range */
     const per = S.length ? a.metres / S.length : 0, best = Math.max(...S.map(s => s.metres), 1);
-    h += `<div class="card ring">${ringSvg(per / best, S.length ? Math.round(per) + " m" : "–", css("--send"))}<b>Metres a session</b>${trendLine(mt)}</div>`;
+    h += `<div class="card ring">${ringSvg(per / best, S.length ? Math.round(per) + " m" : "–", SCOL[D.sport])}<b>Metres a session</b>${trendLine(mt)}</div>`;
   } else
-  h += `<div class="card ring">${ringSvg(eff, a && a.sent ? (a.tries / a.sent).toFixed(1) : "–", css("--send"))}<b>Tries per send</b>${trendLine(tp)}</div>`;
+  h += `<div class="card ring">${ringSvg(eff, a && a.sent ? (a.tries / a.sent).toFixed(1) : "–", SCOL[D.sport])}<b>Tries per send</b>${trendLine(tp)}</div>`;
   h += `</div>`;
   /* 2 · Strava / Oura: level line and totals */
   h += `<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline">
@@ -765,7 +772,9 @@ function render() {
 }
 
 /* ---- the activity list (left): every session, newest first, whatever its sport; a tab filters it ---- */
-const SCOL = {boulder: "#e8590c", climb: "#2f9e44", run: "#1c7ed6"};
+/* each sport in its app's ring colour (the JustGoUp, JustGoHigher, JustGoFurther icons) */
+const SCOL = {boulder: "#FFAA55", climb: "#51CF66", run: "#4DABF7"};
+const tint = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
 function drawList() {
   const el = $("#alist"), A = (D && D.activities) || [];
   const hh = document.querySelector("header").offsetHeight; document.documentElement.style.setProperty("--hh", hh + "px");
@@ -837,7 +846,7 @@ function levelChart(S) {
     const [i0, g0] = pts[k - 1], [i1, g1] = pts[k], mx = (X(i0) + X(i1)) / 2;
     d += ` C${mx} ${Y(g0)} ${mx} ${Y(g1)} ${X(i1)} ${Y(g1)}`;
   }
-  const lvl = css("--level"); let labels = "", lastName = null;
+  const lvl = SCOL[D.sport] || css("--level"); let labels = "", lastName = null;
   pts.forEach(([i, g]) => { const n = S[i].level; if (n !== lastName) { labels += `<text x="${X(i)}" y="${Y(g) - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="${lvl}">${esc(n)}</text>`; lastName = n; } });
   return `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" preserveAspectRatio="none" style="overflow:visible;margin-top:6px">
     <path d="${d} L${X(pts[pts.length-1][0])} ${ht} L${X(pts[0][0])} ${ht} Z" fill="${lvl}" opacity=".10"/>
@@ -938,7 +947,7 @@ function calendar(S, W, H) {
   for (let w = 0; w < weeks; w++) for (let k = 0; k < 7; k++) {
     const d = new Date(start); d.setDate(start.getDate() + w * 7 + k); if (d > end) continue;
     const iso = d.toISOString().slice(0, 10), v = sent[iso], x = L + k * (cw + g), y = T + w * (c + g);
-    const fill = v == null ? css("--faint") : `rgba(85,170,85,${(.35 + .65 * v / maxS).toFixed(2)})`;
+    const fill = v == null ? css("--faint") : WSPORT ? tint(SCOL[WSPORT], (.35 + .65 * v / maxS).toFixed(2)) : `rgba(85,170,85,${(.35 + .65 * v / maxS).toFixed(2)})`;
     h += `<rect x="${x}" y="${y}" width="${cw}" height="${c}" rx="${Math.max(3, Math.min(cw, c) / 6)}" fill="${fill}"><title>${fmtDate(iso, {day:"2-digit",month:"short"})}${v != null ? ": " + v + " sent" : ""}</title></rect>`;
     if (cw >= 18 && c >= 14) h += `<text x="${x + 6}" y="${y + Math.min(c / 2, 12) + 4}" font-size="11" fill="${v == null ? css("--muted") : "#fff"}" pointer-events="none">${d.getDate()}</text>`;
     if (d.getMonth() !== lastMonth && (k === 0 || d.getDate() === 1)) { lastMonth = d.getMonth(); h += `<text x="0" y="${y + Math.min(c / 2, 12) + 4}" font-size="11" fill="${css("--muted")}">${d.toLocaleDateString("en-GB", {month:"short"})}</text>`; }
