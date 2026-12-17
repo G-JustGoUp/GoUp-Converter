@@ -188,7 +188,8 @@ if (WEB) {
       ${snap.made ? `<div class="label" style="cursor:default;border-top:1px solid var(--line)">Backed up ${esc(snap.made.replace("T", " "))}</div>` : ""}`;
     const empty = {has: false, ranges: STOPS, range: 4};
     window.pywebview = {api: new Proxy({
-      data: async i => (SNAP.sports[WSPORT || "all"] || {ranges: []}).ranges[i] || empty,
+      /* no tab: every activity; a backup from before 0.4.0 has no "all": its one sport instead */
+      data: async i => (SNAP.sports[WSPORT || (SNAP.sports.all ? "all" : sports[0])] || {ranges: []}).ranges[i] || empty,
       stamp: async () => (SNAP.made || "") + WSPORT,
       state: async () => ({watch: undefined, busy: false, job: null, sync: {}}),
       whats_new: async () => null,
