@@ -454,8 +454,6 @@ def unshared(state=None):
         if f.stem in done:
             continue
         rec = json.loads(f.read_text())
-        if sessions.sport_of(rec["line"]) != "boulder":
-            continue                     # Help us with Stuff: bouldering only for now (each sport its own table)
         out.append({"id": f.stem, "session": sessions.parse_line(rec["line"]), "family": rec.get("family", "other")})
     return out
 

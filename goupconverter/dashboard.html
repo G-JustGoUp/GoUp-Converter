@@ -115,7 +115,7 @@ svg text{font-family:inherit}
     <path d="M6 7H3.5A1.5 1.5 0 0 0 2 8.5v9A1.5 1.5 0 0 0 3.5 19h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 14.5 7H12"/>
     <path d="M9 1.5v11M5.5 9 9 12.5 12.5 9"/></svg></button>
   <button id="shareBtn" class="btn2" onclick="openShare()" aria-label="Help us with Stuff"
-    title="Help us with Stuff: share anonymised session data with the developer, so JustGoUp gets better at detecting landings (fewer false stops and missed landings)."
+    title="Help us with Stuff: share anonymised session data with the developer, so JustGoUp and JustGoHigher get better at detecting what happened on the wall."
     style="padding:7px 12px;display:flex;align-items:center">
    <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M6 7H3.5A1.5 1.5 0 0 0 2 8.5v9A1.5 1.5 0 0 0 3.5 19h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 14.5 7H12"/>
@@ -350,7 +350,7 @@ async function openShare() {
   if (d.empty) return info(d.empty);
   setView("share");
   $("#share").innerHTML = `<div class="card"><div style="display:flex;gap:16px;align-items:flex-start;justify-content:space-between">
-    <p style="margin-top:0">Your sessions can help improve JustGoUp's landing detection: false stops, missed landings.
+    <p style="margin-top:0">Your sessions can help improve the detection in JustGoUp (false stops, missed landings) and JustGoHigher (falls, takes, starts and ends).
     This is everything that would be sent, and why. Nothing is sent until you click Send.</p>
     <div style="display:flex;gap:8px;flex:none"><button class="btn2" onclick="leaveView()">Cancel</button>
     <button class="btn" id="sendBtn" onclick="sendShare()">Send</button></div></div>
@@ -390,8 +390,8 @@ async function openSettings() {
     ${row("My dashboards on the web", "Your dashboards on JustDoStuff.eu, from the Sync2Stuff backup below.", btn("Open", "openWebDashboards()"))}</div>
     <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Ideas and help</h2>
     ${row("Send an idea", "Opens the idea form on JustDoStuff.eu.", btn("Open the form", "call('send_idea')"))}
-    ${row("Help us with Stuff", "Share anonymised session data to improve JustGoUp's landing detection. See exactly what is sent, then send it.", btn("Open", "openShare()"))}
-    ${row("Share anonymised sessions automatically", "Each import also shares its new sessions with Help us with Stuff, anonymised: exactly what that page shows, never your name, email or the watch's serial number. Bouldering only for now. Off until you turn it on.", sw("stShare", st.share_sessions, "setSetting('share_sessions', this)"))}
+    ${row("Help us with Stuff", "Share anonymised session data to improve JustGoUp's and JustGoHigher's detection. See exactly what is sent, then send it.", btn("Open", "openShare()"))}
+    ${row("Share anonymised sessions automatically", "Each import also shares its new sessions with Help us with Stuff, anonymised: exactly what that page shows, never your name, email or the watch's serial number. Off until you turn it on.", sw("stShare", st.share_sessions, "setSetting('share_sessions', this)"))}
     ${row("Version " + esc(ST.version || ""), ST.update ? `Version ${esc(ST.update)} is available.` : "You have the newest version.", ST.update ? btn("Update", "doUpdate()", true) : "")}</div>
     <h2 id="syncHead" style="margin:24px 0 10px;scroll-margin-top:var(--hh,120px)">Sync2Stuff</h2>`;
   drawSync();

@@ -11,14 +11,15 @@ import urllib.request
 
 ENDPOINT = "https://goup-collect.justgoup.workers.dev/share"
 FORMAT = "goup-share-1"
-SPORT = "boulder"          # the activity type; each sport's shares go to their own table on the receiver
+# the activity type comes from each session ("boulder" JustGoUp, "climb" JustGoHigher): each sport's
+# shares go to their own table on the receiver
 MAX_BYTES = 60000          # the receiver accepts up to 64 KB per share
 MAX_SESSIONS = 30
 
 FIELDS = [
     ("Share format", "Checks the data comes from GoUp Converter, so junk is ignored."),
-    ("Activity type (bouldering)", "Keeps each sport's data in its own table, so bouldering and later climbing or running never mix."),
-    ("JustGoUp version", "Shows whether a new version stops more reliably than the last."),
+    ("Activity type (bouldering or rope climbing)", "Keeps each sport's data in its own table, so they never mix."),
+    ("App version (JustGoUp, JustGoHigher)", "Shows whether a new version stops more reliably than the last."),
     ("Watch family (e.g. fēnix 7)", "Lets each watch generation get stop settings that fit its sensor."),
     ("Recorded minutes (rounded)", "Compares sessions fairly, e.g. wrong stops per hour of climbing."),
     ("Attempt start (seconds since START)", "Matches each stop to its climb, without dates or times."),
@@ -30,6 +31,7 @@ FIELDS = [
     ("Motion per second (peak g, arm posture)", "Shows what your arm did around each stop: the key to fewer wrong stops."),
     ("Events: auto-stops, false stops, caught impacts", "Shows when the watch stopped too early or too late, to fix both."),
     ("Events: Sent/Fell choices, grade changed, pause", "Shows if the suggested Sent/Fell was right, to suggest better."),
+    ("Rope climbing: height reached, falls, takes, rests, style", "Tunes how JustGoHigher tells falls and takes from rests, and when a climb starts and ends."),
 ]
 NEVER = ("What we DO NOT collect: dates, times and time zone; gym, place and position; serial number or any ID; "
          "heart rate, calories, Training Effect and other health data; max G; grades and colour names.")
@@ -48,9 +50,14 @@ def family(model):
 
 def anonymise(s):
     """One parsed session -> only the fields in FIELDS."""
-    attempts = [[a["start"], round(a["climb_ms"] / 1000, 1), "landing" if a["ended_by"] == "Landing" else "button",
-                 a["landing_g"], a["result"].lower(), a["problem"], a.get("motion_raw", "")] for a in s["attempts"]]
-    events = [[sec, code, "" if code == "G" else value] for sec, code, value in s["events"]]   # no grades
+    if s.get("sport") == "climb":                    # rope: no landing; height, falls, takes, rests, style
+        attempts = [[a["start"], round(a["climb_ms"] / 1000, 1), "lower-off" if a["ended_by"] == "Lower-off" else "button",
+                     a["height"], a["result"].lower(), a["problem"], a.get("motion_raw", ""), a["falls"], a["takes"],
+                     a["rests"], a["style"]] for a in s["attempts"]]
+    else:
+        attempts = [[a["start"], round(a["climb_ms"] / 1000, 1), "landing" if a["ended_by"] == "Landing" else "button",
+                     a["landing_g"], a["result"].lower(), a["problem"], a.get("motion_raw", "")] for a in s["attempts"]]
+    events = [[sec, code, "" if code in ("G", "H") else value] for sec, code, value in s["events"]]   # no grades
     return {"minutes": round(s["active"] / 60), "attempts": attempts, "events": events}
 
 
@@ -58,20 +65,21 @@ def build(records, app_version):
     """records: [{"session": parsed session, "family": "fēnix 7"}] -> list of shares (each under 64 KB)."""
     by_family = {}
     for r in records:
-        by_family.setdefault((r["family"], r["session"].get("version") or app_version), []).append(anonymise(r["session"]))
+        key = (r["session"].get("sport", "boulder"), r["family"], r["session"].get("version") or app_version)
+        by_family.setdefault(key, []).append(anonymise(r["session"]))
     shares = []
-    for (fam, ver), sess in by_family.items():
+    for (sport, fam, ver), sess in by_family.items():
         chunk = []
         for one in sess:
             trial = chunk + [one]
             if chunk and (len(trial) > MAX_SESSIONS or
-                          len(json.dumps({"format": FORMAT, "sport": SPORT, "app": ver, "watch": fam, "sessions": trial})) > MAX_BYTES):
-                shares.append({"format": FORMAT, "sport": SPORT, "app": ver, "watch": fam, "sessions": chunk})
+                          len(json.dumps({"format": FORMAT, "sport": sport, "app": ver, "watch": fam, "sessions": trial})) > MAX_BYTES):
+                shares.append({"format": FORMAT, "sport": sport, "app": ver, "watch": fam, "sessions": chunk})
                 chunk = [one]
             else:
                 chunk = trial
         if chunk:
-            shares.append({"format": FORMAT, "sport": SPORT, "app": ver, "watch": fam, "sessions": chunk})
+            shares.append({"format": FORMAT, "sport": sport, "app": ver, "watch": fam, "sessions": chunk})
     return shares
 
 

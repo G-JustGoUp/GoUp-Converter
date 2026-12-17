@@ -1008,6 +1008,16 @@ def test_import_without_fit_then_send():
         finally:
             core.data_dir = original
 
+def test_share_rope_and_boulder_apart():
+    from goupconverter import share
+    shares = share.build([{"session": mi.parse_line(ROPE_LINE), "family": "fēnix 7"},
+                          {"session": mi.parse_line(LINE), "family": "fēnix 7"}], "0.4.0")
+    by = {x["sport"]: x for x in shares}
+    assert set(by) == {"climb", "boulder"} and by["climb"]["app"] == "0.1.0"
+    a = by["climb"]["sessions"][0]["attempts"][1]
+    assert a[2] == "lower-off" and a[3] == 11.2 and a[7:10] == [1, 1, 0] and a[10] == "Top-rope"
+    assert "6b" not in json.dumps(by["climb"])                          # no grades
+
 def test_rope_sync_record():
     from goupconverter import syncrecord
     s = mi.parse_line(ROPE_LINE)
