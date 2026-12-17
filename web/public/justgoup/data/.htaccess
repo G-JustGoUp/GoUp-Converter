@@ -1,0 +1,10 @@
+# Gym lists for the JustGoUp watch app (copied here from the JustGoUp repository by its .cpanel.yml).
+# The watch asks for JSON through the phone; serve it as UTF-8 JSON, cache for an hour.
+<IfModule mod_mime.c>
+  AddType application/json .json
+  AddCharset utf-8 .json
+</IfModule>
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=3600"
+  Header set Access-Control-Allow-Origin "*"
+</IfModule>
