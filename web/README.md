@@ -59,3 +59,15 @@ Or automatically: **cPanel › Cron Jobs**, every 15 minutes (`*/15 * * * *`), w
 `main` and deploys it, so whatever is merged on GitHub is live within 15 minutes:
 
     uapi VersionControl update repository_root=/home/justdost/repositories/GoUp-Converter branch=main >/dev/null && uapi VersionControlDeployment create repository_root=/home/justdost/repositories/GoUp-Converter >/dev/null
+
+## Gym lists for the JustGoUp watch app
+
+`https://justdostuff.eu/justgoup/data/<file>.json` serves the gym lists (`regions.json`, one file per region,
+`app-version.json`). They are edited only in the JustGoUp repository; its own `.cpanel.yml` copies them into
+`public_html/justgoup/data/`. This repository only adds that folder's `.htaccess` (JSON type, 1-hour cache).
+
+One-time setup: **cPanel › Git Version Control › Create**, clone URL `https://github.com/G-JustGoUp/JustGoUp.git`,
+repository path `repositories/JustGoUp`. Then add a second line to the cron job above (or append it to the same
+command with `;`):
+
+    uapi VersionControl update repository_root=/home/justdost/repositories/JustGoUp branch=main >/dev/null && uapi VersionControlDeployment create repository_root=/home/justdost/repositories/JustGoUp >/dev/null
