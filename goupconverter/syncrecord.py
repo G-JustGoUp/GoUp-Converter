@@ -24,6 +24,7 @@ TOGGLES = {                      # record key -> name on the Sync2Stuff screen (
 LINE_HEAD = {"heart_rate": (3, 4, 5, 6, 7), "body_battery": (8, 9), "stress": (10, 11), "atmospheric": (12, 13),
              "skin_temp": (14,), "location": (16,)}
 TRY_HRR, TRY_PRESSURE = 7, 10
+ROPE_TRY_PRESSURE = 15          # JustGoHigher ("R1" lines): air pressure is the climb's 16th field
 
 
 def strip_line(line, share=None):
@@ -31,6 +32,7 @@ def strip_line(line, share=None):
     each try: heart_rate; air pressure per try: atmospheric; see LINE_HEAD). Same as lib.php jds_strip_line."""
     on = lambda k: bool((share or {}).get(k))
     parts = line.split("|")
+    press = ROPE_TRY_PRESSURE if line.startswith("R1|") else TRY_PRESSURE
     if len(parts) > 2:
         head = parts[2].split(",")
         for k, ix in LINE_HEAD.items():
@@ -44,8 +46,8 @@ def strip_line(line, share=None):
         for f in tries:
             if not on("heart_rate") and len(f) > TRY_HRR:
                 f[TRY_HRR] = "0"
-            if not on("atmospheric") and len(f) > TRY_PRESSURE:
-                f[TRY_PRESSURE] = ""
+            if not on("atmospheric") and len(f) > press:
+                f[press] = ""
         parts[3] = ";".join(",".join(f) for f in tries)
     if len(parts) > 4 and not on("heart_rate"):
         parts[4] = ""
@@ -62,9 +64,13 @@ def build(s, identity=None, share=None, family=None, circuits=None):
         "active": s["active"], "elapsed": s["elapsed"], "max_g": s["max_g"], "app_version": s["version"],
         "tries": [{k: a[k] for k in ("start", "climb_ms", "end", "grade", "result", "ended_by", "landing_g",
                                      "problem", "motion_raw", "project")} for a in s["attempts"]],
-        "events": s["events"],
+        "events": s["events"], "sport": s.get("sport", "boulder"),
         "source": {"line": strip_line(s["line"], share), "family": family, "circuits": circuits},
     }
+    if s.get("sport") == "climb":                      # JustGoHigher: each climb's rope data
+        for t, a in zip(rec["tries"], s["attempts"]):
+            t.update({k: a[k] for k in ("height", "falls", "takes", "rests", "style", "top_s")})
+        rec["metres"] = s["metres"]
     if identity:
         rec["watch"] = {"manufacturer": identity[0], "product": identity[1]}   # identity[2], the serial, stays here
     if family and "watch" not in rec:

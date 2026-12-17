@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Developer tool: makes goupconverter/skeleton.fit from an activity file JustGoUp recorded.
+"""Developer tool: makes goupconverter/skeleton.fit from an activity file JustGoUp recorded
+(or skeleton-higher.fit from one JustGoHigher recorded: give that name as the second argument).
 
   python3 make_skeleton.py JUSTGOUP-SESSION.fit
+  python3 make_skeleton.py JUSTGOHIGHER-SESSION.fit skeleton-higher.fit
 
 The skeleton keeps only what the converter needs: the file id (serial number
 blanked; the converter puts in the user's watch), JustGoUp's developer data id
@@ -33,6 +35,6 @@ struct.pack_into("<I", out, 4, len(out) - hs)
 if hs == 14:
     struct.pack_into("<H", out, 12, fit.crc16(out[:12]))
 out += struct.pack("<H", fit.crc16(out))
-dst = Path(__file__).parent / "goupconverter" / "skeleton.fit"
+dst = Path(__file__).parent / "goupconverter" / (sys.argv[2] if len(sys.argv) > 2 else "skeleton.fit")
 dst.write_bytes(out)
 print(dst, len(out), "bytes")

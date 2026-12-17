@@ -153,7 +153,7 @@ function api() { return window.pywebview && window.pywebview.api; }
    (GET /api/me/snapshot, one per preset time range and sport); no app, no watch ---- */
 const WEB = !window.pywebview && /^https?:$/.test(location.protocol);
 let SNAP = null, WSPORT = null;
-const SPORTS = {boulder: "Bouldering", climb: "Climbing", run: "Running"};
+const SPORTS = {boulder: "Bouldering", climb: "Rope climbing", run: "Running"};
 if (WEB) {
   document.documentElement.classList.add("web");
   document.title = "My dashboards · JustDoStuff";
@@ -184,8 +184,20 @@ if (WEB) {
     window.dispatchEvent(new Event("pywebviewready"));
   });
 }
+/* the app: a tab per sport too (JustGoUp's bouldering, JustGoHigher's rope climbing), only with two or more */
+async function appSports() {
+  if (WEB) return;
+  const sports = (await api().sports()) || [];
+  if (!sports.includes(WSPORT)) WSPORT = sports[0] || "boulder";
+  const st = $("#sports");
+  st.hidden = sports.length < 2;
+  st.innerHTML = sports.map(k => `<button data-k="${k}" class="${k === WSPORT ? "on" : ""}">${SPORTS[k]}</button>`).join("");
+  st.onclick = e => { const b = e.target.closest("button"); if (!b) return; WSPORT = b.dataset.k;
+    st.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); load(); };
+}
 async function load() {
-  D = await api().data(range, BR.a, BR.b);
+  if (!WEB) await appSports();
+  D = await api().data(range, BR.a, BR.b, WSPORT || "boulder");
   stamp = await api().stamp();
   render();
   drawSlider();
@@ -221,7 +233,7 @@ async function tick() {
   const ib = $("#importBtn");
   ib.disabled = ST.busy || ST.watch === false || view !== "dash";
   ib.title = ST.watch === false ? "Import from watch: connect the watch by USB first." : ST.busy ? "Import from watch: the watch is busy." :
-    "Import from watch: takes the new sessions from the watch, builds each one with one route per boulder and copies it back to the watch. Sync the watch afterwards to send them to Garmin Connect.";
+    "Import from watch: takes JustGoUp's and JustGoHigher's new sessions from the watch, builds each one with its routes (one per boulder, or one per climb) and copies it back to the watch. Sync the watch afterwards to send them to Garmin Connect.";
   const u = $("#updItem"); u.style.display = ST.update ? "block" : "none"; u.textContent = ST.update ? `Update to ${ST.update}` : "";
   if (ST.update && !updAsked && !ST.busy && view === "dash") { updAsked = true; doUpdate(true); }
   drawJob();
@@ -654,12 +666,13 @@ function render() {
     if (WEB) { m.innerHTML = `<div class="card empty"><h2>No dashboards backed up yet</h2>
       <p class="sub">In JustDashboards on your computer, turn Sync2Stuff on (the button at the top of the dashboard). Your dashboards show here after its next backup.</p></div>`; return; }
     m.innerHTML = `<div class="card empty"><h2>Import your first sessions</h2>
-      <p class="sub">Connect the watch and import JustGoUp's sessions: this page then shows how your climbing is going.</p>
+      <p class="sub">Connect the watch and import JustGoUp's or JustGoHigher's sessions: this page then shows how your climbing is going.</p>
       <button class="btn" onclick="importWatch()">Import from watch</button></div>`;
     return;
   }
   $("#nav").style.visibility = "visible";
   const S = D.sessions, a = D.summary;
+  ROPE = D.sport === "climb";
   /* what this data has: a kind of data that is missing (switched off in Sync2Stuff, or never recorded)
      leaves no empty card, chart or "–" behind: its parts are left out and the rest closes up */
   HAS = {hr: S.some(s => s.hr && (s.hr.avg || s.hr.max)),
@@ -680,11 +693,12 @@ function render() {
   /* 2 · Strava / Oura: level line and totals */
   h += `<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline">
       <div><div class="label">Your level, ${esc(D.start ? D.label : D.label === "All" ? "since " + fmtDate(D.since, {day:"2-digit",month:"short",year:"numeric"}) : "last " + D.label.replace("1 ", ""))}</div>
-      <div class="big">${esc(last && last.level ? last.level : "–")}</div></div><div class="label">as JustGoUp calculates it: the hardest grade flashed twice in 10 sessions</div></div>
+      <div class="big">${esc(last && last.level ? last.level : "–")}</div></div><div class="label">${ROPE ? "the hardest grade flashed twice in 10 sessions" : "as JustGoUp calculates it: the hardest grade flashed twice in 10 sessions"}</div></div>
       ${levelChart(S)}
       <div class="grid g4" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
-      ${[["Sessions", a ? a.sessions : 0], ["Boulders", a ? a.boulders : 0], ["Sent", a ? `${a.sent} <span class="label">(${a.rate} %)</span>` : 0],
-         ["Hardest send", a ? a.hardest : "–"]].map(([k, v]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v}</div></div>`).join("")}
+      ${[["Sessions", a ? a.sessions : 0], [ROPE ? "Routes" : "Boulders", a ? a.boulders : 0], ["Sent", a ? `${a.sent} <span class="label">(${a.rate} %)</span>` : 0],
+         ["Hardest send", a ? a.hardest : "–"]].concat(ROPE ? [["Metres climbed", a ? a.metres + " m" : "–"], ["Falls", a ? a.falls : 0],
+         ["Takes", a ? a.takes : 0], ["Climbs", a ? a.tries : 0]] : []).map(([k, v]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v}</div></div>`).join("")}
       </div></div></section>`;
   /* 3 · Apple: trend badges */
   h += `<section id="trends"><h2>Trends</h2><p class="sub">${esc(D.trend_text)}.</p>`;
@@ -694,15 +708,15 @@ function render() {
   /* 4 · climbing: pyramid, calendar, climb times */
   h += `<section id="grades"><h2>Grades</h2><p class="sub">Your grade pyramid and your climbing days.</p><div class="grid g2">
     <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${pyramidChart(D.pyramid)}</div>
-    <div class="card" style="display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Climbing days · darker: more boulders sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></div>
-    <div class="card" style="margin-top:14px"><div class="label">Climb time per try · box: the middle half, line: the median, whiskers: 10 % to 90 % · number: tries</div>${spreadChart(D.spreads)}</div></section>`;
+    <div class="card" style="display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Climbing days · darker: more ${ROPE ? "routes" : "boulders"} sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></div>
+    <div class="card" style="margin-top:14px"><div class="label">Climb time per ${ROPE ? "climb" : "try"} · box: the middle half, line: the median, whiskers: 10 % to 90 % · number: ${ROPE ? "climbs" : "tries"}</div>${spreadChart(D.spreads)}</div></section>`;
   /* time on the wall */
   const wall = S.reduce((t, s) => t + s.wall, 0), dur = S.reduce((t, s) => t + s.minutes, 0);
-  h += `<section id="wall"><h2>Time on the wall</h2><p class="sub">Every try's climb time, from leaving the ground to landing, against the whole session.</p>
+  h += `<section id="wall"><h2>Time on the wall</h2><p class="sub">${ROPE ? "Every climb's time, from leaving the ground to being lowered off" : "Every try's climb time, from leaving the ground to landing"}, against the whole session.</p>
     <div class="card"><div class="grid g4" style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)">
       ${[["On the wall", fmtHM(wall)], ["A session", S.length ? fmtHM(wall / S.length) : "–"],
          ["Share of the session", dur ? `${Math.round(100 * wall / dur)} %` : "–"],
-         ["A try", a && a.tries ? fmtMS(60 * wall / a.tries) : "–"]]
+         [ROPE ? "A climb" : "A try", a && a.tries ? fmtMS(60 * wall / a.tries) : "–"]]
         .map(([k, v]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v}</div></div>`).join("")}</div>
     <div class="legend"><span><i style="background:var(--level)"></i>On the wall</span><span><i style="background:var(--faint)"></i>Session duration</span></div>
     <div class="scroll" id="wallscroll">${wallChart(S)}</div></div></section>`;
@@ -714,12 +728,12 @@ function render() {
   h += `<section id="records"><h2>Records</h2><p class="sub">From every session, whatever the time range.</p><div class="grid g2">
     <div class="card">${D.records.map(r => `<div class="row"><span>${esc(r.name)}</span><span><b>${esc(r.value)}</b> <span class="label">${fmtDate(r.date, {day:"2-digit",month:"short",year:"numeric"})}</span></span></div>`).join("")}</div>
     <div class="card"><div class="label" style="margin-bottom:6px">Milestones: each new hardest grade</div>${D.milestones.map(x => `<div class="row"><span>${esc(x.text)}</span><span class="label">${fmtDate(x.date, {day:"2-digit",month:"short",year:"numeric"})}</span></div>`).join("")}</div></div></section>`;
-  /* projects */
-  h += `<section id="projects"><h2>Projects</h2><p class="sub">A project's tries linked across sessions (mark a boulder as a project in the watch's Projects menu, JustGoUp 1.0.7 or newer, or here with Edit session › Project).</p>`;
-  h += D.projects.length ? `<div class="grid g3">${D.projects.map(projectCard).join("")}</div>` : `<div class="card"><p class="sub" style="margin:0">No projects yet.</p></div>`;
-  h += `</section>`;
+  /* projects (JustGoUp only for now) */
+  $("#nav").querySelector('a[href="#projects"]').style.display = ROPE ? "none" : "";
+  if (!ROPE) h += `<section id="projects"><h2>Projects</h2><p class="sub">A project's tries linked across sessions (mark a boulder as a project in the watch's Projects menu, JustGoUp 1.0.7 or newer, or here with Edit session › Project).</p>`;
+  if (!ROPE) h += (D.projects.length ? `<div class="grid g3">${D.projects.map(projectCard).join("")}</div>` : `<div class="card"><p class="sub" style="margin:0">No projects yet.</p></div>`) + `</section>`;
   /* sessions: stacked bars, then a card per session */
-  h += `<section id="sessions"><h2>Sessions</h2><p class="sub">Each session's boulders: flashed, sent or tried. Click a session for its details.</p>
+  h += `<section id="sessions"><h2>Sessions</h2><p class="sub">Each session's ${ROPE ? "routes" : "boulders"}: flashed, sent or tried. Click a session for its details.</p>
     <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>
     <div class="scroll" id="barscroll">${triesChart(S)}</div></div>
     <div class="card" style="margin-top:14px;padding:12px"><div class="label" style="margin:0 4px 8px">${S.length} session(s), newest first</div>
@@ -782,20 +796,21 @@ function triesChart(S) {
   return h + "</svg>";
 }
 
-let HAS = {hr: true, bb: true, place: true};
+let HAS = {hr: true, bb: true, place: true}, ROPE = false;
 function sessionCard(s) {
   const colour = s.flashed ? "var(--flash)" : s.sent ? "var(--send)" : "var(--tried)", r = s.hr;
   const det = [["Send rate", s.rate + " %"], ["Flashed", s.flashed], ["Hardest flash", s.flash_grade], ["Your level after it", s.level || "–"]];
+  if (ROPE) det.push(["Metres climbed", s.metres + " m"], ["Falls", s.falls], ["Takes", s.takes]);
   if (HAS.hr) det.push(["Average heart rate", r && r.avg ? r.avg + " bpm" : "–"], ["Max heart rate", r && r.max ? r.max + " bpm" : "–"],
     ["Drop in 60 s after a try", r && r.recovery != null ? r.recovery + " bpm" : "–"],
     ["Aerobic / anaerobic", r && (r.ae != null || r.an != null) ? `${r.ae ?? "–"} / ${r.an ?? "–"}` : "–"]);
   if (HAS.bb) det.push(["Body Battery", r && (r.bb[0] != null || r.bb[1] != null) ? `${r.bb[0] ?? "–"} → ${r.bb[1] ?? "–"}` : "–"]);
   return `<div class="card" onclick="this.classList.toggle('open')"><div class="session"><div class="stripe" style="background:${colour}"></div>
     <div style="flex:1"><div style="font-weight:600">${fmtDate(s.date, {weekday:"short",day:"2-digit",month:"short",year:"numeric"})}${HAS.place ? " · " + esc(s.place || "no place") : ""}</div>
-    <div class="label">${s.boulders} boulders · ${s.sent} sent · ${s.tries} tries · hardest ${esc(s.hardest)} · ${fmtHM(s.minutes)} · ${fmtHM(s.wall)} on the wall</div></div>
+    <div class="label">${ROPE ? `${s.boulders} routes · ${s.sent} sent · ${s.tries} climbs · ${s.metres} m` : `${s.boulders} boulders · ${s.sent} sent · ${s.tries} tries`} · hardest ${esc(s.hardest)} · ${fmtHM(s.minutes)} · ${fmtHM(s.wall)} on the wall</div></div>
     <span class="label">▾</span></div>
     <div class="details grid g3">${det.map(([k, v]) => `<div><div class="label">${k}</div><div style="font-weight:600">${esc(v)}</div></div>`).join("")}
-      <div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn2 app-only" onclick="event.stopPropagation();openEdit('${s.id}')">Edit session</button></div></div></div>`;
+      ${ROPE ? "" : `<div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn2 app-only" onclick="event.stopPropagation();openEdit('${s.id}')">Edit session</button></div>`}</div></div>`;
 }
 
 function trendTile(t) {
@@ -861,7 +876,7 @@ function spreadChart(B) {
   for (let t = 0; t <= top; t += step) h += `<line x1="${left}" y1="${Y(t)}" x2="${w}" y2="${Y(t)}" stroke="${css("--line")}"/><text x="${left - 8}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}</text>`;
   B.forEach((b, i) => {
     const x = left + i * sw + sw / 2;
-    const tip = `${b.grade} · ${b.n} ${b.n === 1 ? "try" : "tries"}\nShortest ${fmtMS(b.min)} · longest ${fmtMS(b.max)}\nMedian ${fmtMS(b.median)} · middle half ${fmtMS(b.q1)}–${fmtMS(b.q3)}`;
+    const tip = `${b.grade} · ${b.n} ${ROPE ? (b.n === 1 ? "climb" : "climbs") : (b.n === 1 ? "try" : "tries")}\nShortest ${fmtMS(b.min)} · longest ${fmtMS(b.max)}\nMedian ${fmtMS(b.median)} · middle half ${fmtMS(b.q1)}–${fmtMS(b.q3)}`;
     h += `<g data-tip="${esc(tip)}" style="cursor:default"><rect x="${left + i * sw}" y="0" width="${sw}" height="${ht}" fill="transparent"/>
       <line x1="${x}" y1="${Y(b.low)}" x2="${x}" y2="${Y(b.high)}" stroke="${css("--muted")}"/>
       <rect x="${x - bw/2}" y="${Y(b.q3)}" width="${bw}" height="${Math.max(2, Y(b.q1) - Y(b.q3))}" rx="4" fill="${css("--tried")}"/>

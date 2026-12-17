@@ -133,7 +133,7 @@ def delete_all(state=None):
 
 
 def records(state=None, share=None):
-    """{session id: record bytes} for every imported session, as they would be uploaded."""
+    """{(sport, session id): record bytes} for every imported session, as they would be uploaded."""
     state = state or core.data_dir()
     out = {}
     for f in sorted((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []:
@@ -143,7 +143,7 @@ def records(state=None, share=None):
         except (ValueError, KeyError, IndexError):
             continue
         r = syncrecord.build(s, share=share, family=rec.get("family"), circuits=rec.get("circuits"))
-        out[s["id"]] = json.dumps(r, separators=(",", ":"), ensure_ascii=False).encode()
+        out[(s.get("sport", "boulder"), s["id"])] = json.dumps(r, separators=(",", ":"), ensure_ascii=False).encode()
     return out
 
 
@@ -174,9 +174,14 @@ def strip_dashboard(d, share):
 
 def dashboard_snapshot(state=None, share=None):
     """What JustDoStuff.eu/d/ shows: the dashboards for each preset time range, per sport."""
-    ranges = [strip_dashboard(progress.dashboard_data(i, state=state), share or {}) for i in range(len(progress.RANGES))]
+    sports = {}
+    for sport in progress.SPORTS:
+        ranges = [strip_dashboard(progress.dashboard_data(i, state=state, sport=sport), share or {})
+                  for i in range(len(progress.RANGES))]
+        if ranges[0].get("has"):
+            sports[sport] = {"ranges": ranges}
     return {"format": 1, "app_version": __version__, "made": datetime.datetime.now().isoformat(timespec="minutes"),
-            "sports": {"boulder": {"ranges": ranges}} if ranges[0].get("has") else {}}
+            "sports": sports}
 
 
 def sync(state=None, log=lambda *_: None):
@@ -191,10 +196,10 @@ def sync(state=None, log=lambda *_: None):
                 _call("PUT", "/api/recovery", s, {"code": s["recovery"]})
             have = {(r["sport"], r["session_id"]): r["sha256"] for r in _call("GET", "/api/sessions", s)}
             sent, recs = 0, records(state, s["share"])
-            for sid, body in recs.items():
-                if have.get(("boulder", sid)) == hashlib.sha256(body).hexdigest():
+            for (sport, sid), body in recs.items():
+                if have.get((sport, sid)) == hashlib.sha256(body).hexdigest():
                     continue
-                _call("PUT", f"/api/sessions/boulder/{sid}", s, body)
+                _call("PUT", f"/api/sessions/{sport}/{sid}", s, body)
                 sent += 1
             snap = dashboard_snapshot(state, s["share"])
             body = json.dumps({k: v for k, v in snap.items() if k != "made"}, separators=(",", ":"), sort_keys=True)
@@ -203,7 +208,7 @@ def sync(state=None, log=lambda *_: None):
                 _call("PUT", "/api/snapshot", s, json.dumps(snap, separators=(",", ":")).encode())
                 s["snapshot"] = digest
             log(f"Sync2Stuff: {sent} session(s) backed up." if sent else "Sync2Stuff: everything is backed up.")
-            s.update(error=None, count=len(set(have) | {("boulder", k) for k in recs}))
+            s.update(error=None, count=len(set(have) | set(recs)))
         except SyncError as e:
             s["error"] = str(e)
             _save(s, state)
@@ -252,9 +257,9 @@ def restore(state=None, log=lambda *_: None):
     with _lock:
         for r in _call("GET", "/api/sessions", s):
             sid = r["session_id"]
-            if r["sport"] != "boulder" or (keep / f"{sid}.json").exists():
+            if r["sport"] not in progress.SPORTS or (keep / f"{sid}.json").exists():
                 continue
-            src = _call("GET", f"/api/sessions/boulder/{sid}", s).get("source") or {}
+            src = _call("GET", f"/api/sessions/{r['sport']}/{sid}", s).get("source") or {}
             if not isinstance(src.get("line"), str):
                 old += 1
                 continue

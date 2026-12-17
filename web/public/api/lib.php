@@ -109,7 +109,8 @@ function jds_strip_line(string $line, array $flags): string {
         foreach (explode(';', $parts[3]) as $a) {
             $f = explode(',', $a);
             if (empty($flags['heart_rate']) && count($f) > 7) $f[7] = '0';
-            if (empty($flags['atmospheric']) && count($f) > 10) $f[10] = '';
+            $press = str_starts_with($line, 'R1|') ? 15 : 10;     // JustGoHigher climbs keep their air pressure in field 15
+            if (empty($flags['atmospheric']) && count($f) > $press) $f[$press] = '';
             $tries[] = implode(',', $f);
         }
         $parts[3] = implode(';', $tries);

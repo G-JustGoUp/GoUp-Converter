@@ -8,6 +8,12 @@ import os
 from pathlib import Path
 
 NOTES = {
+    "0.4.0": [
+        ("JustGoHigher: rope-climbing sessions are imported too, with one route per climb, its grade (French, UIAA or YDS), height, falls and takes.",
+         "So rope climbing gets Garmin Connect's Routes tab and the same dashboards as bouldering."),
+        ("A tab for each sport at the top of the dashboard (Bouldering, Rope climbing), also on the web.",
+         "So bouldering and rope-climbing numbers never mix."),
+    ],
     "0.3.9": [
         ("The watch setting is now called Save to › MyStuff (it was Save to › GoUp).",
          "To match the JustDoStuff names. It works the same; older JustGoUp versions on the watch still say GoUp."),

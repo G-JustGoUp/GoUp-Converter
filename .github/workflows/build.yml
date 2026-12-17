@@ -71,7 +71,7 @@ jobs:
           lipo -info "$GITHUB_WORKSPACE/lib/kalam.dylib"
       - run: |
           pyinstaller --name "JustDashboards" --windowed --noconfirm \
-            --add-data "goupconverter/skeleton.fit:goupconverter" --add-data "goupconverter/icon.png:goupconverter" \
+            --add-data "goupconverter/skeleton.fit:goupconverter" --add-data "goupconverter/skeleton-higher.fit:goupconverter" --add-data "goupconverter/icon.png:goupconverter" \
             --add-data "goupconverter/dashboard.html:goupconverter" \
             --icon goupconverter/icon.png \
             --add-binary "lib/kalam.dylib:lib" --add-binary "lib/libusb.dylib:lib" \
@@ -104,7 +104,7 @@ jobs:
       - name: Version for the file names
         shell: bash
         run: echo "VER=$(python -c 'import goupconverter; print(goupconverter.__version__)')" >> "$GITHUB_ENV"
-      - run: pyinstaller --name "JustDashboards" --onefile --windowed --noconfirm --icon goupconverter/icon.png --add-data "goupconverter/skeleton.fit;goupconverter" --add-data "goupconverter/icon.png;goupconverter" --add-data "goupconverter/dashboard.html;goupconverter" run.py
+      - run: pyinstaller --name "JustDashboards" --onefile --windowed --noconfirm --icon goupconverter/icon.png --add-data "goupconverter/skeleton.fit;goupconverter" --add-data "goupconverter/skeleton-higher.fit;goupconverter" --add-data "goupconverter/icon.png;goupconverter" --add-data "goupconverter/dashboard.html;goupconverter" run.py
       - shell: pwsh
         run: Compress-Archive -Path "dist/JustDashboards.exe", README.md, THIRD_PARTY.md -DestinationPath dist/JustDashboards-windows.zip
       - uses: actions/upload-artifact@v5

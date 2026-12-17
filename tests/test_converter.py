@@ -895,6 +895,87 @@ def test_update_to_renamed_app():
         assert same == apps / "GoUp Converter.app"                    # 0.3.4 keeps the old name
 
 
+
+# ---- JustGoHigher (rope climbing) ----
+
+ROPE_LINE = ("R1|6b240579|3600,1200,600,300,120,160,25,20,88,70,35,30,190,51,5,0,Kletterhalle,0.1.0,1300,258|"
+             "0,2630,280,12,F,L,146,12,0,L,0,1,45,0,5~j,!NBnTVVVVVVVVVVVV;"
+             "400,3410,760,12,T,L,112,9,1,T,1,0,60,1,,!NBnRRRRRR;"
+             "800,1500,960,14,S,B,0,-1,1,T,0,0,0,0,,|/1u01|0,S,L;10,C,;100,M,f600/30/27;280,A,146/0/1/0;290,V,F")
+
+
+def test_rope_line():
+    s = mi.parse_line(ROPE_LINE)
+    assert s["sport"] == "climb" and s["metres"] == 25.8 and s["rope_scale"] == 0
+    a = s["attempts"]
+    assert [x["grade"] for x in a] == ["6b", "6b", "6c"] and [x["result"] for x in a] == ["Flash", "Fell", "Sent"]
+    assert a[1]["falls"] == 1 and a[1]["takes"] == 1 and a[1]["style"] == "Top-rope" and a[0]["height"] == 14.6
+    assert [x["problem"] for x in a] == [0, 1, 1] and a[2]["ended_by"] == "Button"
+    t = mi.timeline(s)
+    assert "fall: 600 ms free fall" in t and "lowered off: highest 14.6 m" in t and "6c Top-rope Sent" in t
+    assert mi.join_pieces(["R1|a|xx", "R1+|a|2|yy"])[0] == [("R1|a|xxyy", True)]
+
+
+def test_rope_grades_for_garmin():
+    from goupconverter import fit
+    assert fit.rope_difficulty("6a", 0) == (fit.SCALE_FRENCH, 9) and fit.rope_difficulty("5c+", 0) == (2, 8)
+    assert fit.rope_difficulty("7-", 1) == (fit.SCALE_UIAA, 12) and fit.rope_difficulty("12", 1) == (1, 27)
+    assert fit.rope_difficulty("5.10a", 2) == (fit.SCALE_YDS, 10) and fit.rope_difficulty("5.15d", 2) == (0, 38)
+    assert fit.rope_difficulty("5.9", 2) == (0, 8) and fit.rope_difficulty("Green", 3) == (2, None)
+
+
+def test_rope_activity():
+    from goupconverter import core
+    s = mi.parse_line(ROPE_LINE)
+    data, rows = core.convert(s, (1, 4375, 1234))
+    assert [r["completed"] for r in rows] == [True, False, True] and len(rows) == 3      # one route per climb
+    ff = fitparse.FitFile(data)
+    ses = next(ff.get_messages("session")).get_values()
+    assert ses["sub_sport"] == 68 and ses["routes"] == 2 and ses["climbs"] == 3 and ses["falls_total"] == 1
+    assert ses["takes_total"] == 1 and ses["hardest_grade"] == "6c" and abs(ses["metres_climbed"] - 25.8) < 0.01
+    laps = [m.get_values() for m in ff.get_messages("lap")]
+    assert [l["result"] for l in laps] == ["Flashed", "Tried", "Sent"] and laps[1]["style"] == "Top-rope"
+    splits = [{f.def_num: f.raw_value for f in m.fields} for m in ff.get_messages() if m.mesg_num == 312]
+    climbs = [x for x in splits if x[0] == 9]
+    assert [(x[69], x[70], x[71]) for x in climbs] == [(2, 11, 3), (2, 11, 2), (2, 13, 3)]
+    assert max(m.get_value("height_now") for m in ff.get_messages("record")) > 0
+
+
+def test_import_both_apps():
+    """JustGoUp and JustGoHigher on one watch: both imported, each settings file cleared of its own."""
+    from goupconverter import core, progress
+    w = FakeWatch()
+    w.files["/GARMIN/Apps/SETTINGS/HIGHER01.SET"] = make_set({"gradeScale": 0, "jh1": ROPE_LINE, "jh2": ""})
+    with tempfile.TemporaryDirectory() as tmp:
+        original = core.data_dir
+        core.data_dir = lambda: Path(tmp)
+        try:
+            core.run(w, log=lambda *_: None)
+            imported = json.loads((Path(tmp) / "imported.json").read_text())
+            assert progress.sports_with_data(tmp) == ["boulder", "climb"]
+            d = progress.dashboard_data(4, state=tmp, sport="climb")
+            assert d["has"] and d["summary"]["boulders"] == 2 and d["summary"]["metres"] == 26
+            assert d["sessions"][0]["falls"] == 1 and d["pyramid"][0]["grade"] == "6b" and d["pyramid"][0]["sent"] == 1
+            b = progress.dashboard_data(4, state=tmp)["summary"]
+            assert b["boulders"] == 1 and b["tries"] == 2 and b["metres"] == 0          # bouldering apart
+        finally:
+            core.data_dir = original
+    assert set(imported) == {"6b101ec7", "6b240579"}
+    assert mi.parse_set(w.files["/GARMIN/Apps/SETTINGS/HIGHER01.SET"])["jh1"] == ""
+    assert mi.parse_set(w.files["/GARMIN/Apps/SETTINGS/GBUD3543.SET"])["jg1"] == ""
+    assert sum(1 for p in w.files if p.startswith("/GARMIN/Activity/")) == 2
+
+
+def test_rope_sync_record():
+    from goupconverter import syncrecord
+    s = mi.parse_line(ROPE_LINE)
+    r = syncrecord.build(s, share={})
+    assert r["sport"] == "climb" and r["tries"][1]["falls"] == 1 and r["metres"] == 25.8
+    stripped = syncrecord.strip_line(ROPE_LINE, {})
+    f = stripped.split("|")[3].split(";")[0].split(",")
+    assert f[10] == "0" and f[15] == "" and f[7] == "0"            # pressure blanked, falls kept
+    assert mi.parse_line(stripped)["attempts"][1]["falls"] == 1
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

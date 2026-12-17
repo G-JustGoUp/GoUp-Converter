@@ -123,8 +123,13 @@ class Api:
         files = list((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []
         return f"{len(files)}:{max((f.stat().st_mtime for f in files), default=0)}"
 
-    def data(self, i, start=None, end=None):
-        return progress.dashboard_data(int(i), start=start, end=end)
+    def data(self, i, start=None, end=None, sport="boulder"):
+        return progress.dashboard_data(int(i), start=start, end=end,
+                                       sport=sport if sport in progress.SPORTS else "boulder")
+
+    def sports(self):
+        """The sports with imported sessions (JustGoUp "boulder", JustGoHigher "climb"): a tab each."""
+        return progress.sports_with_data()
 
     # ---- import ------------------------------------------------------------------------
     def start_import(self):
@@ -175,6 +180,8 @@ class Api:
         activity it already has."""
         f = core.data_dir() / "sessions" / f"{sid}.json"
         rec = json.loads(f.read_text())
+        if sessions.sport_of(rec["line"]) != "boulder":
+            return "JustGoHigher sessions can't be edited yet."
         s = sessions.parse_line(rec["line"], rec.get("circuits"))
         s["watch_line"] = rec["line"]
         self._ed.update(found=[s], circuits=rec.get("circuits") or [], loading=False, local=True,
