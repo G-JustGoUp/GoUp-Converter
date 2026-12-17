@@ -14,7 +14,7 @@
 *{box-sizing:border-box}
 /* on JustDoStuff.eu (web mode): only what works without the app and the watch */
 .web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
-#sports{display:flex;gap:4px}#sports[hidden]{display:none}#sports button{border:0;background:none;color:var(--muted);font:inherit;padding:4px 10px;border-radius:8px;cursor:pointer}
+#sports{max-width:1120px;margin:-12px auto 0;padding:0 24px 12px;display:flex;gap:6px}#sports[hidden]{display:none!important}#sports button{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;padding:5px 14px;border-radius:8px;cursor:pointer}
 #sports button.on{background:var(--faint);color:var(--text);font-weight:600}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -93,7 +93,7 @@ svg text{font-family:inherit}
  <div class="bar">
   <span id="back" class="label" style="display:none;cursor:pointer;font-size:14px;white-space:nowrap" onclick="leaveView()">← Dashboard</span>
   <h1 id="title">Dashboard</h1>
-  <span id="watch" class="pill"></span><span id="sports" hidden></span>
+  <span id="watch" class="pill"></span>
   <span id="syncChip" class="pill" role="button" tabindex="0" onclick="openSync()" style="cursor:pointer;display:none"
     title="Sync2Stuff: back up your sessions to JustDoStuff.eu. Click to turn it on or off and choose what is included."></span><span style="flex:1"></span>
   <div id="slider" class="slider" tabindex="0" title="Time range"></div>
@@ -109,6 +109,7 @@ svg text{font-family:inherit}
     <path d="M9 12.5V1.5M5.5 5 9 1.5 12.5 5"/></svg></button>
   <button class="btn2" onclick="toggleMenu(event)" aria-label="More" style="padding:8px 14px">•••</button>
  </div>
+ <div id="sports" hidden></div>
  <div id="menu" class="menu">
   <div onclick="openEdit()">Edit sessions</div>
   <div onclick="call('show_activities')">Show activities folder</div>
@@ -265,6 +266,7 @@ function setView(v) {
   $("#sync").style.display = v === "sync" ? "block" : "none";
   $("#syncChip").style.display = v === "dash" ? "inline-flex" : "none";
   $("#nav").style.display = v === "dash" ? "flex" : "none";
+  $("#sports").style.display = v === "dash" ? "" : "none";
   $("#slider").style.visibility = v === "dash" ? "visible" : "hidden";
   $("#shareBtn").style.display = v === "dash" ? "flex" : "none";
   $("#back").style.display = v === "dash" ? "none" : "inline";
