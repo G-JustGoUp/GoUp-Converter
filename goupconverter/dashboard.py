@@ -23,7 +23,7 @@ def grade_names(line, circuits):
     return list(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else circuits)
 
 
-SETTINGS_DEFAULT = {"auto_import": False, "build_fit": True, "send_to_watch": True}     # Settings page switches, in the data folder (app-settings.json)
+SETTINGS_DEFAULT = {"auto_import": True, "build_fit": True, "send_to_watch": True}     # Settings page switches, in the data folder (app-settings.json)
 
 
 def app_settings():

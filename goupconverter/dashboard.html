@@ -13,7 +13,7 @@
 --muted:#9a9a9a;--faint:#2c2c2c;--tried:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
 *{box-sizing:border-box}
 /* on JustDoStuff.eu (web mode): only what works without the app and the watch */
-.web #importBtn,.web #shareBtn,.web #watch,.web .app-only{display:none!important}
+.web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
 #sports{max-width:1440px;margin:-12px auto 0;padding:0 24px 12px;display:flex;gap:6px}#sports[hidden]{display:none!important}#sports button{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;padding:5px 14px;border-radius:8px;cursor:pointer}
 #sports button.on{background:var(--faint);color:var(--text);font-weight:600}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -106,6 +106,8 @@ svg text{font-family:inherit}
   <span id="back" class="label" style="display:none;cursor:pointer;font-size:14px;white-space:nowrap" onclick="leaveView()">← Dashboard</span>
   <h1 id="title">Dashboard</h1>
   <span id="watch" class="pill"></span>
+  <span id="syncChip" class="pill" role="button" tabindex="0" onclick="openSync()" style="cursor:pointer;display:none"
+    title="Sync2Stuff: back up your sessions to JustDoStuff.eu. Click to turn it on or off and choose what is included."></span>
   <span style="flex:1"></span>
   <div id="slider" class="slider" tabindex="0" title="Time range"></div>
   <button id="importBtn" class="btn" onclick="importWatch()" aria-label="Import from watch" style="padding:8px 14px;display:flex;align-items:center">
@@ -259,6 +261,11 @@ async function tick() {
   drawJob();
   if (view === "dash" && ST.stamp !== stamp) load();
   if (view === "edit") tickEdit();
+  const sc = $("#syncChip"), sy = ST.sync || {};
+  sc.style.display = view === "dash" ? "inline-flex" : "none";
+  sc.textContent = !sy.on ? "☁ Sync2Stuff\noff" : sy.running ? "☁ Sync2Stuff\nbacking up…" : sy.error ? "☁ Sync2Stuff\nbackup failed" : "☁ Sync2Stuff\non";
+  sc.style.background = sy.on && !sy.error ? "var(--good-bg)" : "var(--faint)";
+  sc.style.color = sy.error ? "var(--bad)" : sy.on ? "var(--good)" : "var(--muted)";
   if (view === "settings" && SY && ST.sync && SY.running !== ST.sync.running) refreshSync();
 }
 window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(tick, 1000); showWhatsNew(); });
@@ -279,6 +286,7 @@ function setView(v) {
   $("#share").style.display = v === "share" ? "block" : "none";
   $("#sync").style.display = v === "settings" ? "block" : "none";
   $("#settings").style.display = v === "settings" ? "block" : "none";
+  $("#syncChip").style.display = v === "dash" ? "inline-flex" : "none";
   $("#nav").style.display = v === "dash" ? "flex" : "none";
   $("#sports").style.display = v === "dash" ? "" : "none";
   $("#layout").style.display = v === "dash" ? "" : "none";
@@ -362,7 +370,7 @@ async function sendShare() {
 
 /* ---- Sync2Stuff: the backup to JustDoStuff.eu, with a switch per kind of optional data ---- */
 let SY = null;
-async function openSync() { openSettings(); }
+async function openSync() { await openSettings(); $("#syncHead").scrollIntoView(); }    /* the header's Sync2Stuff: its section in Settings */
 /* ---- Settings (•••): everything the app can do besides the dashboards, Sync2Stuff included ---- */
 async function openSettings() {
   closeMenu();
@@ -372,7 +380,7 @@ async function openSettings() {
   const row = (title, text, right) => `<div class="row" style="align-items:center;gap:16px"><span style="flex:1"><b>${title}</b><br><span class="label">${text}</span></span>${right}</div>`;
   const btn = (label, fn, primary) => `<button class="${primary ? "btn" : "btn2"}" onclick="${fn}">${label}</button>`;
   $("#settings").innerHTML = `<div class="card"><h2 style="margin-top:0">Watch</h2>
-    ${row("Import automatically when the watch is connected", "Connecting the watch by USB imports its new sessions into Dashboards straight away, and removes them from the watch. Off: only the import button does this.", sw("stAuto", st.auto_import, "setSetting('auto_import', this)"))}
+    ${row("Import automatically when the watch is connected", "Connecting the watch by USB imports its new sessions into Dashboards straight away, and removes them from the watch. Off: only the import button does this. On by default.", sw("stAuto", st.auto_import, "setSetting('auto_import', this)"))}
     ${row("Build activity files", "Each imported session also becomes an activity file with its routes, the way the watch's own app shows them. Off: sessions only come into Dashboards (with Save to › MyStuff the watch keeps no activity of its own); a session's page has Send to watch to do it later.", sw("stFit", st.build_fit, "setSetting('build_fit', this)"))}
     ${row("Send to the watch automatically", "Each activity file is copied to the watch, which passes it on to your watch's app at its next sync. Off: the files stay on this computer (activities folder) until you click Send to watch on a session. Needs Build activity files.", sw("stSend", st.send_to_watch, "setSetting('send_to_watch', this)"))}
     ${row("Edit sessions", "Correct sessions still on the watch before they're imported: grades, results, boulders.", btn("Open", "openEdit()"))}</div>
@@ -384,7 +392,7 @@ async function openSettings() {
     ${row("Send an idea", "Opens the idea form on JustDoStuff.eu.", btn("Open the form", "call('send_idea')"))}
     ${row("Help make it better", "Share anonymised session data to improve JustGoUp's landing detection.", btn("Open", "openShare()"))}
     ${row("Version " + esc(ST.version || ""), ST.update ? `Version ${esc(ST.update)} is available.` : "You have the newest version.", ST.update ? btn("Update", "doUpdate()", true) : "")}</div>
-    <h2 style="margin:24px 0 10px">Sync2Stuff</h2>`;
+    <h2 id="syncHead" style="margin:24px 0 10px;scroll-margin-top:var(--hh,120px)">Sync2Stuff</h2>`;
   drawSync();
 }
 async function setSetting(key, el) { const r = await api().set_setting(key, el.checked); if (r) { el.checked = !el.checked; info(r); } }
