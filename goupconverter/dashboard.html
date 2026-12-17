@@ -1242,6 +1242,7 @@ async function showProject(id) {
   const p = await api().project(id), m = $("#main");
   for (const a of $("#nav").querySelectorAll("a")) a.style.display = "none";
   if (!p) { PSEL = null; return render(); }
+  for (const d of p.days) for (const t of d.tries) if (t.result === "Flashed") t.result = "Sent";   /* a project: tries and a send */
   const T = p.days.flatMap(d => d.tries.map(t => Object.assign({date: d.date}, t)));
   const done = p.sent != null, day = d => fmtDate(d, {weekday: "short", day: "2-digit", month: "short", year: "numeric"});
   const stat = (k, v) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v ?? "–"}</div></div>`;
@@ -1259,9 +1260,9 @@ async function showProject(id) {
       ${stat("Average drop in 60 s after a try", avg(T.map(t => t.hrr)) != null ? avg(T.map(t => t.hrr)) + " bpm" : null)}
       ${stat("Average climb time", T.length ? fmtMS(T.reduce((a, t) => a + t.climb_s, 0) / T.length) : null)}</div></div>
     <div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Every try, in order: how long you stayed on the wall</div>
-      <div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${projectTries(T)}</div>`;
+      <div class="legend"><span><i style="background:var(--tried)"></i>Try</span><span><i style="background:var(--send)"></i>Send</span></div>${projectTries(T)}</div>`;
   if (T.some(t => t.hr.length)) h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Heart rate in each try, from 10 s before leaving the ground to 60 s after; the shaded band is the time on the wall of the longest try</div>
-      <div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${projectHr(T)}</div>`;
+      <div class="legend"><span><i style="background:var(--tried)"></i>Try</span><span><i style="background:var(--send)"></i>Send</span></div>${projectHr(T)}</div>`;
   for (const d of p.days) {
     const chips = [
       d.bb[0] != null || d.bb[1] != null ? ["Body Battery", `${d.bb[0] ?? "–"} → ${d.bb[1] ?? "–"}`] : null,
@@ -1274,7 +1275,7 @@ async function showProject(id) {
       <b>${day(d.date)} · ${esc(d.time)}</b><a href="#" onclick="event.preventDefault();openActivity('','${d.session}')">Open session</a></div>
       ${chips.length ? `<div class="grid g4" style="margin:10px 0 4px">${chips.map(([k, v]) => stat(k, v)).join("")}</div>` : ""}
       <table class="ctab l" style="margin-top:8px"><tr><th>#</th><th>Result</th><th>Grade</th><th>Climb time</th>${hasHr ? "<th>Average heart rate</th><th>Max</th><th>Drop in 60 s</th>" : ""}<th>Landing</th></tr>
-      ${d.tries.map((t, i) => `<tr><td>${i + 1}</td><td style="color:${RCOL(t.result)};font-weight:600">${t.result}</td><td>${esc(t.grade)}</td><td>${fmtMS(t.climb_s)}</td>
+      ${d.tries.map((t, i) => `<tr><td>${i + 1}</td><td style="color:${RCOL(t.result)};font-weight:600">${t.result === "Sent" ? "Send" : "Try"}</td><td>${esc(t.grade)}</td><td>${fmtMS(t.climb_s)}</td>
         ${hasHr ? `<td>${t.hr_avg ?? "–"}${t.hr_avg ? " bpm" : ""}</td><td>${t.hr_max ?? "–"}${t.hr_max ? " bpm" : ""}</td><td>${t.hrr ?? "–"}${t.hrr != null ? " bpm" : ""}</td>` : ""}
         <td>${t.landing_g != null ? t.landing_g.toFixed(1) + " g" : "–"}</td></tr>`).join("")}</table></div>`;
   }
@@ -1288,7 +1289,7 @@ function projectTries(T) {
   T.forEach((t, i) => {
     const x = 10 + (i + .5) * (w - 20) / T.length, hh = (base - 16) * t.climb_s / top;
     if (t.date !== last) { h += `<text x="${x - bw / 2}" y="${ht - 6}" font-size="11" fill="${css("--muted")}">${fmtDate(t.date)}</text>`; last = t.date; }
-    h += `<rect x="${x - bw / 2}" y="${base - hh}" width="${bw}" height="${Math.max(hh, 1)}" rx="3" fill="${RCOL(t.result)}" data-tip="${esc(fmtDate(t.date, {day: "2-digit", month: "short", year: "numeric"}))} · try ${i + 1}: ${t.result}, ${fmtMS(t.climb_s)}${t.hr_avg ? ` · ${t.hr_avg} bpm` : ""}"/>`;
+    h += `<rect x="${x - bw / 2}" y="${base - hh}" width="${bw}" height="${Math.max(hh, 1)}" rx="3" fill="${RCOL(t.result)}" data-tip="${esc(fmtDate(t.date, {day: "2-digit", month: "short", year: "numeric"}))} · try ${i + 1}${t.result === "Sent" ? " (send)" : ""}, ${fmtMS(t.climb_s)}${t.hr_avg ? ` · ${t.hr_avg} bpm` : ""}"/>`;
   });
   return h + `</svg>`;
 }
@@ -1304,7 +1305,7 @@ function projectHr(T) {
     const pts = t.hr.map((b, i) => b ? [+X(t.hr_from + i).toFixed(1), +Y(b).toFixed(1), b, t.hr_from + i] : null).filter(Boolean);
     const n = T.indexOf(t) + 1, c = RCOL(t.result);
     h += `<polyline points="${pts.map(q => q[0] + "," + q[1]).join(" ")}" fill="none" stroke="${c}" stroke-width="1.6" opacity=".85" vector-effect="non-scaling-stroke"/>`;
-    for (const q of pts.filter((_, i) => i % 2 === 0)) hov.push([q[0], q[1], `Try ${n} (${fmtDate(t.date)}, ${t.result}) · ${q[3] < 0 ? q[3] + " s" : "+" + q[3] + " s"} · ${q[2]} bpm`, c]);
+    for (const q of pts.filter((_, i) => i % 2 === 0)) hov.push([q[0], q[1], `Try ${n} (${fmtDate(t.date)}${t.result === "Sent" ? ", send" : ""}) · ${q[3] < 0 ? q[3] + " s" : "+" + q[3] + " s"} · ${q[2]} bpm`, c]);
   });
   h += `<text x="${X(0)}" y="${ht - 6}" font-size="11" fill="${css("--muted")}">Leaving the ground</text><text x="${w - 4}" y="${ht - 6}" text-anchor="end" font-size="11" fill="${css("--muted")}">+${t1} s</text>`;
   return `<svg data-hov-xy data-hov='${esc(JSON.stringify(hov)).replace(/'/g, "&#39;")}' viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" preserveAspectRatio="none">${h}</svg>`;

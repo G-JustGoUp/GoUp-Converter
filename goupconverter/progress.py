@@ -185,7 +185,7 @@ def project_detail(all_sessions, pid, top=None):
             end = a["start"] + max(1, a["climb_ms"] // 1000)
             seg = hr[max(0, a["start"] - 10):end + 60]
             on = [v for v in hr[a["start"]:end] if v]
-            out.append({"result": {"Flash": "Flashed", "Sent": "Sent", "Fell": "Tried"}[a["result"]], "grade": a["grade"],
+            out.append({"result": "Tried" if a["result"] == "Fell" else "Sent", "grade": a["grade"],   # a project has tries and a send, no flash
                         "climb_s": round(a["climb_ms"] / 1000), "landing_g": a.get("landing_g"),
                         "hrr": a["hrr"] if a["hrr"] >= 0 else None,
                         "hr": seg if any(seg) else [], "hr_from": max(0, a["start"] - 10) - a["start"],
