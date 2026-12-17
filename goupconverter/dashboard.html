@@ -1289,11 +1289,12 @@ async function showProject(id) {
 /* the project's tries in order: a bar per try, its climb time, coloured by result; a gap between sessions */
 function projectTries(T) {
   if (!T.length) return `<p class="sub">No tries.</p>`;
-  const w = 1000, ht = 150, base = ht - 22, top = Math.max(...T.map(t => t.climb_s), 1), bw = Math.min(36, (w - 20) / T.length * .7);
+  const w = 1000, ht = 160, base = ht - 22, top = Math.max(...T.map(t => t.climb_s), 1), bw = Math.min(36, (w - 20) / T.length * .7);
   let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}">`, last = null;
   T.forEach((t, i) => {
-    const x = 10 + (i + .5) * (w - 20) / T.length, hh = (base - 16) * t.climb_s / top;
+    const x = 10 + (i + .5) * (w - 20) / T.length, hh = (base - 22) * t.climb_s / top;
     if (t.date !== last) { h += `<text x="${x - bw / 2}" y="${ht - 6}" font-size="11" fill="${css("--muted")}">${fmtDate(t.date)}</text>`; last = t.date; }
+    h += `<text x="${x}" y="${base - hh - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="${css("--text")}">${fmtMS(t.climb_s)}</text>`;
     h += `<rect x="${x - bw / 2}" y="${base - hh}" width="${bw}" height="${Math.max(hh, 1)}" rx="3" fill="${RCOL(t.result)}" data-tip="${esc(fmtDate(t.date, {day: "2-digit", month: "short", year: "numeric"}))} · try ${i + 1}${t.result === "Sent" ? " (send)" : ""}, ${fmtMS(t.climb_s)}${t.hr_avg ? ` · ${t.hr_avg} bpm` : ""}"/>`;
   });
   return h + `</svg>`;
