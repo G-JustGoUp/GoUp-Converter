@@ -27,6 +27,10 @@
 //   GET    /api/me/sessions/<sport>/<id>       -> the session record
 //   POST   /api/signout
 //
+// From the forms on the site (/justgoup/request-region/, /idea/, /contact/):
+//   POST   /api/form                           {kind: region|idea|contact, ...}: see jds_form in lib.php,
+//                                              with its limits
+//
 // Custom key headers, because many shared hosts drop Authorization.
 require __DIR__ . '/lib.php';
 
@@ -38,7 +42,7 @@ $path = trim(preg_replace('#^/api#', '', parse_url($_SERVER['REQUEST_URI'], PHP_
 $parts = $path === '' ? [] : explode('/', $path);
 
 function body_json(): ?array {
-    $b = json_decode(file_get_contents('php://input', false, null, 0, 4096), true);
+    $b = json_decode(file_get_contents('php://input', false, null, 0, 16384), true);
     return is_array($b) ? $b : null;
 }
 
@@ -85,6 +89,11 @@ try {
            ->execute([hash('sha256', $key), hash('sha256', $new), $sync]);
         $db->prepare('DELETE FROM login_codes WHERE sync_id = ?')->execute([$sync]);
         jds_json(['sync_id' => $sync, 'write_key' => $key, 'recovery' => $new, 'share' => jds_flags($db, $sync)]); exit;
+    }
+
+    if ($method === 'POST' && $parts === ['form']) {
+        [$status, $out] = jds_form($db, $c, body_json(), $_SERVER['REMOTE_ADDR'] ?? '');
+        jds_json($out, $status); exit;
     }
 
     if ($method === 'POST' && $parts === ['signin']) {

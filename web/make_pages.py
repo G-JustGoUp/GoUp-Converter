@@ -1,4 +1,4 @@
-"""Writes one presentation page per app: public/<slug>/index.html, from APPS below.
+"""Writes one presentation page per app (public/<slug>/index.html, from APPS) and the forms (FORMS below).
 
     python3 web/make_pages.py
 
@@ -43,6 +43,7 @@ APPS = [
      "tagline": "Every attempt, grade and send with one button. The climb clock auto-stops when you fall or jump off, "
                 "your gym is recognised, and each session ends with a summary of how it went.",
      "cta": "store",
+     "menu": [("Request a region", "/justgoup/request-region/")],
      "features": [
          ("One button", "Start a try, and the watch does the rest: climb time, landing and result."),
          ("Auto-stop", "The climb clock stops when you fall or jump off, from the watch's motion and air pressure."),
@@ -82,11 +83,11 @@ PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{name} · JustDoStuff</title>
+<title>{title} · JustDoStuff</title>
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="{name}: {tagline}">
+<meta name="description" content="{title}: {tagline}">
 <!-- Made by web/make_pages.py from its APPS list. -->
 <style>
   :root {{ color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fafafa; --card: #fff; --line: #e5e5ea; --c: {colour}; }}
@@ -95,8 +96,25 @@ PAGE = """<!DOCTYPE html>
   body {{ margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }}
   main {{ max-width: 960px; margin: 0 auto; padding: 40px 24px 48px; }}
   a {{ color: inherit; }}
-  .back {{ color: var(--muted); text-decoration: none; font-size: 15px; }}
-  .back:hover {{ color: var(--fg); }}
+  .top {{ display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; }}
+  .back, .menu a {{ color: var(--muted); text-decoration: none; font-size: 15px; }}
+  .back:hover, .menu a:hover {{ color: var(--fg); }}
+  .menu {{ display: flex; gap: 10px; flex-wrap: wrap; }}
+  .menu a {{ padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; }}
+  .menu a:hover {{ border-color: var(--c); }}
+  .menu a[aria-current] {{ color: var(--c); border-color: var(--c); }}
+  form {{ display: grid; gap: 18px; max-width: 600px; }}
+  label {{ display: grid; gap: 6px; font-weight: 600; font-size: 15px; }}
+  label .muted {{ font-weight: 400; }}
+  input, textarea {{ font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }}
+  input:focus, textarea:focus {{ outline: 2px solid var(--c); outline-offset: -1px; }}
+  textarea {{ min-height: 140px; resize: vertical; }}
+  button.button {{ border: 0; font: inherit; font-weight: 600; cursor: pointer; justify-self: start; }}
+  button.button:disabled {{ opacity: 0.5; cursor: default; }}
+  .hp {{ position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }}
+  #msg {{ margin: 0; font-weight: 600; min-height: 1.5em; }}
+  #msg.ok {{ color: #2f9e44; }}
+  #msg.err {{ color: #e03131; }}
   .hero {{ display: flex; gap: 32px; align-items: center; margin: 40px 0 48px; padding-bottom: 40px; border-bottom: 4px solid var(--c); }}
   .hero img {{ width: 120px; height: 120px; flex: none; }}
   .hero .mark {{ width: 120px; height: 120px; flex: none; border-radius: 28px; background: color-mix(in srgb, var(--c) 18%, transparent);
@@ -124,7 +142,10 @@ PAGE = """<!DOCTYPE html>
 </head>
 <body>
 <main>
-  <a class="back" href="/">← JustDoStuff</a>
+  <nav class="top">
+    <a class="back" href="{back_href}">{back}</a>
+    <span class="menu">{menu}</span>
+  </nav>
   <section class="hero">
     {icon}
     <div>
@@ -134,20 +155,14 @@ PAGE = """<!DOCTYPE html>
     </div>
   </section>
 
-  <section class="features">
-{features}
-  </section>
-
-  <section class="cta">
-{cta}
-  </section>
+{body}
 
   <footer>
     <span>© JustDoStuff</span>
     <a href="/">All apps</a>
     <a href="/privacy.html">Privacy policy</a>
-    <a href="mailto:ideas@justdostuff.eu">Send an idea</a>
-    <a href="mailto:admin@justdostuff.eu">Contact</a>
+    <a href="/idea/">Submit an idea</a>
+    <a href="/contact/">Contact</a>
   </footer>
 </main>{script}
 </body>
@@ -170,9 +185,106 @@ def page(a):
                f'    <div class="dl"><a class="button" href="{STORE}" target="_blank" rel="noopener">Open in Connect IQ ↗</a></div>')
     else:
         cta = (f'    <h2>Coming soon</h2>\n    <p>{e(a["name"])} is in the works. Want it sooner, or have an idea for it? '
-               f'Write to <a href="mailto:ideas@justdostuff.eu?subject={e(a["name"])}">ideas@justdostuff.eu</a>.</p>')
-    return PAGE.format(name=e(a["name"]), sport=e(a["sport"]), colour=a["colour"], tagline=e(a["tagline"]),
-                       icon=icon, features=features, cta=cta, script=script)
+               f'<a href="/idea/">Send us an idea</a>.</p>')
+    if a.get("menu"):
+        label, href = a["menu"][0]
+        cta += f'\n    <p class="others">Region missing? <a href="{href}">{e(label)}</a>, and it appears under Region › More regions.</p>'
+    body = f'  <section class="features">\n{features}\n  </section>\n\n  <section class="cta">\n{cta}\n  </section>\n'
+    return PAGE.format(title=e(a["name"]), name=e(a["name"]), sport=e(a["sport"]), colour=a["colour"],
+                       tagline=e(a["tagline"]), icon=icon, body=body, script=script,
+                       back="← JustDoStuff", back_href="/", menu=menu(a.get("menu", [])))
+
+
+# On every page, after the app's own items (JustGoUp: Request a region).
+SITE_MENU = [("Submit an idea", "/idea/"), ("Contact", "/contact/")]
+
+
+def menu(items, current=None):
+    return "".join(f'<a href="{h}"' + (' aria-current="page"' if h == current else "") + f'>{html.escape(t)}</a>'
+                   for t, h in items + SITE_MENU)
+
+
+# The forms. Each sends JSON to /api/form (web/public/api/lib.php jds_form: limits, storage, emails).
+EMAIL_OPT = ('<label>Email <span class="muted">(optional) {why}</span>\n'
+             '        <input name="email" type="email" maxlength="200" autocomplete="email"></label>')
+FORMS = [
+    {"path": "justgoup/request-region", "kind": "region", "app": "justgoup", "title": "Request a region",
+     "tagline": "Your gym isn't in the list on your watch? Tell us the region and its gyms, and we'll add them.",
+     "fields": '<label>Region or city\n        <input name="region" maxlength="120" required placeholder="e.g. Lisbon, Portugal" autocomplete="off"></label>\n'
+               '      <label>Gyms <span class="muted">One per line: the gym\'s name, and its website if you know it.</span>\n'
+               '        <textarea name="gyms" maxlength="1500" required placeholder="Gym name, https://…"></textarea></label>\n      '
+               + EMAIL_OPT.format(why="Only to tell you when the region is added."),
+     "check": "f.region.value.trim().length < 2 || !f.gyms.value.trim()", "need": "Please fill in the region and at least one gym.",
+     "thanks": "Thanks! Your request is in.", "again": "Thanks! Others asked for this region too, so it moves up the list.",
+     "note": "Kept until the region is added, and at most 12 months."},
+    {"path": "idea", "kind": "idea", "title": "Submit an idea", "colour": "#7048e8",
+     "tagline": "A feature you'd like, an activity to track, something that could be simpler: tell us.",
+     "fields": '<label>Your idea\n        <textarea name="text" maxlength="3000" required></textarea></label>\n      '
+               + EMAIL_OPT.format(why="If you'd like an answer."),
+     "check": "f.text.value.trim().length < 5", "need": "Please write a few words first.",
+     "thanks": "Thanks! Your idea is in.", "note": "Kept for at most 12 months."},
+    {"path": "contact", "kind": "contact", "title": "Contact", "colour": "#7048e8",
+     "tagline": "A question, a problem with an app, or your data: write to us and we'll answer by email.",
+     "fields": '<label>Message\n        <textarea name="text" maxlength="3000" required></textarea></label>\n'
+               '      <label>Your email <span class="muted">So we can answer.</span>\n'
+               '        <input name="email" type="email" maxlength="200" required autocomplete="email"></label>',
+     "check": "f.text.value.trim().length < 5 || !f.email.value.trim()", "need": "Please write your message and your email.",
+     "thanks": "Thanks! We'll answer by email.", "note": "Kept for at most 12 months."},
+]
+
+FORM_BODY = """  <section class="cta">
+    <form id="f" novalidate>
+      {fields}
+      <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <button class="button" type="submit">Send</button>
+      <p id="msg" role="status"></p>
+    </form>
+    <p class="others muted">Each form can be sent twice a day from one place. {note} See the
+      <a href="/privacy.html#forms">privacy policy</a>.</p>
+  </section>"""
+
+FORM_SCRIPT = """
+<script>
+(function () {{
+  var t0 = Date.now(), f = document.getElementById('f'), msg = document.getElementById('msg');
+  function say(text, ok) {{ msg.textContent = text; msg.className = ok ? 'ok' : 'err'; }}
+  f.addEventListener('submit', function (ev) {{
+    ev.preventDefault();
+    if ({check}) {{ say({need}); return; }}
+    var d = {{ kind: {kind}, ms: Date.now() - t0 }};
+    Array.prototype.forEach.call(f.elements, function (el) {{ if (el.name) d[el.name] = el.value; }});
+    var b = f.querySelector('button'); b.disabled = true; say('Sending…', true);
+    fetch('/api/form', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }}, body: JSON.stringify(d) }})
+      .then(function (r) {{ return r.json().then(function (j) {{ return [r.ok, j]; }}); }})
+      .then(function (x) {{
+        if (x[0]) {{ f.reset(); say(x[1].again ? {again} : {thanks}, true); }}
+        else {{ say(x[1].error || 'That didn’t work. Please try again later.'); }}
+      }})
+      .catch(function () {{ say('That didn’t work. Please check your connection and try again.'); }})
+      .then(function () {{ b.disabled = false; }});
+  }});
+}})();
+</script>"""
+
+
+def form_page(fm):
+    import json
+    e = html.escape
+    app = next((a for a in APPS if a["slug"] == fm.get("app")), None)
+    href = "/" + fm["path"] + "/"
+    if app:
+        icon, colour, sport, items = f'<img src="{app["icon"]}" alt="">', app["colour"], app["name"], app.get("menu", [])
+        back, back_href = "← " + app["name"], f'/{app["slug"]}/'
+    else:
+        icon, colour, sport, items = '<img src="/logo.svg" alt="">', fm["colour"], "JustDoStuff", []
+        back, back_href = "← JustDoStuff", "/"
+    j = json.dumps
+    script = FORM_SCRIPT.format(check=fm["check"], need=j(fm["need"]), kind=j(fm["kind"]),
+                                thanks=j(fm["thanks"]), again=j(fm.get("again", fm["thanks"])))
+    return PAGE.format(title=e(fm["title"] + (f' · {app["name"]}' if app else "")), name=e(fm["title"]),
+                       sport=e(sport), colour=colour, tagline=e(fm["tagline"]), icon=icon,
+                       body=FORM_BODY.format(fields=fm["fields"], note=e(fm["note"])), script=script,
+                       back=e(back), back_href=back_href, menu=menu(items, href))
 
 
 if __name__ == "__main__":
@@ -180,4 +292,9 @@ if __name__ == "__main__":
         d = PUBLIC / a["slug"]
         d.mkdir(exist_ok=True)
         (d / "index.html").write_text(page(a), encoding="utf-8")
+        print("wrote", d / "index.html")
+    for fm in FORMS:
+        d = PUBLIC / fm["path"]
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "index.html").write_text(form_page(fm), encoding="utf-8")
         print("wrote", d / "index.html")
