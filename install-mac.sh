@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs (or updates) JustDashboards (the app "GoUp Converter") on a Mac:
+# Installs (or updates) JustDashboards (the app "GoUp Converter" before 0.3.8) on a Mac:
 #   curl -fsSL https://raw.githubusercontent.com/G-JustGoUp/GoUp-Converter/main/install-mac.sh | sh
 # Downloads the newest release for this Mac (Apple silicon or Intel) into Applications.
 # Downloaded with curl, the app isn't marked as coming from a browser, so macOS opens
@@ -17,7 +17,7 @@ trap 'rm -rf "$tmp"' EXIT
 echo "Downloading $(basename "$url")..."
 curl -fL --progress-bar "$url" -o "$tmp/goup.zip"
 ditto -x -k "$tmp/goup.zip" "$tmp"
-# the app is "JustDashboards" from 0.3.5, "GoUp Converter" before
+# the app is "JustDashboards" from 0.3.8, "GoUp Converter" before
 app=""
 for name in "JustDashboards" "GoUp Converter"; do
   [ -d "$tmp/$name.app" ] && { app="$name.app"; break; }

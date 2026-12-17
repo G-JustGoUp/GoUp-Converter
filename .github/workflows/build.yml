@@ -1,4 +1,5 @@
-# Builds JustDashboards (app file still "GoUp Converter") for macOS (Apple silicon and Intel) and Windows.
+# Builds JustDashboards for macOS (Apple silicon and Intel) and Windows. The app file is "JustDashboards"
+# from 0.3.8 (before: "GoUp Converter"); updates from 0.3.4 on install it under the new name (updater.py).
 # Release files have no version in their name (JustDashboards-mac-arm64.zip ...), so
 # https://github.com/G-JustGoUp/GoUp-Converter/releases/latest/download/<file> always gets the newest.
 # Every push runs the tests only. The builds run when a tag "v*" is pushed (e.g. v0.1.0),
@@ -69,19 +70,19 @@ jobs:
           cp "$lib" "$(dirname "$lib")/libusb.dylib" "$GITHUB_WORKSPACE/lib/"
           lipo -info "$GITHUB_WORKSPACE/lib/kalam.dylib"
       - run: |
-          pyinstaller --name "GoUp Converter" --windowed --noconfirm \
+          pyinstaller --name "JustDashboards" --windowed --noconfirm \
             --add-data "goupconverter/skeleton.fit:goupconverter" --add-data "goupconverter/icon.png:goupconverter" \
             --add-data "goupconverter/dashboard.html:goupconverter" \
             --icon goupconverter/icon.png \
             --add-binary "lib/kalam.dylib:lib" --add-binary "lib/libusb.dylib:lib" \
             --osx-bundle-identifier io.github.g-justgoup.goupconverter run.py
-          # the version About GoUp Converter (the bundle's name) shows (PyInstaller leaves 0.0.0), then sign again
-          plist="dist/GoUp Converter.app/Contents/Info.plist"
+          # the version About JustDashboards (the bundle's name) shows (PyInstaller leaves 0.0.0), then sign again
+          plist="dist/JustDashboards.app/Contents/Info.plist"
           plutil -replace CFBundleShortVersionString -string "$VER" "$plist"
           plutil -replace CFBundleVersion -string "$VER" "$plist"
-          codesign --force --deep -s - "dist/GoUp Converter.app"
+          codesign --force --deep -s - "dist/JustDashboards.app"
           cp README.md THIRD_PARTY.md dist/
-          cd dist && ditto -c -k --keepParent "GoUp Converter.app" "JustDashboards-mac-${{ matrix.arch }}.zip"
+          cd dist && ditto -c -k --keepParent "JustDashboards.app" "JustDashboards-mac-${{ matrix.arch }}.zip"
       - uses: actions/upload-artifact@v5
         with:
           name: JustDashboards-mac-${{ matrix.arch }}
@@ -103,9 +104,9 @@ jobs:
       - name: Version for the file names
         shell: bash
         run: echo "VER=$(python -c 'import goupconverter; print(goupconverter.__version__)')" >> "$GITHUB_ENV"
-      - run: pyinstaller --name "GoUp Converter" --onefile --windowed --noconfirm --icon goupconverter/icon.png --add-data "goupconverter/skeleton.fit;goupconverter" --add-data "goupconverter/icon.png;goupconverter" --add-data "goupconverter/dashboard.html;goupconverter" run.py
+      - run: pyinstaller --name "JustDashboards" --onefile --windowed --noconfirm --icon goupconverter/icon.png --add-data "goupconverter/skeleton.fit;goupconverter" --add-data "goupconverter/icon.png;goupconverter" --add-data "goupconverter/dashboard.html;goupconverter" run.py
       - shell: pwsh
-        run: Compress-Archive -Path "dist/GoUp Converter.exe", README.md, THIRD_PARTY.md -DestinationPath dist/JustDashboards-windows.zip
+        run: Compress-Archive -Path "dist/JustDashboards.exe", README.md, THIRD_PARTY.md -DestinationPath dist/JustDashboards-windows.zip
       - uses: actions/upload-artifact@v5
         with:
           name: JustDashboards-windows

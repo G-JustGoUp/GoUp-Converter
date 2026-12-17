@@ -8,6 +8,12 @@ import os
 from pathlib import Path
 
 NOTES = {
+    "0.3.8": [
+        ("The app is now called JustDashboards on your computer too (it was still GoUp Converter).",
+         "Same name everywhere. This update replaces the old app; your sessions and settings stay."),
+        ("Updating over several versions at once shows what's new in each of them.",
+         "So nothing new is missed, like Sync2Stuff when coming from 0.3.4."),
+    ],
     "0.3.7": [
         ("A recovery code for your Sync2Stuff backup (Sync2Stuff › Show my recovery code).",
          "So a new computer, or a reinstall, gets your backup and your sessions back. Save it somewhere that isn't this computer."),
@@ -45,6 +51,12 @@ def pending(state, version):
         return None
     fresh = seen is None and not (state / "imported.json").exists()   # first start of a new install
     f.write_text(version)
-    if fresh or version not in NOTES:
+    if fresh:
         return None
-    return {"version": version, "items": [list(i) for i in NOTES[version]]}
+    # every version since the last one seen (0.3.4 kept no record: everything up to this version)
+    key = lambda v: tuple(int(x) for x in v.split(".") if x.isdigit())
+    new = sorted((v for v in NOTES if (seen is None or key(v) > key(seen)) and key(v) <= key(version)), key=key, reverse=True)
+    if not new:
+        return None
+    return {"version": version if len(new) == 1 else f"{new[-1]} to {new[0]}",
+            "items": [list(i) for v in new for i in NOTES[v]]}
