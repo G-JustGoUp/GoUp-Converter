@@ -15,6 +15,10 @@
 a{color:#FFAA55}a:hover{opacity:.85}
 /* on JustDoStuff.eu (web mode): only what works without the app and the watch */
 .web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
+html:not(.web) .web-only{display:none!important}
+#alist .act b.n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--text);color:var(--bg);font-size:12px;display:flex;align-items:center;justify-content:center;align-self:center}
+.ctab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.ctab th{text-align:left;font-weight:400;color:var(--muted);font-size:12px;padding:4px 8px}
+.ctab td{padding:8px;border-top:1px solid var(--line)}.ctab td:not(:first-child),.ctab th:not(:first-child){text-align:right}.ctab.l td,.ctab.l th{text-align:left!important}
 #sports{max-width:1440px;margin:-12px auto 0;padding:0 24px 12px;display:flex;gap:6px}#sports[hidden]{display:none!important}#sports button{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;padding:5px 14px;border-radius:8px;cursor:pointer}
 #sports button.on{background:var(--faint);color:var(--text);font-weight:600}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -715,6 +719,8 @@ function trendLine(t, unit = "") {
 function render() {
   const m = $("#main");
   drawList();
+  if (CMP && CMP.length === 2) return showCompare(CMP[0], CMP[1]);
+  if (CMP && CMP.length === 1) return showSession(CMP[0]);
   if (SEL) return showSession(SEL);
   if (D.has && D.sport === "all") return renderAll();
   for (const a of $("#nav").querySelectorAll("a")) a.style.display = "";
@@ -815,18 +821,27 @@ function drawList() {
   const el = $("#alist"), A = (D && D.activities) || [];
   const hh = document.querySelector("header").offsetHeight; document.documentElement.style.setProperty("--hh", hh + "px");
   if (!D || !D.has) { el.innerHTML = ""; return; }
-  el.innerHTML = `<h3>${WSPORT ? SPORTS[WSPORT] : "All activities"} · ${A.length}</h3>` + (A.map(x => `
-    <div class="act${x.id === SEL ? " sel" : ""}" onclick="openActivity('${x.sport}','${x.id}')"><i style="background:${SCOL[x.sport] || "var(--muted)"}"></i>
+  const head = CMP ? `<h3 style="display:flex;justify-content:space-between;gap:8px;color:var(--text)">${CMP.length < 2 ? `Pick ${CMP.length ? "a second session" : "two sessions"} to compare` : "Comparing two sessions"}
+      <a href="#" onclick="event.preventDefault();stopCompare()">Cancel</a></h3>`
+    : `<h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">${WSPORT ? SPORTS[WSPORT] : "All activities"} · ${A.length}
+      ${A.length > 1 ? `<button class="btn2 web-only" style="padding:3px 12px;font-size:12px" onclick="startCompare()">Compare</button>` : ""}</h3>`;
+  el.innerHTML = head + (A.map(x => `
+    <div class="act${x.id === SEL || (CMP && CMP.includes(x.id)) ? " sel" : ""}" onclick="openActivity('${x.sport}','${x.id}')"><i style="background:${SCOL[x.sport] || "var(--muted)"}"></i>
       <div style="flex:1;min-width:0"><div class="top">${esc(x.type)}<span>${fmtDate(x.date, {weekday:"short",day:"2-digit",month:"short",year:"numeric"})}</span></div>
       <div class="label">Total routes <b style="color:var(--text)">${x.routes}</b> · Max difficulty <b style="color:var(--text)">${esc(x.hardest)}</b></div>
-      ${HAS_PLACE(x) ? `<div class="label" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.place)}</div>` : ""}</div></div>`).join("")
+      ${HAS_PLACE(x) ? `<div class="label" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.place)}</div>` : ""}</div>
+      ${CMP && CMP.includes(x.id) ? `<b class="n">${CMP.indexOf(x.id) + 1}</b>` : ""}</div>`).join("")
     || `<p class="sub">No activities in this time range.</p>`);
 }
 const HAS_PLACE = x => !!x.place;
 /* an activity in the list: that one session's own summary in the main area (clicked again: back) */
 let SEL = null;
-function openActivity(sport, id) { SEL = SEL === id ? null : id; render(); window.scrollTo(0, 0); }
-function closeSession() { SEL = null; render(); window.scrollTo(0, 0); }
+function openActivity(sport, id) {
+  if (CMP) { const i = CMP.indexOf(id); i >= 0 ? CMP.splice(i, 1) : CMP.length < 2 ? CMP.push(id) : (CMP = [CMP[0], id]); }
+  else SEL = SEL === id ? null : id;
+  render(); window.scrollTo(0, 0);
+}
+function closeSession() { SEL = null; CMP = null; render(); window.scrollTo(0, 0); }
 async function showSession(id) {
   const x = await api().session(id), m = $("#main");
   for (const a of $("#nav").querySelectorAll("a")) a.style.display = "none";
@@ -836,6 +851,8 @@ async function showSession(id) {
   const word = rope ? "climbs" : "tries";
   let h = `<section><div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
     <button class="btn2" onclick="closeSession()">← Back</button>
+    ${CMP ? `<span class="label web-only" style="order:9;margin-left:auto">Pick a session in the list to compare with this one</span>`
+          : `<button class="btn2 web-only" style="order:9;margin-left:auto" onclick="startCompare('${x.id}')">Compare with another session</button>`}
     ${x.sent === false && !WEB ? `<button class="btn" style="order:9;margin-left:auto" onclick="sendToWatch('${x.id}')">Send to watch</button>` : ""}
     <div style="width:4px;align-self:stretch;border-radius:2px;background:${col}"></div>
     <div><div style="font-size:22px;font-weight:600">${esc(x.type)}</div>
@@ -862,6 +879,107 @@ async function showSession(id) {
       <td><span style="color:${r.result === "Flashed" ? "var(--flash)" : r.result === "Sent" ? "var(--send)" : "var(--muted)"};font-weight:600">${r.result}</span></td>
       <td>${r.tries}</td><td>${fmtMS(r.climb_s)}</td>${rope ? `<td>${esc(r.style)}</td><td>${r.height.toFixed(1)} m</td><td>${r.falls}</td><td>${r.takes}</td>` : ""}</tr>`).join("")}</table></div></section>`;
   m.innerHTML = h;
+}
+/* ---- web only (JustDoStuff.eu): two of your own sessions side by side; the older one first, and
+   the change from it to the newer one (green: better, red: worse; no colour where neither is better) ---- */
+let CMP = null;                     /* null: off; the ids picked so far (up to two) */
+function startCompare(id) { CMP = id ? [id] : (SEL ? [SEL] : []); SEL = null; render(); window.scrollTo(0, 0); }
+function stopCompare() { const one = CMP && CMP.length ? CMP[0] : null; CMP = null; SEL = one; render(); }
+const gradeCmp = (a, b) => String(a).localeCompare(String(b), undefined, {numeric: true, sensitivity: "base"});
+async function showCompare(id1, id2) {
+  let [a, b] = await Promise.all([api().session(id1), api().session(id2)]);
+  if (!a || !b) { CMP = null; return render(); }
+  if ((a.date + a.time) > (b.date + b.time)) [a, b] = [b, a];       /* older first */
+  const m = $("#main"), X = [a, b], col = x => SCOL[x.sport] || css("--level");
+  for (const l of $("#nav").querySelectorAll("a")) l.style.display = "none";
+  const rope = X.some(x => x.sport === "climb"), allRope = X.every(x => x.sport === "climb");
+  const what = allRope ? "Routes" : rope ? "Routes / boulders" : "Boulders", tries = allRope ? "Climbs" : rope ? "Tries / climbs" : "Tries";
+  const day = x => fmtDate(x.date, {weekday: "short", day: "2-digit", month: "short", year: "numeric"});
+  const sign = (d, f) => d > 0 ? "+" + f(d) : d < 0 ? "−" + f(-d) : "same";
+  /* one row: label, how to read a value, how to show the change, higher better (true/false) or neither (null) */
+  const rows = [
+    [what, x => x.routes, null],
+    ["Sent", x => x.sent, true],
+    ["Send rate", x => x.routes ? x.rate : null, true, v => v + "%", d => d + " pts"],
+    ["Flashed", x => x.flashes, true],
+    ["Hardest send", x => x.hardest, "grade"],
+    ["Hardest flash", x => x.flash_grade, "grade"],
+    [tries, x => x.tries, null],
+    ["Tries per send", x => x.sent ? x.tries / x.sent : null, false, v => v.toFixed(1), d => d.toFixed(1)],
+    ["Time on the wall", x => x.wall, null, fmtHM, fmtHM],
+    ["Session length", x => x.minutes, null, fmtHM, fmtHM],
+    ...(rope ? [["Metres climbed", x => x.sport === "climb" ? x.metres : null, true, v => v + " m", d => d + " m"],
+                ["Falls", x => x.sport === "climb" ? x.falls : null, false],
+                ["Takes", x => x.sport === "climb" ? x.takes : null, false]] : []),
+    ["Average heart rate", x => x.hr && x.hr.avg, null, v => v + " bpm", d => d + " bpm"],
+    ["Max heart rate", x => x.hr && x.hr.max, null, v => v + " bpm", d => d + " bpm"],
+    ["Heart rate drop in 60 s", x => x.hr && x.hr.recovery, true, v => v + " bpm", d => d + " bpm"],
+    ["Calories", x => x.kcal, null, v => v + " kcal", d => d + " kcal"],
+    ["Body Battery used", x => x.hr && x.hr.bb && x.hr.bb[0] != null && x.hr.bb[1] != null ? x.hr.bb[0] - x.hr.bb[1] : null, null],
+  ];
+  const ok = v => v != null && v !== "" && v !== "–";
+  let tab = "";
+  for (const [label, get, better, show = v => String(v), diff = d => String(Math.round(d * 10) / 10)] of rows) {
+    const [v1, v2] = X.map(get);
+    if (!ok(v1) && !ok(v2)) continue;
+    let ch = "", cls = "same";
+    if (ok(v1) && ok(v2)) {
+      if (better === "grade") {
+        const c = v1.includes("·") || v2.includes("·") ? null : gradeCmp(v2, v1);
+        ch = c == null ? "" : c > 0 ? "harder" : c < 0 ? "easier" : "same"; cls = c > 0 ? "up" : c < 0 ? "down" : "same";
+      } else {
+        const d = v2 - v1; ch = Math.abs(d) < 1e-9 ? "same" : sign(d, diff);
+        cls = !d || better == null ? "same" : (d > 0) === better ? "up" : "down";
+      }
+    }
+    const cell = v => ok(v) ? esc(typeof v === "string" ? v : show(v)) : "–";
+    tab += `<tr><td>${label}</td><td>${cell(v1)}</td><td>${cell(v2)}</td><td class="${cls}" style="font-weight:600">${ch}</td></tr>`;
+  }
+  const head = x => `<div class="card" style="display:flex;gap:12px;align-items:center"><div style="width:4px;align-self:stretch;border-radius:2px;background:${col(x)}"></div>
+    <div><div style="font-size:18px;font-weight:600">${esc(x.type)}</div><div class="label">${day(x)} · ${esc(x.time)}${x.place ? " · " + esc(x.place) : ""}</div></div></div>`;
+  const pair = (f, txt, sub, title) => `<div class="card ring"><div style="display:flex;gap:18px;justify-content:center">${X.map((x, i) =>
+      `<div class="ring">${ringSvg(f(x), txt(x), col(x), 96)}<span class="label">${["Older", "Newer"][i]}</span></div>`).join("")}</div><b>${title}</b><span class="label">${sub}</span></div>`;
+  let h = `<section><div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+    <button class="btn2" onclick="closeSession()">← Back</button><button class="btn2" onclick="CMP=[];render()">Pick other sessions</button></div>
+    <div class="grid g2">${head(a)}${head(b)}</div>
+    <div class="grid g3" style="margin-top:14px">
+    ${pair(x => x.routes ? x.sent / x.routes : 0, x => x.rate + "%", X.map(x => `${x.sent} of ${x.routes}`).join(" · "), "Send rate")}
+    ${pair(x => x.routes ? x.flashes / x.routes : 0, x => String(x.flashes), X.map(x => esc(x.flash_grade)).join(" · "), "Flashed")}
+    ${pair(x => x.minutes ? x.wall / x.minutes : 0, x => fmtHM(x.wall), X.map(x => "of " + fmtHM(x.minutes)).join(" · "), "Time on the wall")}</div>
+    <div class="card" style="margin-top:14px"><table class="ctab"><tr><th></th><th>${day(a)}</th><th>${day(b)}</th><th>Change</th></tr>${tab}</table></div>`;
+  h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Grades: the older session's bar above the newer one's</div>
+    <div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${compareGrades(X)}</div>`;
+  for (const x of X) if (x.hr10 && x.hr10.length) h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Heart rate · ${day(x)}</div>
+    <div class="legend"><span><i style="background:${col(x)}"></i>On the wall</span><span><i style="background:var(--z5);height:2px;width:14px"></i>Heart rate</span></div>${sessionHr(x, col(x))}</div>`;
+  h += `<div class="grid g2" style="margin-top:14px">${X.map(x => `<div class="card"><div class="label" style="margin-bottom:6px">${x.sport === "climb" ? "Routes" : "Boulders"} · ${day(x)}</div>
+    <table class="ctab l"><tr><th>#</th><th>Grade</th><th>Result</th><th>${x.sport === "climb" ? "Climbs" : "Tries"}</th><th>Time</th></tr>
+    ${x.list.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.grade)}</b></td>
+      <td style="color:${r.result === "Flashed" ? "var(--flash)" : r.result === "Sent" ? "var(--send)" : "var(--muted)"};font-weight:600">${r.result}</td>
+      <td>${r.tries}</td><td>${fmtMS(r.climb_s)}</td></tr>`).join("")}</table></div>`).join("")}</div></section>`;
+  m.innerHTML = h;
+}
+/* both sessions' routes by grade, hardest on top: per grade the older session's bar, then the newer one's */
+function compareGrades(X) {
+  const grades = [...new Set(X.flatMap(x => x.list.map(r => r.grade)))].sort(gradeCmp).reverse();
+  if (!grades.length) return `<p class="sub">No routes in these sessions.</p>`;
+  const count = (x, g) => { const c = {Flashed: 0, Sent: 0, Tried: 0}; for (const r of x.list) if (r.grade === g) c[r.result]++; return c; };
+  const widest = Math.max(1, ...grades.flatMap(g => X.map(x => x.list.filter(r => r.grade === g).length)));
+  const w = 600, bh = 11, rh = 2 * bh + 12, room = w - 60 - 60, ht = grades.length * rh + 4;
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" style="max-width:${w}px">`;
+  grades.forEach((g, i) => {
+    const y0 = 4 + i * rh;
+    h += `<text x="50" y="${y0 + bh + 4}" text-anchor="end" font-size="12" font-weight="600" fill="${css("--text")}">${esc(g)}</text>`;
+    X.forEach((x, j) => {
+      const c = count(x, g), y = y0 + j * (bh + 2); let px = 60;
+      h += `<rect x="60" y="${y}" width="${room}" height="${bh}" rx="2" fill="${css("--faint")}" opacity=".5"/>`;
+      for (const [k, v] of [["Flashed", "--flash"], ["Sent", "--send"], ["Tried", "--tried"]]) {
+        const ww = room * c[k] / widest; if (ww > 0) h += `<rect x="${px}" y="${y}" width="${ww}" height="${bh}" rx="2" fill="${css(v)}" data-tip="${esc(fmtDate(x.date, {day: "2-digit", month: "short", year: "numeric"}))}: ${c[k]} ${k.toLowerCase()}"/>`; px += ww;
+      }
+      const tot = c.Flashed + c.Sent + c.Tried;
+      if (tot) h += `<text x="${px + 6}" y="${y + bh - 1}" font-size="10" fill="${css("--muted")}">${c.Flashed + c.Sent}/${tot}</text>`;
+    });
+  });
+  return h + "</svg>";
 }
 async function sendToWatch(id) {
   const r = await api().send_to_watch(id); if (r) return info(r);
