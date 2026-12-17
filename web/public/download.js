@@ -1,4 +1,4 @@
-// Picks the download for this computer from the latest GitHub release; the other systems stay listed below.
+// Picks the download for this computer (always the latest release); the other systems stay listed below.
 (function () {
   var ua = navigator.userAgent, plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
   var mobile = /iPhone|iPad|Android/i.test(ua) || (/Mac/.test(plat) && navigator.maxTouchPoints > 1);
@@ -25,18 +25,12 @@
     }
     if (version) document.getElementById("dl-version").textContent = "Version " + version.replace(/^v/, "");
   }
+  // Links always use GitHub's latest-release form (no version in them); GitHub's API only tells the version shown.
+  var urls = {};
+  Object.keys(names).forEach(function (k) { urls[k] = LATEST + "JustDashboards-" + k + ".zip"; });
+  show(urls);
   fetch("https://api.github.com/repos/G-JustGoUp/GoUp-Converter/releases/latest")
     .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-    .then(function (rel) {
-      var urls = {};
-      (rel.assets || []).forEach(function (a) {
-        Object.keys(names).forEach(function (k) { if (a.name.endsWith("-" + k + ".zip")) urls[k] = a.browser_download_url; });
-      });
-      show(urls, rel.tag_name);
-    })
-    .catch(function () {                       // GitHub's API unreachable: the fixed latest-release links
-      var urls = {};
-      Object.keys(names).forEach(function (k) { urls[k] = LATEST + "JustDashboards-" + k + ".zip"; });
-      show(urls);
-    });
+    .then(function (rel) { show(urls, rel.tag_name); })
+    .catch(function () {});
 })();
