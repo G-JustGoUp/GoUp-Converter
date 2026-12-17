@@ -19,7 +19,7 @@ html:not(.web) .web-only{display:none!important}
 #alist .act b.n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--text);color:var(--bg);font-size:12px;display:flex;align-items:center;justify-content:center;align-self:center}
 .ctab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.ctab th{text-align:left;font-weight:400;color:var(--muted);font-size:12px;padding:4px 8px}
 .pcard[onclick]{cursor:pointer}.pcard[onclick]:hover{border-color:var(--muted)}
-.ctab td{padding:8px;border-top:1px solid var(--line)}.ctab td:not(:first-child),.ctab th:not(:first-child){text-align:right}.ctab.l td,.ctab.l th{text-align:left!important}
+.ctab td{padding:8px;border-top:1px solid var(--line)}.ctab td:not(:first-child),.ctab th:not(:first-child){text-align:right}.ctab.l td,.ctab.l th{text-align:left!important}.ctab.nw td,.ctab.nw th{white-space:nowrap}
 #sports{max-width:1440px;margin:-12px auto 0;padding:0 24px 12px;display:flex;gap:6px}#sports[hidden]{display:none!important}#sports button{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;padding:5px 14px;border-radius:8px;cursor:pointer}
 #sports button.on{background:var(--faint);color:var(--text);font-weight:600}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -1263,22 +1263,27 @@ async function showProject(id) {
       <div class="legend"><span><i style="background:var(--tried)"></i>Try</span><span><i style="background:var(--send)"></i>Send</span></div>${projectTries(T)}</div>`;
   if (T.some(t => t.hr.length)) h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Heart rate in each try, from 10 s before leaving the ground to 60 s after; the shaded band is the time on the wall of the longest try</div>
       <div class="legend"><span><i style="background:var(--tried)"></i>Try</span><span><i style="background:var(--send)"></i>Send</span></div>${projectHr(T)}</div>`;
-  for (const d of p.days) {
-    const chips = [
-      d.bb[0] != null || d.bb[1] != null ? ["Body Battery", `${d.bb[0] ?? "–"} → ${d.bb[1] ?? "–"}`] : null,
-      d.stress[0] != null || d.stress[1] != null ? ["Stress", `${d.stress[0] ?? "–"} → ${d.stress[1] ?? "–"}`] : null,
-      d.skin != null ? ["Skin temperature", d.skin.toFixed(1) + " °C"] : null,
-      d.air != null ? ["Air", d.air.toFixed(1) + " °C" + (d.humidity != null ? ` · ${d.humidity}% humidity` : "")] : null,
-    ].filter(Boolean);
-    const hasHr = d.tries.some(t => t.hr_avg != null);
-    h += `<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
-      <b>${day(d.date)} · ${esc(d.time)}</b><a href="#" onclick="event.preventDefault();openActivity('','${d.session}')">Open session</a></div>
-      ${chips.length ? `<div class="grid g4" style="margin:10px 0 4px">${chips.map(([k, v]) => stat(k, v)).join("")}</div>` : ""}
-      <table class="ctab l" style="margin-top:8px"><tr><th>#</th><th>Result</th><th>Grade</th><th>Climb time</th>${hasHr ? "<th>Average heart rate</th><th>Max</th><th>Drop in 60 s</th>" : ""}<th>Landing</th></tr>
-      ${d.tries.map((t, i) => `<tr><td>${i + 1}</td><td style="color:${RCOL(t.result)};font-weight:600">${t.result === "Sent" ? "Send" : "Try"}</td><td>${esc(t.grade)}</td><td>${fmtMS(t.climb_s)}</td>
-        ${hasHr ? `<td>${t.hr_avg ?? "–"}${t.hr_avg ? " bpm" : ""}</td><td>${t.hr_max ?? "–"}${t.hr_max ? " bpm" : ""}</td><td>${t.hrr ?? "–"}${t.hrr != null ? " bpm" : ""}</td>` : ""}
-        <td>${t.landing_g != null ? t.landing_g.toFixed(1) + " g" : "–"}</td></tr>`).join("")}</table></div>`;
-  }
+  /* every try of the project in one table, numbered as in the chart above; each session's conditions on its first try */
+  const hasHr = T.some(t => t.hr_avg != null), pair = v => v[0] != null || v[1] != null ? `${v[0] ?? "–"} → ${v[1] ?? "–"}` : "–";
+  const cond = {bb: p.days.some(d => d.bb[0] != null || d.bb[1] != null), stress: p.days.some(d => d.stress[0] != null || d.stress[1] != null),
+                skin: p.days.some(d => d.skin != null), air: p.days.some(d => d.air != null)};
+  let n = 0;
+  h += `<div class="card" style="margin-top:14px;overflow-x:auto"><div class="label" style="margin-bottom:6px">All tries on this project</div>
+    <table class="ctab l nw"><tr><th>#</th><th>Day</th><th>Result</th><th>Grade</th><th>Climb time</th>${hasHr ? "<th>Average heart rate</th><th>Max</th><th>Drop in 60 s</th>" : ""}<th>Landing</th>
+      ${cond.bb ? "<th>Body Battery</th>" : ""}${cond.stress ? "<th>Stress</th>" : ""}${cond.skin ? "<th>Skin temp.</th>" : ""}${cond.air ? "<th>Air</th>" : ""}</tr>`;
+  for (const d of p.days) d.tries.forEach((t, i) => {
+    n++;
+    const first = i === 0, rs = `rowspan="${d.tries.length}" style="vertical-align:top"`;
+    h += `<tr${first && n > 1 ? ' style="border-top:2px solid var(--line)"' : ""}><td>${n}</td>
+      ${first ? `<td ${rs}><a href="#" onclick="event.preventDefault();openActivity('','${d.session}')" title="Open this session">${fmtDate(d.date, {day: "2-digit", month: "short", year: "numeric"})}</a><div class="label">${esc(d.time)}</div></td>` : ""}
+      <td style="color:${RCOL(t.result)};font-weight:600">${t.result === "Sent" ? "Send" : "Try"}</td><td>${esc(t.grade)}</td><td>${fmtMS(t.climb_s)}</td>
+      ${hasHr ? `<td>${t.hr_avg != null ? t.hr_avg + " bpm" : "–"}</td><td>${t.hr_max != null ? t.hr_max + " bpm" : "–"}</td><td>${t.hrr != null ? t.hrr + " bpm" : "–"}</td>` : ""}
+      <td>${t.landing_g != null ? t.landing_g.toFixed(1) + " g" : "–"}</td>
+      ${first ? (cond.bb ? `<td ${rs}>${pair(d.bb)}</td>` : "") + (cond.stress ? `<td ${rs}>${pair(d.stress)}</td>` : "")
+        + (cond.skin ? `<td ${rs}>${d.skin != null ? d.skin.toFixed(1) + " °C" : "–"}</td>` : "")
+        + (cond.air ? `<td ${rs}>${d.air != null ? d.air.toFixed(1) + " °C" + (d.humidity != null ? `<div class="label">${d.humidity}% humidity</div>` : "") : "–"}</td>` : "") : ""}</tr>`;
+  });
+  h += `</table><p class="sub" style="margin:10px 0 0">Body Battery and stress: at the start and end of that session. Skin and air temperature: that session's reading.</p></div>`;
   m.innerHTML = h + "</section>";
 }
 /* the project's tries in order: a bar per try, its climb time, coloured by result; a gap between sessions */
