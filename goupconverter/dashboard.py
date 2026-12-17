@@ -23,7 +23,7 @@ def grade_names(line, circuits):
     return list(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else circuits)
 
 
-SETTINGS_DEFAULT = {"auto_import": False}     # Settings page switches, in the data folder (app-settings.json)
+SETTINGS_DEFAULT = {"auto_import": False, "build_fit": True}     # Settings page switches, in the data folder (app-settings.json)
 
 
 def app_settings():
@@ -158,7 +158,30 @@ class Api:
         """One session's own summary (an activity picked in the list), or None."""
         all_s = progress.load(sport="all")
         s = next((x for x in all_s if x["id"] == sid), None)
-        return progress.session_detail(s, progress.max_hr(all_s)) if s else None
+        if not s:
+            return None
+        d = progress.session_detail(s, progress.max_hr(all_s))
+        try:
+            d["fit"] = json.loads((core.data_dir() / "sessions" / f"{sid}.json").read_text()).get("fit", True)
+        except (OSError, ValueError):
+            d["fit"] = True
+        return d
+
+    def send_to_garmin(self, sid):
+        """Send to Garmin Connect: one session's activity file built and copied to the watch."""
+        if self._attached is False:
+            return "No watch connected: connect it by USB first."
+
+        def work(log):
+            watch = None
+            try:
+                log("Connecting to the watch...")
+                watch = core.open_watch(log=log, stop=lambda: self._stop)
+                core.send_to_garmin(watch, sid, log)
+            finally:
+                if watch:
+                    watch.close()
+        return "" if self._run("import", work) else "The watch is busy: wait for the current job to finish."
 
     def sports(self):
         """The sports with imported sessions (JustGoUp "boulder", JustGoHigher "climb"): a tab each."""
@@ -174,7 +197,7 @@ class Api:
             try:
                 log("Connecting to the watch...")
                 watch = core.open_watch(log=log, stop=lambda: self._stop)
-                core.run(watch, log=log)
+                core.run(watch, log=log, fit=app_settings()["build_fit"])
             finally:
                 if watch:
                     watch.close()

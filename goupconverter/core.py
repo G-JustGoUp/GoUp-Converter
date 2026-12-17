@@ -160,8 +160,10 @@ def imported_ids(state=None):
     return set(json.loads(f.read_text())) if f.exists() else set()
 
 
-def run(watch, log=print, dry_run=False, out_dir=None):
-    """Returns the number of activities added to the watch."""
+def run(watch, log=print, dry_run=False, out_dir=None, fit=True):
+    """Returns the number of activities added to the watch. fit False (Settings › Build activity files
+    for Garmin Connect off): the sessions only come into Dashboards; no activity file is built or copied,
+    and Send to Garmin Connect does it for one session later."""
     state = data_dir()
     out_dir = Path(out_dir) if out_dir else state / "activities"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -177,14 +179,14 @@ def run(watch, log=print, dry_run=False, out_dir=None):
     apps = read_apps(watch, log)
     added = 0
     for sport, set_name, settings in apps:
-        added += run_app(watch, sport, set_name, settings, model, done, state, out_dir, log, dry_run, t0)
+        added += run_app(watch, sport, set_name, settings, model, done, state, out_dir, log, dry_run, t0, fit)
         t0 = time.time()
     if added:
         log("Done. Unplug the watch and sync it: the new activities go to Garmin Connect.")
     return added
 
 
-def run_app(watch, sport, set_name, settings, model, done, state, out_dir, log, dry_run, t0):
+def run_app(watch, sport, set_name, settings, model, done, state, out_dir, log, dry_run, t0, fit=True):
     """Imports one app's new sessions (sport "boulder": JustGoUp, "climb": JustGoHigher)."""
     imported_file = state / "imported.json"
     app = APPS[sport]
@@ -198,6 +200,14 @@ def run_app(watch, sport, set_name, settings, model, done, state, out_dir, log, 
         on_watch = {n for n, _ in watch.list(ACTIVITY)}
         for i, s in enumerate(new, 1):
             name = sessions.local_name(s)
+            if not fit:                        # into Dashboards only: no activity file for Garmin Connect
+                if dry_run:
+                    continue
+                done.add(s["id"])
+                imported_file.write_text(json.dumps(sorted(done)))
+                keep_session(state, s, model, settings, sport, fit=False)
+                log(f"{name[:16].replace('-', ' ', 2)}: in Dashboards, no activity file (Send to Garmin Connect makes one).")
+                continue
             log(f"{app} session {i} of {len(new)}: building the activity...")
             try:
                 data, rows = convert(s, ident)
@@ -240,16 +250,47 @@ def run_app(watch, sport, set_name, settings, model, done, state, out_dir, log, 
                 continue
             done.add(s["id"])
             imported_file.write_text(json.dumps(sorted(done)))
-            keep = state / "sessions"          # for "Help make it better" (only if the user chooses)
-            keep.mkdir(exist_ok=True)
-            (keep / f"{s['id']}.json").write_text(json.dumps({"line": s["line"], "family": share.family(model),
-                                                              "circuits": circuits_of(settings), "sport": sport}))
+            keep_session(state, s, model, settings, sport, fit=True)
 
     if not dry_run:
         n = clear_imported(watch, set_name, settings, done, state, log, sport)
         if n:
             log(f"Removed {n} imported {app} session(s) from the watch.")
     return added
+
+
+def keep_session(state, s, model, settings, sport, fit):
+    """The imported session, kept for the dashboards (and Help make it better, only if the user chooses).
+    fit: its activity file was built and copied to the watch (False: Send to Garmin Connect can do it)."""
+    keep = state / "sessions"
+    keep.mkdir(exist_ok=True)
+    (keep / f"{s['id']}.json").write_text(json.dumps({"line": s["line"], "family": share.family(model),
+                                                      "circuits": circuits_of(settings), "sport": sport, "fit": fit}))
+
+
+def send_to_garmin(watch, sid, log=lambda *_: None):
+    """One imported session without an activity file: build it and copy it to the watch, which sends it
+    to Garmin Connect at its next sync. Returns the file name; RuntimeError if the copy isn't confirmed."""
+    state = data_dir()
+    f = state / "sessions" / f"{sid}.json"
+    rec = json.loads(f.read_text())
+    s = sessions.parse_line(rec["line"], rec.get("circuits"))
+    name = sessions.local_name(s)
+    log("Building the activity file...")
+    data, _ = convert(s, identity(watch, log))
+    out = state / "activities"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / name).write_bytes(data)
+    (out / name).with_suffix(".txt").write_text(sessions.timeline(s))
+    if not any(n == name for n, _ in watch.list(ACTIVITY)):
+        log(f"Copying {name} ({len(data) // 1024} KB) to the watch...")
+        watch.write(ACTIVITY, name, data)
+    if not on_watch_ok(watch, name, data):
+        raise RuntimeError(f"{name} is not confirmed on the watch; try again.")
+    rec["fit"] = True
+    f.write_text(json.dumps(rec))
+    log(f"Done. {name} is on the watch: sync it, and it goes to Garmin Connect.")
+    return name
 
 
 def convert(s, ident=None):
