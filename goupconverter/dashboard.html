@@ -13,7 +13,7 @@
 --muted:#9a9a9a;--faint:#2c2c2c;--tried:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
 *{box-sizing:border-box}
 /* on JustDoStuff.eu (web mode): only what works without the app and the watch */
-.web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
+.web #importBtn,.web #shareBtn,.web #watch,.web .app-only{display:none!important}
 #sports{max-width:1440px;margin:-12px auto 0;padding:0 24px 12px;display:flex;gap:6px}#sports[hidden]{display:none!important}#sports button{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;padding:5px 14px;border-radius:8px;cursor:pointer}
 #sports button.on{background:var(--faint);color:var(--text);font-weight:600}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
@@ -106,8 +106,7 @@ svg text{font-family:inherit}
   <span id="back" class="label" style="display:none;cursor:pointer;font-size:14px;white-space:nowrap" onclick="leaveView()">← Dashboard</span>
   <h1 id="title">Dashboard</h1>
   <span id="watch" class="pill"></span>
-  <span id="syncChip" class="pill" role="button" tabindex="0" onclick="openSync()" style="cursor:pointer;display:none"
-    title="Sync2Stuff: back up your sessions to JustDoStuff.eu. Click to turn it on or off and choose what is included."></span><span style="flex:1"></span>
+  <span style="flex:1"></span>
   <div id="slider" class="slider" tabindex="0" title="Time range"></div>
   <button id="importBtn" class="btn" onclick="importWatch()" aria-label="Import from watch" style="padding:8px 14px;display:flex;align-items:center">
    <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -119,7 +118,7 @@ svg text{font-family:inherit}
    <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M6 7H3.5A1.5 1.5 0 0 0 2 8.5v9A1.5 1.5 0 0 0 3.5 19h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 14.5 7H12"/>
     <path d="M9 12.5V1.5M5.5 5 9 1.5 12.5 5"/></svg></button>
-  <button class="btn2" onclick="toggleMenu(event)" aria-label="More" style="padding:8px 14px">•••</button>
+  <button class="btn2" onclick="WEB ? toggleMenu(event) : openSettings()" aria-label="Settings" title="Settings" style="padding:8px 14px">•••</button>
  </div>
  <div id="sports" hidden></div>
  <div id="menu" class="menu">
@@ -139,7 +138,8 @@ svg text{font-family:inherit}
 <main id="edit" style="display:none"></main>
 <div id="tip"></div>
 <main id="share" style="display:none"></main>
-<main id="sync" style="display:none"></main>
+<main id="settings" style="display:none;padding-bottom:0"></main>
+<main id="sync" style="display:none;padding-top:0"></main>
 <div id="modal" class="modal"><div class="card"><div id="mtext" style="margin-bottom:16px;white-space:pre-wrap"></div><div id="mbtns" style="display:flex;gap:8px;justify-content:flex-end"></div></div></div>
 <div id="layout"><aside id="alist"></aside><main id="main"><p class="sub">Loading…</p></main></div>
 <script>
@@ -241,7 +241,7 @@ function closeMenu() { $("#menu").style.display = "none"; const g = $("#gmenu");
 document.addEventListener("click", closeMenu);
 /* also on a press anywhere else, e.g. the time-range slider, which redraws itself so no click follows */
 document.addEventListener("pointerdown", e => {
-  if (!e.target.closest || !e.target.closest("#menu, #gmenu, [aria-label=More]")) closeMenu();
+  if (!e.target.closest || !e.target.closest("#menu, #gmenu, [aria-label=Settings]")) closeMenu();
 }, true);
 
 async function tick() {
@@ -259,12 +259,7 @@ async function tick() {
   drawJob();
   if (view === "dash" && ST.stamp !== stamp) load();
   if (view === "edit") tickEdit();
-  const sc = $("#syncChip"), sy = ST.sync || {};
-  sc.style.display = view === "dash" ? "inline-flex" : "none";
-  sc.textContent = !sy.on ? "☁ Sync2Stuff\noff" : sy.running ? "☁ Sync2Stuff\nbacking up…" : sy.error ? "☁ Sync2Stuff\nbackup failed" : "☁ Sync2Stuff\non";
-  sc.style.background = sy.on && !sy.error ? "var(--good-bg)" : "var(--faint)";
-  sc.style.color = sy.error ? "var(--bad)" : sy.on ? "var(--good)" : "var(--muted)";
-  if (view === "sync" && SY && ST.sync && SY.running !== ST.sync.running) refreshSync();
+  if (view === "settings" && SY && ST.sync && SY.running !== ST.sync.running) refreshSync();
 }
 window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(tick, 1000); showWhatsNew(); });
 
@@ -282,15 +277,15 @@ function setView(v) {
   $("#main").style.display = "block";
   $("#edit").style.display = v === "edit" ? "block" : "none";
   $("#share").style.display = v === "share" ? "block" : "none";
-  $("#sync").style.display = v === "sync" ? "block" : "none";
-  $("#syncChip").style.display = v === "dash" ? "inline-flex" : "none";
+  $("#sync").style.display = v === "settings" ? "block" : "none";
+  $("#settings").style.display = v === "settings" ? "block" : "none";
   $("#nav").style.display = v === "dash" ? "flex" : "none";
   $("#sports").style.display = v === "dash" ? "" : "none";
   $("#layout").style.display = v === "dash" ? "" : "none";
   $("#slider").style.visibility = v === "dash" ? "visible" : "hidden";
   $("#shareBtn").style.display = v === "dash" ? "flex" : "none";
   $("#back").style.display = v === "dash" ? "none" : "inline";
-  $("#title").textContent = {dash: "Dashboard", edit: "Edit sessions", share: "Help make it better", sync: "Sync2Stuff"}[v];
+  $("#title").textContent = {dash: "Dashboard", edit: "Edit sessions", share: "Help make it better", settings: "Settings"}[v];
   window.scrollTo(0, 0);
 }
 
@@ -367,9 +362,30 @@ async function sendShare() {
 
 /* ---- Sync2Stuff: the backup to JustDoStuff.eu, with a switch per kind of optional data ---- */
 let SY = null;
-async function openSync() {
-  closeMenu(); SY = await api().sync_info(); setView("sync"); drawSync();
+async function openSync() { openSettings(); }
+/* ---- Settings (•••): everything the app can do besides the dashboards, Sync2Stuff included ---- */
+async function openSettings() {
+  closeMenu();
+  const [st, sy] = await Promise.all([api().settings(), api().sync_info()]);
+  SY = sy; setView("settings");
+  const sw = (id, on, onchange) => `<label class="sw"><input type="checkbox" id="${id}" ${on ? "checked" : ""} onchange="${onchange}"><span></span></label>`;
+  const row = (title, text, right) => `<div class="row" style="align-items:center;gap:16px"><span style="flex:1"><b>${title}</b><br><span class="label">${text}</span></span>${right}</div>`;
+  const btn = (label, fn, primary) => `<button class="${primary ? "btn" : "btn2"}" onclick="${fn}">${label}</button>`;
+  $("#settings").innerHTML = `<div class="card"><h2 style="margin-top:0">Watch</h2>
+    ${row("Import automatically when the watch is connected", "Connecting the watch by USB imports its new sessions straight away: activity files built and copied back to the watch, imported sessions removed from it. Off: only the import button does this.", sw("stAuto", st.auto_import, "setSetting('auto_import', this)"))}
+    ${row("Edit sessions", "Correct sessions still on the watch before they're imported: grades, results, boulders.", btn("Open", "openEdit()"))}</div>
+    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Your data</h2>
+    ${row("Activities folder", "A copy of every activity file built, on this computer.", btn("Show", "call('show_activities')"))}
+    ${row("Export to CSV/JSON", "Sessions not exported yet, for spreadsheets.", btn("Export", "doExport()"))}
+    ${row("My dashboards on the web", "Your dashboards on JustDoStuff.eu, from the Sync2Stuff backup below.", btn("Open", "openWebDashboards()"))}</div>
+    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Ideas and help</h2>
+    ${row("Send an idea", "Opens the idea form on JustDoStuff.eu.", btn("Open the form", "call('send_idea')"))}
+    ${row("Help make it better", "Share anonymised session data to improve JustGoUp's landing detection.", btn("Open", "openShare()"))}
+    ${row("Version " + esc(ST.version || ""), ST.update ? `Version ${esc(ST.update)} is available.` : "You have the newest version.", ST.update ? btn("Update", "doUpdate()", true) : "")}</div>
+    <h2 style="margin:24px 0 10px">Sync2Stuff</h2>`;
+  drawSync();
 }
+async function setSetting(key, el) { const r = await api().set_setting(key, el.checked); if (r) { el.checked = !el.checked; info(r); } }
 function syncStatus() {
   if (!SY.on) return SY.account ? "Off. Your backup stays on JustDoStuff.eu until you delete it, or 12 months after the last sync." : "Off. Nothing is uploaded.";
   if (SY.running) return "Backing up…";
@@ -423,7 +439,7 @@ async function syncRecover() {
   syncShowCode();
 }
 const syncShare = () => Object.fromEntries(SY.toggles.map(t => [t.key, $("#sy_" + t.key).checked]));
-async function refreshSync() { if (view !== "sync") return; SY = await api().sync_info(); drawSync(); }
+async function refreshSync() { if (view !== "settings") return; SY = await api().sync_info(); drawSync(); }
 async function syncMain(el) {
   if (!el.checked && !await modal("Turn Sync2Stuff off?\n\nNew and corrected sessions are no longer backed up. What is already on JustDoStuff.eu stays until you delete it (or 12 months after the last backup), and everything stays on your computer.", [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
   el.disabled = true;

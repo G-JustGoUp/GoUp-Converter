@@ -23,6 +23,21 @@ def grade_names(line, circuits):
     return list(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else circuits)
 
 
+SETTINGS_DEFAULT = {"auto_import": False}     # Settings page switches, in the data folder (app-settings.json)
+
+
+def app_settings():
+    f = core.data_dir() / "app-settings.json"
+    try:
+        return dict(SETTINGS_DEFAULT, **json.loads(f.read_text()))
+    except (OSError, ValueError):
+        return dict(SETTINGS_DEFAULT)
+
+
+def save_app_settings(d):
+    (core.data_dir() / "app-settings.json").write_text(json.dumps(d))
+
+
 def open_folder(d):
     d.mkdir(parents=True, exist_ok=True)
     subprocess.Popen(["explorer" if sys.platform == "win32" else "open", str(d)])
@@ -47,8 +62,20 @@ class Api:
     def _watch_usb(self):
         while True:
             if not self._busy():
-                self._attached = core.watch_attached()
+                before, self._attached = self._attached, core.watch_attached()
+                if self._attached is True and before is False and app_settings().get("auto_import"):
+                    self.start_import()           # Settings › Import automatically when the watch is connected
             time.sleep(2)
+
+    # ---- Settings ----------------------------------------------------------------------
+    def settings(self):
+        return app_settings()
+
+    def set_setting(self, key, value):
+        if key not in SETTINGS_DEFAULT:
+            return "Unknown setting"
+        save_app_settings(dict(app_settings(), **{key: bool(value)}))
+        return ""
 
     def _check_update(self):
         try:
@@ -497,7 +524,7 @@ class Api:
 
     def send_idea(self):
         import webbrowser
-        webbrowser.open(f"mailto:ideas@justdostuff.eu?subject=JustDashboards%20{__version__}%20idea")
+        webbrowser.open(sync2stuff.SITE + "/idea/")            # the idea form on JustDoStuff.eu
 
     def open_privacy(self):
         import webbrowser
