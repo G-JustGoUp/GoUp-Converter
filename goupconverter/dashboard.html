@@ -106,9 +106,139 @@ svg text{font-family:inherit}
 .gmenu div{padding:5px 18px;cursor:pointer}.gmenu div:hover{background:var(--faint)}
 .gmenu div.hd{cursor:default;white-space:nowrap;color:var(--muted);font-size:12px;padding-top:8px}.gmenu div.hd:hover{background:none}
 .gmenu i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;border:1px solid var(--line)}
+/* ==== JustDoStuff.eu (web mode) skin: the site's dark top with the title, time range and activity tabs;
+   below, light or dark as the visitor's switch says (html[data-theme]). The app never gets html.web. ==== */
+@font-face{font-family:"Inter";font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:700;font-display:swap;src:url(/fonts/space-grotesk-latin-700-normal.woff2) format("woff2")}
+html.web[data-theme]{--bg:#F4F3EE;--card:#fff;--line:#E2E0D8;--text:#14161A;--muted:#5B6070;--faint:#E8E6DF;--cell:#ECEAE3;--body:#3A3F4B;
+ --flash:#4E9A4E;--send:#B4610E;--tried:#B8B6AE;--level:#2f7fd8;color-scheme:light}
+html.web[data-theme=dark]{--bg:#0E1013;--card:#1A1D23;--line:#2C3038;--text:#F1F2F4;--muted:#A8ADB7;--faint:#2C3038;--cell:#22262D;--body:#C9CDD4;
+ --flash:#6cc46c;--send:#E8913A;--tried:#5C616B;--level:#5aa2ff;color-scheme:dark}
+.web body{font:15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;min-height:100vh}
+.web body>header{display:none}
+.web h1,.web h2,.web .wh{font-family:"Space Grotesk","Inter",system-ui,sans-serif}
+.web a{color:inherit}.web a:hover{color:#F35E23;opacity:1}
+#wtop{background:#14161A;color:#E9EBEF}
+#wtop .wrap,#wnav .wrap,#wfoot .wrap{max-width:1280px;margin:0 auto;padding-left:32px;padding-right:32px}
+#wtop .site{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding-top:24px;padding-bottom:24px}
+#wtop .brand{display:flex;align-items:center;gap:12px;font:700 24px "Space Grotesk","Inter",sans-serif;color:#fff;text-decoration:none}
+#wtop .brand b{color:#F35E23}#wtop .brand:hover{color:#fff}
+#wtop .snav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;font-size:15px}
+#wtop .snav a{color:#E9EBEF;text-decoration:none;font-weight:500;padding:10px 0}#wtop .snav a:hover{color:#F35E23}
+.tsw{display:flex;align-items:center;height:44px;padding:0;background:transparent;border:0;cursor:pointer}
+.tsw .track{display:block;width:60px;height:32px;border-radius:99px;position:relative;background:#4A4F5B;transition:background-color .35s}
+.tsw .knob{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;color:#F35E23;display:flex;align-items:center;justify-content:center;transition:transform .35s,color .35s}
+.tsw svg{transition:transform .5s}.tsw .sw-core{transition:r .45s}.tsw .sw-cut{transition:cx .45s,cy .45s}
+.tsw .sw-rays{transform-origin:12px 12px;transition:transform .45s,opacity .3s}
+[data-theme=dark] .tsw .track{background:#F35E23}[data-theme=dark] .tsw .knob{transform:translateX(28px);color:#14161A}
+[data-theme=dark] .tsw svg{transform:rotate(50deg)}[data-theme=dark] .tsw .sw-core{r:8.5px}[data-theme=dark] .tsw .sw-cut{cx:17px;cy:7px}
+[data-theme=dark] .tsw .sw-rays{transform:rotate(90deg) scale(.3);opacity:0}
+.tsw:focus-visible{outline:none}.tsw:focus-visible .track{outline:2px solid #F35E23;outline-offset:3px}
+#wtop .hero{padding-top:8px;padding-bottom:40px;display:flex;flex-direction:column;gap:28px}
+#wtop .hrow{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-end;justify-content:space-between}
+#wtop .meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#wtop .meta img{width:36px;height:36px;border-radius:50%}
+#wtop #ver{font-size:14px;font-weight:600;color:#B197FC}
+#wtop .demo{font-size:12px;font-weight:600;padding:5px 10px;border-radius:99px;color:#FF8A5C;background:rgba(243,94,35,.16)}
+#wtop .more{height:32px;padding:0 12px;border-radius:99px;border:1px solid #3A3F4B;background:transparent;color:#E9EBEF;cursor:pointer;font:600 14px Inter,sans-serif}
+#wtop .more:hover{border-color:#F35E23}
+#wtop h1{margin:0;font-weight:700;font-size:clamp(40px,5vw,64px);line-height:1.02;letter-spacing:-.02em;color:#fff}
+#wtop .line{margin:0;font-size:17px;line-height:1.5;color:#A8ADB7;max-width:560px}
+#wtop .sbox{background:#1E2128;border:1px solid #2C3038;border-radius:20px;padding:16px 18px 12px;display:flex;flex-direction:column;gap:8px;width:380px;max-width:100%}
+#wtop .sbox .cap{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:#A8ADB7}
+#wtop .sbox .cap b{font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.web #slider{width:100%!important;height:auto;margin:0;cursor:default}
+.web #slider svg{cursor:grab}
+.web .presets{align-items:center;padding:0;margin-top:6px;gap:0}
+.web .presets .label{color:#E9EBEF;font-weight:600;font-size:12px;padding-left:0!important;white-space:nowrap}
+.web .presets button{height:36px;min-width:40px;padding:0 8px;border-radius:99px;color:#A8ADB7;font:600 13px Inter,sans-serif}
+.web .presets button:hover{color:#fff}.web .presets button.on{background:#F35E23;color:#14161A}
+#wtop #sports{max-width:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px}
+#wtop #sports button{display:flex;align-items:center;gap:10px;height:48px;padding:0 18px 0 8px;border-radius:99px;border:1px solid #2C3038;background:#1E2128;color:#E9EBEF;
+ font:600 15px Inter,sans-serif;cursor:pointer;transition:border-color .2s,background-color .2s}
+#wtop #sports button img{width:32px;height:32px;border-radius:50%}
+#wtop #sports button .n{font-weight:500;color:#A8ADB7}
+#wtop #sports button:hover{border-color:var(--ring)}
+#wtop #sports button.on{border-color:var(--ring);background:color-mix(in srgb,var(--ring) 18%,#1E2128);color:#fff}
+#wnav{border-bottom:1px solid var(--line)}
+#wtop header.site{position:static;background:none;border:0;z-index:auto}
+#wtop .snav,#wfoot nav{max-width:none;margin:0;padding:0}
+.web #alist{align-self:stretch}
+@media (max-width:700px){.web .btab{display:block;overflow-x:auto;white-space:nowrap}}
+.web #nav{max-width:1280px;margin:0 auto;padding:14px 32px;display:flex;flex-wrap:wrap;gap:4px}
+.web #nav a{color:var(--muted);font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px}
+.web #nav a:hover{color:var(--text);background:var(--cell)}
+.web #layout{max-width:1280px;width:100%;padding:32px 32px 72px;display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr);gap:28px;align-items:stretch;flex:1 0 auto}
+.web #layout>#main{padding:0}
+.web #alist{position:relative;top:auto;max-height:none;padding:0;min-height:520px;overflow:visible}
+.web #alist .ain{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px}
+.web #alist .ahead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none;margin:0 0 4px}
+.web #alist .ahead h3{margin:0;font-size:15px;font-weight:600;color:var(--text)}
+.web #alist .ascroll{flex:1 1 0;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;display:flex;flex-direction:column;gap:10px;padding:3px 8px 3px 3px;margin:-3px -8px 0 -3px}
+.web #alist .act{flex:none;display:flex;gap:12px;align-items:center;margin:0;padding:12px 14px;border-radius:16px;transition:border-color .2s,box-shadow .2s}
+.web #alist .act:hover{border-color:var(--ring)}.web #alist .act.sel{border-color:var(--ring);box-shadow:0 0 0 2px var(--ring)}
+.web #alist .act>img{width:40px;height:40px;border-radius:50%;flex:none}
+.web #alist .act .top{font-size:15px}.web #alist .act .top span{font-size:13px;font-weight:500}
+.web #alist .act .l1{font-size:13px;color:var(--body)}.web #alist .act .l2{font-size:12px;color:var(--muted)}
+.web #alist .shown{margin:4px 0 0;font-size:13px;color:var(--muted);text-align:center}
+.web .card{border-radius:20px;padding:24px}
+.web .btn2{height:36px;padding:0 16px;border-radius:99px;font:600 13px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center}
+.web .btn2:hover{border-color:#F35E23}
+.web .btn{background:#F35E23;color:#14161A}
+.web h2{font-size:28px;letter-spacing:-.01em;margin:0 0 6px}
+.web section{margin:0 0 28px}
+.web .sub{font-size:15px;margin:0 0 16px}
+.web .label{font-size:13px}
+.web .ring b{font-size:16px}
+.web .ctab,.web .btab{font-size:15px}
+.web .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.web .tile2{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:var(--cell)}
+.web .tile2 span{font-size:12px;color:var(--muted)}.web .tile2 b{font:700 22px "Space Grotesk","Inter",sans-serif}
+.web .shead{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.web .shead .who{display:flex;gap:16px;align-items:center;min-width:0}
+.web .shead img{width:64px;height:64px;border-radius:50%;flex:none}
+.web .shead .cap{margin:0;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.web .shead h2{margin:2px 0}
+.web .rtab{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.web .rtab th{text-align:right;font-weight:500;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 10px 10px}
+.web .rtab td{text-align:right;padding:14px 10px;border-top:1px solid var(--line);white-space:nowrap}
+.web .rtab th:first-child,.web .rtab td:first-child,.web .rtab th:nth-child(2),.web .rtab td:nth-child(2),.web .rtab th:nth-child(3),.web .rtab td:nth-child(3){text-align:left}
+.web .rtab tr.go td{font-size:13px;color:var(--body);background:var(--cell);border-top:0;padding:8px 10px}
+.web .res{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px}
+.web .exp{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 6px 0 2px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 14px Inter,sans-serif;cursor:pointer}
+.web .exp:hover{color:var(--text);background:var(--cell)}.web .exp svg{transition:transform .2s}.web .exp[aria-expanded=true] svg{transform:rotate(90deg)}
+#wfoot{border-top:1px solid var(--line)}
+#wfoot .wrap{padding-top:32px;padding-bottom:32px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;font-size:14px;color:var(--muted)}
+#wfoot nav{display:flex;flex-wrap:wrap;gap:8px 24px}
+#wmenu{position:relative;align-self:flex-start}.web #menu{position:absolute;right:auto;left:-40px;top:40px;color:var(--text);z-index:30;min-width:240px;font-size:15px}
+@media (max-width:900px){.web #layout{grid-template-columns:minmax(0,1fr);padding:24px 20px 56px}.web #alist{min-height:420px}
+ #wtop .wrap,#wnav .wrap,#wfoot .wrap{padding-left:20px;padding-right:20px}.web #nav{padding:12px 20px}}
+@media (prefers-reduced-motion:reduce){.tsw .track,.tsw .knob,.tsw svg,.tsw .sw-core,.tsw .sw-cut,.tsw .sw-rays,.web #alist .act,.web .exp svg,#wtop #sports button{transition:none}}
 </style>
 </head>
 <body>
+<!-- the website's own top (web only): site header, title and version, time range, activity tabs -->
+<div id="wtop" class="web-only">
+ <header class="wrap site">
+  <a class="brand" href="/"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#0E1013"/><circle cx="20" cy="20" r="16" fill="none" stroke="#F35E23" stroke-width="2.5" stroke-dasharray="5 3.4" stroke-linecap="round"/><text x="20" y="24.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#fff">JDS</text></svg><span>Just<b>Do</b>Stuff</span></a>
+  <nav class="snav"><a href="/#apps">Apps</a><a href="/contact/?topic=idea">Submit an idea</a><a href="/contact/">Contact</a>
+   <button class="tsw" id="wtheme" type="button" role="switch" aria-checked="false" aria-label="Dark mode"><span class="track"><span class="knob"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><mask id="sw-cut"><rect width="24" height="24" fill="#fff"/><circle class="sw-cut" cx="30" cy="2" r="7" fill="#000"/></mask><circle class="sw-core" cx="12" cy="12" r="5" fill="currentColor" mask="url(#sw-cut)"/><g class="sw-rays" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 1.5v2.2M12 20.3v2.2M1.5 12h2.2M20.3 12h2.2M4.6 4.6l1.5 1.5M17.9 17.9l1.5 1.5M4.6 19.4l1.5-1.5M17.9 6.1l1.5-1.5"/></g></svg></span></span></button></nav>
+ </header>
+ <section class="wrap hero">
+  <div class="hrow">
+   <div style="display:flex;flex-direction:column;gap:14px">
+    <div class="meta" style="position:relative"><img src="/justdashboards-icon.svg" alt=""><span id="wver"></span>
+     <span class="demo" id="wdemo" hidden>Demo · made-up sessions</span>
+     <button class="more" aria-label="Menu" title="Menu" onclick="toggleMenu(event)">•••</button><span id="wmenu"></span></div>
+    <h1>Dashboards</h1>
+    <p class="line">Every session your watch recorded, backed up with Sync2Stuff and shown here. <span id="wline"></span></p>
+   </div>
+   <div class="sbox"><div class="cap"><b>Sessions a week</b><span id="wspan"></span></div><div id="wslider"></div></div>
+  </div>
+  <div id="wtabs"></div>
+ </section>
+</div>
+<div id="wnav" class="web-only"></div>
 <header>
  <div class="bar">
   <span id="back" class="label" style="display:none;cursor:pointer;font-size:22px;font-weight:600;letter-spacing:-.01em;white-space:nowrap" onclick="leaveView()">← Dashboards</span>
@@ -152,6 +282,8 @@ svg text{font-family:inherit}
 <main id="sync" style="display:none;padding-top:0"></main>
 <div id="modal" class="modal"><div class="card"><div id="mtext" style="margin-bottom:16px;white-space:pre-wrap"></div><div id="mbtns" style="display:flex;gap:8px;justify-content:flex-end"></div></div></div>
 <div id="layout"><aside id="alist"></aside><main id="main"><p class="sub">Loading…</p></main></div>
+<footer id="wfoot" class="web-only"><div class="wrap"><span>© JustDoStuff</span>
+ <nav><a href="/contact/?topic=idea">Submit an idea</a><a href="/contact/">Contact</a><a href="/privacy.html">Privacy policy</a></nav></div></footer>
 <script>
 let D = null, range = 4, stamp = null;
 const BR = {a: null, b: null, drag: null};    /* the brush's chosen days (ISO), or null for a preset range */
@@ -195,6 +327,18 @@ const SPORTS = {boulder: "Bouldering", climb: "Rope climbing", run: "Running"};
 if (WEB) {
   document.documentElement.classList.add("web");
   document.title = "My dashboards · JustDoStuff";
+  range = 1;                        /* 3 months to start with */
+  $("#wver").appendChild($("#ver")); $("#wslider").appendChild($("#slider")); $("#wtabs").appendChild($("#sports"));
+  $("#wnav").appendChild($("#nav")); $("#wmenu").appendChild($("#menu"));
+  $("#wdemo").hidden = !DEMO;
+  /* light or dark below the top, as the visitor's switch says (saved like the rest of the site), else as the system says */
+  let th = null; try { th = localStorage.getItem("jds-theme"); } catch (e) {}
+  setTheme(th === "dark" || th === "light" ? th : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  $("#wtheme").onclick = () => {
+    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("jds-theme", t); } catch (e) {}
+    setTheme(t); if (D) { render(); drawSlider(); }
+  };
   fetch(DEMO ? "/api/demo" : "/api/me/snapshot", {credentials: "same-origin"}).then(r => {
     if (r.status === 401) { location.replace("/d/"); return null; }
     if (DEMO && !r.ok) { document.body.innerHTML = `<p style="font:16px system-ui;margin:40px">This demo link has expired. <a href="/">JustDoStuff.eu</a></p>`; return null; }
@@ -212,7 +356,7 @@ if (WEB) {
     const empty = {has: false, ranges: STOPS, range: 4};
     window.pywebview = {api: new Proxy({
       /* no tab: every activity; a backup from before 0.4.0 has no "all": its one sport instead */
-      data: async i => (SNAP.sports[WSPORT || (SNAP.sports.all ? "all" : sports[0])] || {ranges: []}).ranges[i] || empty,
+      data: async (i, a, b) => a && b ? customData(a, b) : (SNAP.sports[snapKey()] || {ranges: []}).ranges[i] || empty,
       stamp: async () => (SNAP.made || "") + WSPORT,
       state: async () => ({watch: undefined, busy: false, job: null, sync: {}, version: SNAP.app_version}),   /* the app that made the backup */
       whats_new: async () => null,
@@ -230,18 +374,87 @@ if (WEB) {
     window.dispatchEvent(new Event("pywebviewready"));
   });
 }
+/* no tab: every activity; a backup from before 0.4.0 has no "all": its one sport instead */
+const snapKey = () => WSPORT || (SNAP.sports.all ? "all" : Object.keys(SNAP.sports)[0]);
+/* a dragged time range on the web: the backup has the five preset ranges only, so this one is made here
+   from the whole history (All) and each session's details; trends need two preset stretches, so none */
+function customData(a, b) {
+  const k = snapKey(), A = (SNAP.sports[k] || {ranges: []}).ranges[4];
+  if (!A || !A.has) return A || {has: false, ranges: STOPS, range: 4};
+  const inW = x => x.date >= a && x.date <= b, det = id => (SNAP.details || {})[id];
+  const S = A.sessions.filter(inW), X = S.map(s => det(s.id)).filter(Boolean);
+  const Y = {day: "2-digit", month: "short", year: "numeric"};
+  const C = {...A, range: -1, custom: true, start: a, label: `${fmtDate(a, Y)} – ${fmtDate(b, Y)}`, sessions: S,
+             activities: (A.activities || []).filter(inW), trends: [], trend_text: `From ${fmtDate(a, Y)} to ${fmtDate(b, Y)}`};
+  C.summary = sumUp(X, k);
+  if (k === "all") {
+    const days = (dms(b) - dms(a)) / DAY + 1, len = (dms(b) - dms(a)) + DAY;
+    const prev = A.sessions.filter(x => x.date >= isoOf(dms(a) - len) && x.date < a).map(s => det(s.id)).filter(Boolean);
+    const now = rings(X, days), before = prev.length ? rings(prev, days) : null;
+    C.rings = {now, before, value: now};
+    C.by_sport = Object.keys(SPORTS).map(sp => [sp, X.filter(x => x.sport === sp)]).filter(([, L]) => L.length)
+      .map(([sp, L]) => ({...sumUp(L, sp), sport: sp, name: SPORTS[sp]}));
+  } else {
+    const rank = gradeRank(k), P = {}, T = {};
+    for (const x of X) for (const r of x.list || []) {
+      const p = P[r.grade] = P[r.grade] || {grade: r.grade, flashed: 0, sent: 0, not_sent: 0};
+      p[r.result === "Flashed" ? "flashed" : r.result === "Sent" ? "sent" : "not_sent"]++;
+      for (const g of r.goes && r.goes.length ? r.goes : [r]) if (g.climb_s) (T[r.grade] = T[r.grade] || []).push(g.climb_s);
+    }
+    C.pyramid = Object.values(P).sort((p, q) => rank(q.grade) - rank(p.grade));
+    const qn = (v, f) => { const i = (v.length - 1) * f, lo = Math.floor(i); return +(v[lo] + (v[Math.ceil(i)] - v[lo]) * (i - lo)).toFixed(1); };
+    C.spreads = Object.entries(T).sort((p, q) => rank(p[0]) - rank(q[0])).map(([grade, v]) => { v.sort((p, q) => p - q);
+      return {grade, n: v.length, low: qn(v, .1), q1: qn(v, .25), median: qn(v, .5), q3: qn(v, .75), high: qn(v, .9), min: v[0], max: v[v.length - 1]}; });
+  }
+  return C;
+}
+/* a grade's place, easiest first, from the whole history's grade pyramid (hardest first) */
+function gradeRank(k) {
+  const P = (((SNAP.sports[k] || {}).ranges || [])[4] || {}).pyramid || [], m = new Map(P.map((p, i) => [p.grade, P.length - i]));
+  return g => m.has(g) ? m.get(g) : 0;
+}
+function sumUp(X, k) {
+  const sum = f => X.reduce((t, x) => t + (x[f] || 0), 0), top = (f, sp) => {
+    const rank = gradeRank(sp || k); let best = null;
+    for (const x of X) if (x[f] && x[f] !== "–" && (!sp || x.sport === sp) && (best === null || rank(x[f]) > rank(best))) best = x[f];
+    return best || "–"; };
+  const o = {sessions: X.length, boulders: sum("routes"), sent: sum("sent"), flashes: sum("flashes"), tries: sum("tries"),
+             metres: Math.round(sum("metres")), falls: sum("falls"), takes: sum("takes"), minutes: sum("minutes"), wall: +sum("wall").toFixed(1),
+             hardest: top("hardest", k === "all" ? null : k), flash_grade: top("flash_grade", k === "all" ? null : k)};
+  o.rate = o.boulders ? Math.round(100 * o.sent / o.boulders) : 0;
+  return o;
+}
+function rings(X, days) {                /* active days and calories a week, Body Battery used a session */
+  const bb = X.filter(x => x.hr && x.hr.bb && x.hr.bb[0] != null && x.hr.bb[1] != null).map(x => x.hr.bb[0] - x.hr.bb[1]);
+  return {days: new Set(X.map(x => x.date)).size * 7 / days, kcal: X.reduce((t, x) => t + (x.kcal || 0), 0) * 7 / days,
+          bb: bb.length ? bb.reduce((t, v) => t + v, 0) / bb.length : null, n: X.length};
+}
+function setTheme(t) { document.documentElement.dataset.theme = t; $("#wtheme").setAttribute("aria-checked", String(t === "dark")); }
 /* the app: a tab per sport too (JustGoUp's bouldering, JustGoHigher's rope climbing), only with two or more */
 /* the sport tabs (JustGoUp's bouldering, JustGoHigher's rope climbing): none selected shows every activity;
    a selected tab filters the activity list and shows that sport's dashboards; clicked again, it's unselected */
 function sportTabs(sports) {
   if (WSPORT && !sports.includes(WSPORT)) WSPORT = null;
   const st = $("#sports");
-  st.hidden = !sports.length;
+  st.hidden = WEB ? sports.length < 2 : !sports.length; WSPORTS = sports;
   st.innerHTML = sports.map(k => `<button data-k="${k}">${SPORTS[k]}</button>`).join("");
   tabColours();
-  st.onclick = e => { const b = e.target.closest("button"); if (b) { SEL = null; pickSport(b.dataset.k === WSPORT ? null : b.dataset.k); } };
+  st.onclick = e => { const b = e.target.closest("button"); if (b) { SEL = null; pickSport(b.dataset.k === WSPORT || !b.dataset.k ? null : b.dataset.k); } };
+}
+const ICON = {boulder: "/justgoup-icon.svg", climb: "/justgohigher-icon.svg", run: "/justgofurther-icon.svg"};
+const JDS = `<svg width="32" height="32" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#0E1013"/><circle cx="20" cy="20" r="16" fill="none" stroke="#F35E23" stroke-width="2.5" stroke-dasharray="5 3.4" stroke-linecap="round"/><text x="20" y="24.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#fff">JDS</text></svg>`;
+let WSPORTS = [];
+function webTabs() {
+  const st = $("#sports"), [a, b] = [BR.a, BR.b];
+  const acts = k => { const r = (SNAP.sports[k] || {ranges: []}).ranges; const L = (r[a ? 4 : range] || {}).activities || [];
+                      return a ? L.filter(x => x.date >= a && x.date <= b) : L; };
+  st.innerHTML = [""].concat(WSPORTS).map(k => {
+    const on = (k || null) === WSPORT, name = k ? SPORTS[k] : "All", n = acts(k || "all").length;
+    return `<button data-k="${k}" class="${on ? "on" : ""}" role="tab" aria-selected="${on}" aria-label="${name}, ${n} sessions" title="${name}" style="--ring:${k ? SCOL[k] : "#F35E23"}">
+      ${k ? `<img src="${ICON[k]}" alt="">` : JDS}${on ? `<span>${name}</span>` : ""}<span class="n">${n}</span></button>`; }).join("");
 }
 function tabColours() {             /* the selected tab in its app's colour */
+  if (WEB) return webTabs();
   $("#sports").querySelectorAll("button").forEach(x => {
     const on = x.dataset.k === WSPORT; x.classList.toggle("on", on);
     x.style.cssText = on ? `color:${SCOL[x.dataset.k]};background:${tint(SCOL[x.dataset.k], .16)}` : "";
@@ -255,8 +468,17 @@ async function load() {
   if (!WEB) sportTabs((await api().sports()) || []);
   D = await api().data(range, BR.a, BR.b, WSPORT || "all");
   stamp = await api().stamp();
+  if (WEB) { LIMIT = 50; webTop(); }
   render();
   drawSlider();
+}
+/* the top of the web page: what the time range shows, and the tabs' counts */
+function webTop() {
+  tabColours();
+  const n = (D && D.activities || []).length, all = D && D.label === "All";
+  $("#wline").textContent = !D || !D.has ? "" : `Showing ${D.custom ? D.label : all ? "your whole history" : "the last " + STOPS[range].replace("1 ", "")}: ${n} session${n === 1 ? "" : "s"}.`;
+  const [t0, t1] = brushDomain(), M = {month: "short"}, Yr = {month: "short", year: "numeric"};
+  $("#wspan").textContent = `${fmtDate(isoOf(t0), isoOf(t0).slice(0, 4) === isoOf(t1).slice(0, 4) ? M : Yr)} – ${fmtDate(isoOf(t1), Yr)}`;
 }
 /* ---- the window: state polled every second, the watch, jobs, menus, dialogs ---- */
 let ST = {}, view = "dash", jobHidden = true, showLog = false, updAsked = false;
@@ -282,7 +504,7 @@ document.addEventListener("pointerdown", e => {
 
 async function tick() {
   ST = await api().state();
-  $("#ver").textContent = ST.version ? (WEB ? `JustDashboards ${ST.version}` : ST.version) : "";
+  $("#ver").textContent = ST.version ? (WEB ? `JustDashboards ${ST.version} · on the web` : ST.version) : "";
   const w = $("#watch");
   if (ST.watch === true) { w.textContent = "● Watch\nconnected"; w.style.cssText = "background:var(--good-bg);color:var(--good)"; }
   else if (ST.watch === false) { w.textContent = "○ No watch\nconnected"; w.style.cssText = "background:var(--faint);color:var(--muted)"; }
@@ -662,7 +884,7 @@ async function leaveView() {
    its handles change the start and end, the window itself moves the range; presets below ---- */
 const STOPS = ["1 month", "3 months", "6 months", "1 year", "All"], SHORT = ["1M", "3M", "6M", "1Y", "All"];
 let BW = 380;                       // the time-range graph: narrower in a small window, so ••• stays in view
-const BH = 40, BP = 8, DAY = 864e5;
+let BH = 40; const BP = 8, DAY = 864e5;
 const dms = iso => Date.parse(iso + "T00:00:00Z"), isoOf = ms => new Date(ms).toISOString().slice(0, 10);
 function brushDomain() {
   const o = (D && D.overview) || [];
@@ -678,6 +900,7 @@ function brushWindow() {            /* [start ms, end ms] now shown */
   return [days ? Math.max(t0, t1 - (days - 1) * DAY) : t0, t1];
 }
 function drawSlider() {
+  if (WEB) return drawWebSlider();
   BW = window.innerWidth < 1100 ? 280 : 380; $("#slider").style.width = BW + "px";
   const n = w => w.sessions ?? w.sent ?? 0;          /* sessions a week (web copies from 0.3.x: boulders sent) */
   const o = (D && D.overview) || [], top = Math.max(1, ...o.map(n)), lvl = css("--level");
@@ -695,12 +918,30 @@ function drawSlider() {
   $("#slider").innerHTML = h + `<div class="presets"><span class="label" style="flex:1;padding-left:${BP}px">${esc(tag)}</span>` +
     SHORT.map((t, i) => `<button class="${i === on ? "on" : ""}" data-i="${i}">${t}</button>`).join("") + "</div>";
 }
+function drawWebSlider() {          /* the web: orange weeks, the chosen stretch framed, the rest shaded */
+  BH = 56; BW = Math.max(200, $("#wslider").clientWidth || 344);
+  const n = w => w.sessions ?? w.sent ?? 0, o = (D && D.overview) || [], top = Math.max(1, ...o.map(n));
+  const [a, b] = brushWindow(), xa = bx(a), xb = bx(b), y = v => BH - 2 - (BH - 10) * v / top;
+  const [t0, t1] = brushDomain(), mid = w => Math.min(Math.max(dms(w.week) + 3.5 * DAY, t0), t1);
+  const pts = o.map(w => `${bx(mid(w)).toFixed(1)},${y(n(w)).toFixed(1)}`);
+  let h = `<svg width="${BW}" height="${BH}" role="img" aria-label="Sessions a week: drag the framed stretch, or its edges, to choose the time range">`;
+  if (pts.length > 1) h += `<polygon points="${bx(mid(o[0])).toFixed(1)},${BH} ${pts.join(" ")} ${pts[pts.length - 1].split(",")[0]},${BH}" fill="rgba(243,94,35,.22)"/>
+    <polyline points="${pts.join(" ")}" fill="none" stroke="#F35E23" stroke-width="2" stroke-linejoin="round"/>`;
+  h += `<rect x="0" y="0" width="${Math.max(xa, 0)}" height="${BH}" fill="rgba(20,22,26,.62)"/><rect x="${xb}" y="0" width="${Math.max(BW - xb, 0)}" height="${BH}" fill="rgba(20,22,26,.62)"/>
+    <rect x="${xa}" y="1" width="${Math.max(xb - xa, 2)}" height="${BH - 2}" fill="none" stroke="#F35E23" stroke-width="2" stroke-dasharray="${Math.max(xb - xa, 2)} ${BH - 2}"/>`;
+  for (const x of [xa, xb]) h += `<rect x="${x - 4}" y="${BH / 2 - 15}" width="8" height="30" rx="4" fill="#F35E23" style="cursor:ew-resize"/>`;
+  h += "</svg>";
+  const on = BR.a || BR.drag ? -1 : range, Y = {day: "2-digit", month: "short", year: "2-digit"};
+  const tag = BR.drag || BR.a ? `${fmtDate(isoOf(a), Y)} – ${fmtDate(isoOf(b), Y)}` : STOPS[range];
+  $("#slider").innerHTML = h + `<div class="presets"><span class="label" style="flex:1">${esc(tag)}</span>` +
+    SHORT.map((t, i) => `<button class="${i === on ? "on" : ""}" data-i="${i}" aria-pressed="${i === on}">${t}</button>`).join("") + "</div>";
+}
 function pick(i) { BR.a = BR.b = null; BR.drag = null; range = i; drawSlider(); load(); }
 (() => {
   const el = $("#slider"), X = e => e.clientX - el.querySelector("svg").getBoundingClientRect().left;
   el.addEventListener("click", e => { const b = e.target.closest(".presets button"); if (b) pick(+b.dataset.i); });
   el.addEventListener("pointerdown", e => {
-    if (!e.target.closest("svg") || WEB) return;              /* the web has the preset ranges only */
+    if (!e.target.closest("svg")) return;
     const [a, b] = brushWindow(), x = X(e), xa = bx(a), xb = bx(b);
     const mode = Math.abs(x - xa) < 10 && Math.abs(x - xa) <= Math.abs(x - xb) ? "a" : Math.abs(x - xb) < 10 ? "b"
                : x > xa && x < xb ? "pan" : x < xa ? "a" : "b";
@@ -743,7 +984,7 @@ function ringSvg(frac, text, colour, size = 120) {
 }
 const T = name => (D.trends || []).find(t => t.name === name);
 function trendLine(t, unit = "") {
-  if (!t) return `<span class="trend same">not enough sessions to compare</span>`;
+  if (!t) return D.custom ? "" : `<span class="trend same">not enough sessions to compare</span>`;
   const arrow = {up: "▲", down: "▼", same: "▶"}[t.change];
   const cls = t.better === true ? "up" : t.better === false ? "down" : "same";
   const word = t.better === true ? "better" : t.better === false ? "worse" : t.change === "same" ? "about the same" : t.change === "up" ? "more" : "less";
@@ -807,6 +1048,7 @@ function render() {
   /* 3 · Apple: trend badges */
   h += `<section id="trends"><h2>Trends</h2><p class="sub">${esc(D.trend_text)}.</p>`;
   h += D.trends.length ? `<div class="grid g2">${D.trends.map(trendTile).join("")}</div>`
+     : D.custom ? `<div class="card"><p class="sub" style="margin:0">Trends compare two stretches of the same length: pick 1M, 3M, 6M, 1Y or All to see them.</p></div>`
                        : `<div class="card"><p class="sub" style="margin:0">Not enough sessions to compare: trends need at least 2 sessions in each stretch. Try a longer time range.</p></div>`;
   h += `</section>`;
   /* 4 · climbing: pyramid, calendar, climb times */
@@ -822,7 +1064,7 @@ function render() {
          ["Share of the session", dur ? `${Math.round(100 * wall / dur)} %` : "–"],
          [ROPE ? "A climb" : "A try", a && a.tries ? fmtMS(60 * wall / a.tries) : "–"]]
         .map(([k, v]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v}</div></div>`).join("")}</div>
-    <div class="legend"><span><i style="background:var(--level)"></i>On the wall</span><span><i style="background:var(--faint)"></i>Session duration</span></div>
+    <div class="legend"><span><i style="background:${WEB ? SCOL[D.sport] : "var(--level)"}"></i>On the wall</span><span><i style="background:var(--faint)"></i>Session duration</span></div>
     <div class="scroll" id="wallscroll">${wallChart(S)}</div></div></section>`;
   /* heart rate */
   if (HAS.hr) h += `<section id="heart"><h2>Heart rate</h2><p class="sub">Minutes in each zone, from your highest recorded heart rate (${D.max_hr || "–"} bpm): zone 1 from 50 %, 2 from 60 %, 3 from 70 %, 4 from 80 %, 5 from 90 %.</p>
@@ -854,9 +1096,11 @@ function render() {
 const SCOL = {boulder: "#FFAA55", climb: "#51CF66", run: "#4DABF7"};
 const CLIMBING = ["boulder", "climb"];          /* sports with time on the wall */
 const tint = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+let LIMIT = 50;                     /* web: activities shown; Load more adds 25 */
 function drawList() {
+  if (WEB) return drawWebList();
   const el = $("#alist"), A = (D && D.activities) || oldList();
-  const hh = document.querySelector("header").offsetHeight; document.documentElement.style.setProperty("--hh", hh + "px");
+  const hh = document.querySelector("body>header").offsetHeight; document.documentElement.style.setProperty("--hh", hh + "px");
   if (!D || !D.has) { el.innerHTML = ""; return; }
   const head = CMP ? `<h3 style="display:flex;justify-content:space-between;gap:8px;color:var(--text)">${CMP.length < 2 ? `Pick ${CMP.length ? "a second session" : "two sessions"} to compare` : "Comparing two sessions"}
       <a href="#" onclick="event.preventDefault();stopCompare()">Cancel</a></h3>`
@@ -871,6 +1115,26 @@ function drawList() {
     || `<p class="sub">No activities in this time range.</p>`);
 }
 const HAS_PLACE = x => !!x.place;
+function drawWebList() {
+  const el = $("#alist"), A = (D && D.activities) || oldList(), old = el.querySelector(".ascroll"), keep = old ? old.scrollTop : 0;
+  if (!D || !D.has) { el.innerHTML = ""; return; }
+  const head = CMP ? `<h3>${CMP.length < 2 ? `Pick ${CMP.length ? "a second session" : "two sessions"} to compare` : "Comparing two sessions"}</h3><button class="btn2" onclick="stopCompare()">Cancel</button>`
+    : `<h3>${WSPORT ? SPORTS[WSPORT] : "All activities"} · ${A.length}</h3>${A.length > 1 && SNAP && SNAP.details ? `<button class="btn2" onclick="startCompare()">Compare</button>` : ""}`;
+  const Y = {weekday: "short", day: "2-digit", month: "short"};
+  el.innerHTML = `<div class="ain"><div class="ahead">${head}</div><div class="ascroll">` + (A.slice(0, LIMIT).map(x => {
+      const on = x.id === SEL || (CMP && CMP.includes(x.id));
+      return `<div class="act${on ? " sel" : ""}" role="button" tabindex="0" aria-pressed="${!!on}" style="--ring:${SCOL[x.sport] || "var(--muted)"}"
+        onclick="openActivity('${x.sport}','${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+      <img src="${ICON[x.sport] || "/justdashboards-icon.svg"}" alt="">
+      <div style="flex:1;min-width:0"><div class="top">${esc(x.type)}<span>${fmtDate(x.date, Y)}</span></div>
+      <div class="l1">${x.routes} routes${x.sent != null ? ` · ${x.sent} sent` : ""} · hardest <b>${esc(x.hardest)}</b></div>
+      <div class="l2" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${[x.place && esc(x.place), x.minutes && fmtHM(x.minutes)].filter(Boolean).join(" · ")}</div></div>
+      ${CMP && CMP.includes(x.id) ? `<b class="n">${CMP.indexOf(x.id) + 1}</b>` : ""}</div>`; }).join("")
+    || `<p class="sub">No activities in this time range.</p>`)
+    + (A.length > LIMIT ? `<button class="btn2" style="height:44px;flex:none" onclick="LIMIT+=25;drawList()">Load ${Math.min(25, A.length - LIMIT)} more</button>` : "")
+    + (A.length ? `<p class="shown">Showing ${Math.min(LIMIT, A.length)} of ${A.length}</p>` : "") + `</div></div>`;
+  el.querySelector(".ascroll").scrollTop = keep;
+}
 /* a web backup from JustDashboards before 0.4.0 has no activity list: made from its sessions, newest first */
 function oldList() {
   const S = (D && D.sessions) || [], k = D && D.sport !== "all" ? D.sport : "boulder";
@@ -890,6 +1154,7 @@ async function showSession(id) {
   const x = await api().session(id), m = $("#main");
   for (const a of $("#nav").querySelectorAll("a")) a.style.display = "none";
   if (!x) { SEL = null; return render(); }
+  if (WEB) { m.innerHTML = webSession(x); return; }
   const col = SCOL[x.sport] || css("--level"), rope = x.sport === "climb", h0 = x.hr || {};
   const stat = (k, v) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v ?? "–"}</div></div>`;
   const word = rope ? "climbs" : "tries";
@@ -923,6 +1188,54 @@ async function showSession(id) {
       <td><span style="color:${r.result === "Flashed" ? "var(--flash)" : r.result === "Sent" ? "var(--send)" : "var(--muted)"};font-weight:600">${r.result}</span></td>
       <td>${r.tries}</td><td>${fmtMS(r.climb_s)}</td>${rope ? `<td>${esc(r.style)}</td><td>${r.height.toFixed(1)} m</td><td>${r.falls}</td><td>${r.takes}</td>` : ""}</tr>`).join("")}</table></div></section>`;
   m.innerHTML = h;
+}
+const TXT = {boulder: ["#C2410C", "#FFAA55"], climb: ["#2F7D3A", "#51CF66"], run: ["#1C6FB8", "#4DABF7"]};
+const sportText = k => (TXT[k] || ["var(--text)", "var(--text)"])[document.documentElement.dataset.theme === "dark" ? 1 : 0];
+const resPill = (r, small) => { const c = r === "Flashed" ? "var(--flash)" : r === "Sent" ? "var(--send)" : "var(--muted)";
+  return `<span class="res" style="color:${c};background:color-mix(in srgb,${c} 18%,transparent)${small ? ";font-size:12px;padding:3px 9px" : ""}">${esc(r)}</span>`; };
+function webSession(x) {
+  const col = SCOL[x.sport] || css("--level"), rope = x.sport === "climb", h0 = x.hr || {};
+  const tile = (k, v) => `<div class="tile2"><span>${k}</span><b>${v ?? "–"}</b></div>`;
+  const ring = (f, v, k, note) => `<div class="card ring">${ringSvg(f, v, col)}<b>${k}</b><span class="label">${note}</span></div>`;
+  const [hh, mm] = (x.time || "0:0").split(":").map(Number), clock = sec => { const t = hh * 60 + mm + Math.floor(sec / 60); return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+  const chev = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
+  let h = `<section><div class="shead"><div class="who"><img src="${ICON[x.sport] || "/justdashboards-icon.svg"}" alt="">
+      <div><p class="cap" style="color:${sportText(x.sport)}">${esc(SPORTS[x.sport] || x.type)}</p>
+      <h2>${fmtDate(x.date, {weekday: "long", day: "numeric", month: "long"})}</h2>
+      <p class="sub" style="margin:0">${esc(x.time)} · ${fmtHM(x.minutes)}${x.place ? " · " + esc(x.place) : ""}</p></div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn2" style="height:44px" onclick="closeSession()">← All dashboards</button>
+    ${CMP ? `<span class="label" style="align-self:center">Pick a session in the list to compare with this one</span>`
+          : `<button class="btn2" style="height:44px" onclick="startCompare('${x.id}')">Compare with another session</button>`}</div></div>
+    <div class="grid g3">${ring(x.routes ? x.sent / x.routes : 0, x.rate + "%", "Send rate", `${x.sent} of ${x.routes} ${rope ? "routes" : "boulders"} sent`)}
+      ${ring(x.routes ? x.flashes / x.routes : 0, String(x.flashes), "Flashed", `hardest flash ${esc(x.flash_grade)}`)}
+      ${ring(x.minutes ? x.wall / x.minutes : 0, fmtHM(x.wall), "Time on the wall", `of a ${fmtHM(x.minutes)} session`)}</div>
+    <div class="card tiles" style="margin-top:16px">
+      ${tile(rope ? "Routes" : "Boulders", x.routes)}${tile("Sent", x.sent)}${tile(rope ? "Climbs" : "Tries", x.tries)}${tile("Hardest send", esc(x.hardest))}
+      ${rope ? tile("Metres climbed", x.metres + " m") + tile("Falls", x.falls) + tile("Takes", x.takes) + tile("Climbs per route", x.routes ? (x.tries / x.routes).toFixed(1) : "–")
+             : tile("Tries per send", x.sent ? (x.tries / x.sent).toFixed(1) : "–")}
+      ${h0.avg ? tile("Average heart rate", h0.avg + " bpm") + tile("Max heart rate", h0.max + " bpm") : ""}
+      ${h0.recovery != null ? tile(`Drop in 60 s after ${rope ? "a climb" : "a try"}`, h0.recovery + " bpm") : ""}
+      ${x.kcal ? tile("Calories", x.kcal + " kcal") : ""}
+      ${h0.ae != null || h0.an != null ? tile("Aerobic / anaerobic", `${h0.ae ?? "–"} / ${h0.an ?? "–"}`) : ""}
+      ${h0.bb && (h0.bb[0] != null || h0.bb[1] != null) ? tile("Body Battery", `${h0.bb[0] ?? "–"} → ${h0.bb[1] ?? "–"}`) : ""}</div>`;
+  if (x.hr10 && x.hr10.length) h += `<div class="card" style="margin-top:16px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:baseline">
+      <div><h2 style="font-size:22px">Session timeline</h2><p class="sub">Heart rate through the session. Shaded: on the wall. Point at the line for the time and bpm.</p></div>
+      <div class="legend"><span><i style="background:${col}"></i>On the wall</span><span><i style="background:var(--z5);height:2px;width:14px"></i>Heart rate</span></div></div>${sessionHr(x, col)}</div>`;
+  const cols = rope ? ["#", "Grade", "Result", "Climbs", "Style", "Height", "Falls", "Takes", "Climb time"] : ["#", "Grade", "Result", "Tries", "Climb time"];
+  h += `<div class="card" style="margin-top:16px"><h2 style="font-size:22px">${rope ? "Routes" : "Boulders"}, in the order climbed</h2><p class="sub">Click a row to see every ${rope ? "climb" : "try"}.</p>
+    <div style="overflow-x:auto"><table class="rtab"><thead><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>
+    ${x.list.map((r, i) => `<tr onclick="openRow(this)" style="cursor:pointer"><td><button class="exp" aria-expanded="false" aria-label="Show ${rope ? "climbs" : "tries"} for ${esc(r.grade)}">${chev}${i + 1}</button></td>
+      <td><b>${esc(r.grade)}</b></td><td>${resPill(r.result)}</td><td>${r.tries}</td>${rope ? `<td>${esc(r.style)}</td><td>${r.height.toFixed(1)} m</td><td>${r.falls}</td><td>${r.takes}</td>` : ""}<td>${fmtMS(r.climb_s)}</td></tr>
+      ${(r.goes || []).map((g, j) => `<tr class="go" hidden><td></td><td>${rope ? "Climb" : "Try"} ${j + 1}</td><td>${resPill(g.result, true)}</td>
+        <td>at ${clock(g.start)}${rope ? "" : g.ended_by === "Landing" && g.landing_g != null ? ` · landed ${g.landing_g} g` : g.ended_by ? " · " + esc(g.ended_by) : ""}</td>
+        ${rope ? `<td>${esc(g.style)}</td><td>${(+g.height).toFixed(1)} m</td><td>${g.falls}</td><td>${g.takes}</td>` : ""}<td>${fmtMS(g.climb_s)}</td></tr>`).join("")}`).join("")}
+    </tbody></table></div></div></section>`;
+  return h;
+}
+function openRow(tr) {               /* a boulder's or route's row: its tries open (or close) under it */
+  const b = tr.querySelector(".exp"), open = b.getAttribute("aria-expanded") !== "true";
+  b.setAttribute("aria-expanded", String(open));
+  for (let n = tr.nextElementSibling; n && n.classList.contains("go"); n = n.nextElementSibling) n.hidden = !open;
 }
 /* ---- web only (JustDoStuff.eu): two of your own sessions side by side; the older one first, and
    the change from it to the newer one (green: better, red: worse; no colour where neither is better) ---- */
@@ -1086,7 +1399,7 @@ function renderAll() {
     <div class="card"><div class="grid g4" style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)">
       ${[["On the wall", fmtHM(wall)], ["A session", fmtHM(wall / CL.length)], ["Share of the session", dur ? `${Math.round(100 * wall / dur)} %` : "–"],
          ["Sessions", CL.length]].map(([k, x]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${x}</div></div>`).join("")}</div>
-    <div class="legend"><span><i style="background:var(--level)"></i>On the wall</span><span><i style="background:var(--faint)"></i>Session duration</span></div>
+    <div class="legend">${WEB ? [...new Set(CL.map(s => s.sport))].map(k => `<span><i style="background:${SCOL[k]}"></i>${SPORTS[k]} on the wall</span>`).join("") : `<span><i style="background:var(--level)"></i>On the wall</span>`}<span><i style="background:var(--faint)"></i>Session duration</span></div>
     <div class="scroll" id="wallscroll">${wallChart(CL)}</div></div></section>`;
   if (HAS.hr) h += `<section id="heart"><h2>Heart rate</h2><p class="sub">Minutes in each zone, from your highest recorded heart rate (${D.max_hr || "–"} bpm), all activities.</p>
     <div class="card"><div class="legend">${[1,2,3,4,5].map(z => `<span><i style="background:var(--z${z})"></i>Zone ${z}</span>`).join("")}<span><i style="background:var(--z5);height:2px;width:14px"></i>Average heart rate</span></div>
@@ -1096,6 +1409,11 @@ function renderAll() {
   drawCalendar();
 }
 
+/* a bar's date under it: on the web slanted, so they never run into each other */
+const LBL = () => WEB ? 30 : 0;
+const dateText = (x, base, iso) => WEB ? `<text x="${x + 4}" y="${base + 14}" text-anchor="end" font-size="11" fill="${css("--muted")}" transform="rotate(-40 ${x + 4} ${base + 14})">${fmtDate(iso)}</text>`
+  : `<text x="${x}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(iso)}</text>`;
+const wallCol = s => WEB ? SCOL[s.sport || D.sport] || css("--level") : css("--level");
 const SLOT = 72;                                       /* px per session; more than 10 scroll */
 function slotW(n) { const w = Math.max(600, ($("#main").clientWidth || 1000) - 90); return n > 10 ? SLOT : w / Math.max(n, 1); }
 
@@ -1121,21 +1439,21 @@ function levelChart(S) {
 /* one bar per session: its whole duration, with the time on the wall inside it */
 function wallChart(S) {          /* per session: its duration (grey) and time on the wall (blue), both as 1h 30m */
   if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
-  const sw = slotW(S.length), ht = 224, base = ht - 26, room = base - 36, top = Math.max(...S.map(s => s.minutes), 1), bw = Math.min(34, sw * .55);
+  const sw = slotW(S.length), ht = 224 + LBL(), base = ht - 26 - LBL(), room = base - 36, top = Math.max(...S.map(s => s.minutes), 1), bw = Math.min(34, sw * .55);
   let h = `<svg width="${sw * S.length}" height="${ht}">`;
   S.forEach((s, i) => {
     const x = i * sw + sw / 2 - bw / 2, hd = room * s.minutes / top, hw = room * s.wall / top;
     h += `<rect x="${x}" y="${base - hd}" width="${bw}" height="${hd}" rx="3" fill="${css("--faint")}"><title>${fmtHM(s.minutes)} session</title></rect>
-          <rect x="${x}" y="${base - hw}" width="${bw}" height="${Math.max(hw, 1)}" rx="3" fill="${css("--level")}"><title>${fmtHM(s.wall)} on the wall</title></rect>
+          <rect x="${x}" y="${base - hw}" width="${bw}" height="${Math.max(hw, 1)}" rx="3" fill="${wallCol(s)}"><title>${fmtHM(s.wall)} on the wall</title></rect>
           <text x="${x + bw/2}" y="${base - hd - 20}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtHM(s.minutes)}</text>
-          <text x="${x + bw/2}" y="${base - hd - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="${css("--level")}">${fmtHM(s.wall)}</text>
-          <text x="${x + bw/2}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
+          <text x="${x + bw/2}" y="${base - hd - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="${WEB ? css("--text") : css("--level")}">${fmtHM(s.wall)}</text>
+          ${dateText(x + bw/2, base, s.date)}`;
   });
   return h + "</svg>";
 }
 function triesChart(S) {
   if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
-  const sw = slotW(S.length), ht = 210, base = ht - 26, room = base - 22, top = Math.max(...S.map(s => s.boulders), 1), bw = Math.min(34, sw * .55);
+  const sw = slotW(S.length), ht = 210 + LBL(), base = ht - 26 - LBL(), room = base - 22, top = Math.max(...S.map(s => s.boulders), 1), bw = Math.min(34, sw * .55);
   let h = `<svg width="${sw * S.length}" height="${ht}">`;
   S.forEach((s, i) => {
     let y = base; const x = i * sw + sw / 2 - bw / 2;
@@ -1143,7 +1461,7 @@ function triesChart(S) {
       const hh = room * s[k] / top; if (hh > 0) h += `<rect x="${x}" y="${y - hh}" width="${bw}" height="${hh}" rx="3" fill="${css(c)}"/>`; y -= hh;
     }
     h += `<text x="${x + bw/2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${s.boulders}</text>
-          <text x="${x + bw/2}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
+          ${dateText(x + bw/2, base, s.date)}`;
   });
   return h + "</svg>";
 }
@@ -1242,7 +1560,7 @@ function spreadChart(B) {
 function hrChart(S) {
   const rows = S.filter(s => s.hr && (s.hr.avg || s.hr.zones.some(Boolean)));
   if (!rows.length) return `<p class="sub">No heart-rate data in this time range.</p>`;
-  const sw = slotW(rows.length), ht = 240, band = 60, base = ht - 26, room = base - band - 20;
+  const sw = slotW(rows.length), ht = 240 + LBL(), band = 60, base = ht - 26 - LBL(), room = base - band - 20;
   const tall = Math.max(...rows.map(s => s.hr.zones.reduce((a, b) => a + b, 0)), 1), bw = Math.min(34, sw * .55);
   const avgs = rows.map(s => s.hr.avg).filter(Boolean), lo = Math.min(...avgs) - 5, hi = Math.max(...avgs) + 5;
   const Y = v => band - 12 - (band - 32) * (v - lo) / (hi - lo), red = css("--z5");
@@ -1251,7 +1569,7 @@ function hrChart(S) {
     const x = i * sw + sw / 2; let y = base, tot = 0;
     s.hr.zones.forEach((m, z) => { const hh = room * m / tall; tot += m; if (hh > 0) h += `<rect x="${x - bw/2}" y="${y - hh}" width="${bw}" height="${hh}" fill="${css("--z" + (z + 1))}"/>`; y -= hh; });
     h += `<text x="${x}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${fmtHM(tot)}</text>
-          <text x="${x}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(s.date)}</text>`;
+          ${dateText(x, base, s.date)}`;
     if (s.hr.avg) pts.push([x, Y(s.hr.avg), s.hr.avg]);
   });
   if (pts.length > 1) h += `<polyline points="${pts.map(p => p[0] + "," + p[1]).join(" ")}" fill="none" stroke="${red}" stroke-width="2" stroke-dasharray="2 4"/>`;
