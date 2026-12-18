@@ -1,99 +1,65 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-js" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>JustGoHigher · JustDoStuff</title>
+<meta name="description" content="JustGoHigher: Similar to JustGoUp on how it&#x27;s tracking and its features, but ropes are involved.">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="JustGoHigher: Similar to JustGoUp on how it&#x27;s tracking and its features, but ropes are involved.">
-<!-- Made by web/make_pages.py from its APPS list. -->
-<style>
-  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fafafa; --card: #fff; --line: #e5e5ea; --c: #2f9e44; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --bg: #0d0d0f; --card: #1a1a1d; --line: #2c2c2e; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
-  main { max-width: 960px; margin: 0 auto; padding: 40px 24px 48px; }
-  a { color: inherit; }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
-  .back, .menu a { color: var(--muted); text-decoration: none; font-size: 15px; }
-  .back:hover, .menu a:hover { color: var(--fg); }
-  .menu { display: flex; gap: 10px; flex-wrap: wrap; }
-  .menu a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; }
-  .menu a:hover { border-color: var(--c); }
-  .menu a[aria-current] { color: var(--c); border-color: var(--c); }
-  form { display: grid; gap: 18px; max-width: 600px; }
-  select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
-  label .muted { font-weight: 400; }
-  input, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  input:focus, textarea:focus { outline: 2px solid var(--c); outline-offset: -1px; }
-  textarea { min-height: 140px; resize: vertical; }
-  button.button { border: 0; font: inherit; font-weight: 600; cursor: pointer; justify-self: start; }
-  button.button:disabled { opacity: 0.5; cursor: default; }
-  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
-  #msg { margin: 0; font-weight: 600; min-height: 1.5em; }
-  #msg.ok { color: #2f9e44; }
-  #msg.err { color: #e03131; }
-  .hero { display: flex; gap: 32px; align-items: center; margin: 40px 0 48px; padding-bottom: 40px; border-bottom: 4px solid var(--c); }
-  .hero img { width: 120px; height: 120px; flex: none; }
-  .hero .mark { width: 120px; height: 120px; flex: none; border-radius: 28px; background: color-mix(in srgb, var(--c) 18%, transparent);
-                 color: var(--c); display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 700; }
-  .sport { color: var(--c); font-weight: 600; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; }
-  h1 { font-size: clamp(36px, 6vw, 56px); line-height: 1.05; margin: 4px 0 12px; letter-spacing: -0.02em; }
-  .tagline { font-size: 21px; color: var(--muted); margin: 0; }
-  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
-  .feature { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
-  .feature h2 { font-size: 19px; margin: 0 0 6px; }
-  .feature p { margin: 0; color: var(--muted); }
-  .cta { margin-top: 40px; padding: 28px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
-  .cta h2 { margin: 0 0 8px; font-size: 22px; }
-  .cta p { margin: 0; color: var(--muted); }
-  .button { display: inline-block; padding: 11px 20px; border-radius: 10px; background: var(--fg); color: var(--bg); font-weight: 600; text-decoration: none; }
-  .button:hover { opacity: 0.85; }
-  .dl { margin-top: 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .muted { color: var(--muted); font-size: 15px; }
-  .others { margin-top: 14px !important; font-size: 15px; }
-  .status { display: inline-block; margin-top: 16px; font-size: 14px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
-             background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
-  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; display: flex; gap: 16px; flex-wrap: wrap; }
-  @media (max-width: 600px) { .hero { flex-direction: column; align-items: flex-start; gap: 20px; } .hero img, .hero .mark { width: 88px; height: 88px; } }
-</style>
+<link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script>(function(){var d=document.documentElement,t;try{t=localStorage.getItem("jds-theme")}catch(e){}
+if(t!=="dark"&&t!=="light")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.setAttribute("data-theme",t)})();</script>
+<!-- Made by web/make_pages.py: change it there. -->
 </head>
 <body>
-<main>
-  <nav class="top">
-    <a class="back" href="/">← JustDoStuff</a>
-    <span class="menu"><a href="/idea/">Submit an idea</a><a href="/contact/">Contact</a></span>
-  </nav>
-  <section class="hero">
-    <img src="/justgohigher-icon.svg" alt="">
-    <div>
-      <div class="sport">Climbing</div>
-      <h1>JustGoHigher</h1>
-      <p class="tagline">Similar to JustGoUp on how it&#x27;s tracking and its features, but ropes are involved.</p>
-    </div>
-  </section>
-
-  <section class="features">
-    <div class="feature"><h2>Routes, not boulders</h2><p>Each route with its grade and outcome, lead or top rope.</p></div>
-    <div class="feature"><h2>The same simple wrist</h2><p>One button for each route; the details come afterwards in JustDashboards.</p></div>
-  </section>
-
-  <section class="cta">
-    <h2>Coming soon</h2>
-    <p>JustGoHigher is in the works. Want it sooner, or have an idea for it? <a href="/idea/">Send us an idea</a>.</p>
-  </section>
-
-
-  <footer>
-    <span>© JustDoStuff</span>
-    <a href="/">All apps</a>
-    <a href="/privacy.html">Privacy policy</a>
-    <a href="/idea/">Submit an idea</a>
-    <a href="/contact/">Contact</a>
-  </footer>
-</main>
+<a class="skip" href="#main">Skip to content</a>
+<div class="top" style="--ring: #51CE66; --tl: #2F7D3A; --td: #69DB7C">
+<header class="wrap site-head">
+<a class="brand" href="/"><img src="/logo.svg" alt="" width="40" height="40"><span>Just<b>Do</b>Stuff</span></a>
+<nav class="nav" aria-label="Site">
+<a href="/#apps">Apps</a>
+<a href="/contact/?topic=idea">Submit an idea</a>
+<a href="/contact/">Contact</a>
+<button class="sw" type="button" role="switch" aria-checked="false" aria-label="Dark mode"><span class="track"><span class="knob"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><mask id="sw-cut"><rect width="24" height="24" fill="#FFFFFF"/><circle class="sw-cut" cx="30" cy="2" r="7" fill="#000000"/></mask><circle class="sw-core" cx="12" cy="12" r="5" fill="currentColor" mask="url(#sw-cut)"/><g class="sw-rays" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 1.5v2.2M12 20.3v2.2M1.5 12h2.2M20.3 12h2.2M4.6 4.6l1.5 1.5M17.9 17.9l1.5 1.5M4.6 19.4l1.5-1.5M17.9 6.1l1.5-1.5"/></g></svg></span></span></button>
+</nav>
+</header>
+<section class="wrap app-hero">
+<div class="text">
+<div class="app-id">
+<img src="/justgohigher-icon.svg" alt="JustGoHigher icon" width="112" height="112">
+<div class="meta"><span class="sport">Climbing</span><span class="chip">Coming soon</span></div>
+</div>
+<h1>JustGoHigher</h1>
+<p class="tagline">Similar to JustGoUp on how it&#x27;s tracking and its features, but ropes are involved.</p>
+<div class="actions"><a class="btn" href="/contact/?topic=idea&amp;app=justgohigher">Send an idea for it</a><a class="btn-ghost" href="#features">See features</a></div>
+</div>
+<div class="shot icon" aria-hidden="true"><img src="/justgohigher-icon.svg" alt=""></div>
+</section>
+</div>
+<div class="lower" id="main" style="--ring: #51CE66; --tl: #2F7D3A; --td: #69DB7C">
+<section class="wrap section" id="features">
+<div class="section-head"><h2>What it does</h2></div>
+<div class="feats">
+<div class="feat"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3c0 4 8 4 8 8s-8 4-8 8"/><path d="M16 3c0 4-8 4-8 8s8 4 8 8"/></svg></div><h3>Routes, not boulders</h3><p>Each route with its grade and outcome, lead or top rope.</p></div>
+<div class="feat"><div class="ico"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg></div><h3>The same simple wrist</h3><p>One button for each route; the details come afterwards in JustDashboards.</p></div>
+</div>
+</section>
+<section class="wrap band-wrap" id="get">
+<div class="band ringed">
+<div><h2>Coming soon</h2><p>JustGoHigher is in the works. Want it sooner, or have an idea for it? Tell us.</p></div>
+<a class="btn" href="/contact/?topic=idea&amp;app=justgohigher">Send us an idea</a>
+</div>
+</section>
+<footer class="foot">
+<div class="wrap">
+<span>© JustDoStuff</span>
+<nav aria-label="More"><a href="/">All apps</a><a href="/contact/?topic=idea">Submit an idea</a><a href="/contact/">Contact</a><a href="/privacy.html">Privacy policy</a></nav>
+</div>
+</footer>
+</div>
+<script src="/site.js"></script>
 </body>
 </html>

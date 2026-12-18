@@ -16,6 +16,10 @@ ErrorDocument 503 /errors/503.html
 RewriteCond %{HTTPS} !=on
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+# The old form addresses: one Get in touch form now, with the topic picked (?app= etc. kept)
+RewriteRule ^idea/?(index\.html)?$ /contact/?topic=idea [R=301,L,QSA]
+RewriteRule ^justgoup/request-region/?(index\.html)?$ /contact/?topic=region [R=301,L,QSA]
+
 # lib.php is code, not a page
 RewriteRule ^api/lib\.php$ - [F,L]
 
