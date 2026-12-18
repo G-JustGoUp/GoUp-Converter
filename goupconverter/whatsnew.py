@@ -11,6 +11,8 @@ from pathlib import Path
 
 NOTES = {
     "0.4.1": [
+        ("Automatic import also starts when the watch is already connected as the app opens.",
+         "Before, it only reacted to plugging the watch in while the app was open, so a watch connected earlier was skipped."),
         ("Small fixes: this window now fits on the screen (a long list scrolls, and OK stays at the bottom).",
          "In 0.4.0 the list could be taller than the window, so OK was out of reach."),
     ],
