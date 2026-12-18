@@ -23,6 +23,12 @@ NOTES = {
          "So a project you gave up on, or made by mistake, no longer clutters your Projects."),
         ("Hover a line chart to see its value at that point.",
          "So you can read exact numbers without guessing from the axis."),
+        ("The Sync2Stuff button: while it's off, it opens Settings to set it up; while it's on, it opens your dashboards on JustDoStuff.eu.",
+         "One click from the app to your dashboards on the web. If JustDoStuff.eu can't be reached, it tells you to check your internet connection."),
+        ("On JustDoStuff.eu you can compare two of your sessions side by side.",
+         "So you can see what changed between two days at the wall."),
+        ("The version you have is shown under Dashboards at the top.",
+         "So you know which version you're on without opening Settings."),
     ],
     "0.3.9": [
         ("The watch setting is now called Save to › MyStuff (it was Save to › GoUp).",
