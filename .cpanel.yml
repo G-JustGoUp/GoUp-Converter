@@ -10,4 +10,5 @@ deployment:
     - export DEPLOYPATH=/home/justdost/public_html/
     - /bin/cp -R web/public/. $DEPLOYPATH
     - /bin/cp goupconverter/dashboard.html ${DEPLOYPATH}d/app.html
+    - /bin/rm -f ${DEPLOYPATH}d/demo.json
     - php ${DEPLOYPATH}api/migrate.php || /usr/local/bin/php ${DEPLOYPATH}api/migrate.php || true
