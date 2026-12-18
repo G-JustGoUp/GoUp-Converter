@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="robots" content="noindex">
 <title>JustDashboards</title>
 <style>
 :root{--bg:#f4f4f2;--card:#fff;--line:rgba(0,0,0,.08);--text:#1b1b1b;--muted:#6b6b6b;--faint:#d9d9d6;
@@ -113,12 +114,8 @@ svg text{font-family:inherit}
   <span id="back" class="label" style="display:none;cursor:pointer;font-size:22px;font-weight:600;letter-spacing:-.01em;white-space:nowrap" onclick="leaveView()">← Dashboards</span>
   <div><h1 id="title">Dashboards</h1><div id="ver" class="label" title="JustDashboards version"></div></div>
   <span id="watch" class="pill"></span>
-  <span id="syncChip" class="pill" role="button" tabindex="0" onclick="openSync()" style="cursor:pointer;display:none"
-    title="Sync2Stuff: back up your sessions to JustDoStuff.eu. Click to turn it on or off and choose what is included."></span>
-  <button id="webBtn" class="btn2 app-only" onclick="openWebDashboards()" aria-label="Open my dashboards on the web"
-    title="Open my dashboards on the web (JustDoStuff.eu, from the Sync2Stuff backup)" style="padding:7px 10px;display:none;align-items:center;align-self:center">
-   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.8 3.9 6 3.9 9.5s-1.3 6.7-3.9 9.5M12 2.5C9.4 5.3 8.1 8.5 8.1 12s1.3 6.7 3.9 9.5"/></svg></button>
+  <span id="syncChip" class="pill" role="button" tabindex="0" onclick="syncChip()" style="cursor:pointer;display:none"
+    title="Sync2Stuff: your sessions backed up to JustDoStuff.eu. Off: click to set it up. On: click to open your dashboards on the web."></span>
   <span style="flex:1"></span>
   <div id="slider" class="slider" tabindex="0" title="Time range"></div>
   <button id="importBtn" class="btn" onclick="importWatch()" aria-label="Import from watch" style="padding:8px 14px;display:flex;align-items:center">
@@ -192,12 +189,13 @@ function api() { return window.pywebview && window.pywebview.api; }
 /* ---- web mode: this same page at JustDoStuff.eu/d/app.html, over the dashboards Sync2Stuff uploaded
    (GET /api/me/snapshot, one per preset time range and sport); no app, no watch ---- */
 const WEB = !window.pywebview && /^https?:$/.test(location.protocol);
+const DEMO = WEB && new URLSearchParams(location.search).has("demo");   /* /d/app.html?demo: made-up sessions (web/make_demo.py), no sign-in */
 let SNAP = null, WSPORT = null;
 const SPORTS = {boulder: "Bouldering", climb: "Rope climbing", run: "Running"};
 if (WEB) {
   document.documentElement.classList.add("web");
   document.title = "My dashboards · JustDoStuff";
-  fetch("/api/me/snapshot", {credentials: "same-origin"}).then(r => {
+  fetch(DEMO ? "/d/demo.json" : "/api/me/snapshot", {credentials: "same-origin"}).then(r => {
     if (r.status === 401) { location.replace("/d/"); return null; }
     return r.ok ? r.json() : {sports: {}};
   }).then(snap => {
@@ -206,7 +204,7 @@ if (WEB) {
     const sports = Object.keys(SPORTS).filter(k => snap.sports[k]);
     WSPORT = null;
     sportTabs(sports);
-    $("#menu").innerHTML = `<div onclick="location.href='/d/?files'">My backed-up sessions (files)</div>
+    $("#menu").innerHTML = DEMO ? `<div class="label" style="cursor:default">A demo with made-up sessions</div><div onclick="location.href='/'">JustDoStuff home</div><div id="updItem" style="display:none"></div>` : `<div onclick="location.href='/d/?files'">My backed-up sessions (files)</div>
       <div onclick="fetch('/api/signout',{method:'POST',credentials:'same-origin'}).then(()=>location.replace('/d/'))">Sign out</div>
       <div onclick="location.href='/'">JustDoStuff home</div><div id="updItem" style="display:none"></div>
       ${snap.made ? `<div class="label" style="cursor:default;border-top:1px solid var(--line)">Backed up ${esc(snap.made.replace("T", " "))}</div>` : ""}`;
@@ -220,7 +218,7 @@ if (WEB) {
       session: async id => (SNAP.details || {})[id] || null,
       project: async id => (SNAP.projects || {})[id] || null,
       delete_project: async id => {               /* gone here at once; the app deletes it at its next backup */
-        const r = await fetch(`/api/me/projects/${id}/delete`, {method: "POST", credentials: "same-origin"});
+        const r = DEMO ? {ok: true} : await fetch(`/api/me/projects/${id}/delete`, {method: "POST", credentials: "same-origin"});
         if (r.status === 401) { location.replace("/d/"); return null; }
         if (!r.ok) return "Couldn't delete this project. Try again in a moment.";
         delete (SNAP.projects || {})[id];
@@ -299,7 +297,6 @@ async function tick() {
   if (view === "edit") tickEdit();
   const sc = $("#syncChip"), sy = ST.sync || {};
   sc.style.display = view === "dash" ? "inline-flex" : "none";
-  $("#webBtn").style.display = view === "dash" ? "flex" : "none";
   sc.textContent = !sy.on ? "☁ Sync2Stuff\noff" : sy.running ? "☁ Sync2Stuff\nbacking up…" : sy.error ? "☁ Sync2Stuff\nbackup failed" : "☁ Sync2Stuff\non";
   sc.style.background = sy.on && !sy.error ? "var(--good-bg)" : "var(--faint)";
   sc.style.color = sy.error ? "var(--bad)" : sy.on ? "var(--good)" : "var(--muted)";
@@ -324,7 +321,6 @@ function setView(v) {
   $("#sync").style.display = v === "settings" ? "block" : "none";
   $("#settings").style.display = v === "settings" ? "block" : "none";
   $("#syncChip").style.display = v === "dash" ? "inline-flex" : "none";
-  $("#webBtn").style.display = v === "dash" ? "flex" : "none";
   $("#ver").style.display = v === "dash" ? "" : "none";             /* the version goes with Dashboards */
   $("#nav").style.display = v === "dash" ? "flex" : "none";
   $("#sports").style.display = v === "dash" ? "" : "none";
@@ -409,6 +405,12 @@ async function sendShare() {
 
 /* ---- Sync2Stuff: the backup to JustDoStuff.eu, with a switch per kind of optional data ---- */
 let SY = null;
+async function syncChip() {             /* off: set it up; on: the web dashboards (or: no connection) */
+  const r = await api().sync_chip();
+  if (r && r.setup) return openSync();
+  if (r && r.offline) return info("Couldn't reach JustDoStuff.eu.\n\nCheck your internet connection, then try again.");
+  if (r && r.error) return info(r.error);
+}
 async function openSync() { await openSettings(); $("#syncHead").scrollIntoView(); }    /* the header's Sync2Stuff: its section in Settings */
 /* ---- Settings (•••): everything the app can do besides the dashboards, Sync2Stuff included ---- */
 async function openSettings() {

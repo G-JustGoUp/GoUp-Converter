@@ -568,6 +568,19 @@ class Api:
             return f"{str(e)[:1].upper()}{str(e)[1:]}."
         return ""
 
+    def sync_chip(self):
+        """The header's Sync2Stuff chip: off (or not set up) -> {"setup": True}, Settings opens at Sync2Stuff;
+        on -> the web dashboards open, or {"offline": True} when JustDoStuff.eu can't be reached."""
+        s = sync2stuff.settings()
+        if not s["on"] or not s.get("sync_id"):
+            return {"setup": True}
+        import webbrowser
+        try:
+            webbrowser.open(sync2stuff.login_url())
+        except sync2stuff.SyncError as e:
+            return {"offline": True} if e.status is None else {"error": f"{str(e)[:1].upper()}{str(e)[1:]}."}
+        return {}
+
     def send_idea(self):
         import webbrowser
         webbrowser.open(sync2stuff.SITE + "/idea/?app=justdashboards")    # the idea form, about this app
