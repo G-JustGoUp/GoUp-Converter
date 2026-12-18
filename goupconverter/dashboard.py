@@ -64,8 +64,10 @@ class Api:
         while True:
             if not self._busy():
                 before, self._attached = self._attached, core.watch_attached()
-                if self._attached is True and before is False and app_settings().get("auto_import"):
-                    self.start_import()           # Settings › Import automatically when the watch is connected
+                # Settings › Import automatically when the watch is connected; also when it was already
+                # connected as the app started (before is None then), so that connection isn't missed
+                if self._attached is True and before is not True and app_settings().get("auto_import"):
+                    self.start_import()
             time.sleep(2)
 
     # ---- Settings ----------------------------------------------------------------------
