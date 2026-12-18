@@ -12,6 +12,7 @@ from pathlib import Path
 from . import fit as gr
 
 SKELETON = Path(__file__).with_name("skeleton.fit")
+SKELETON_ROPE = Path(__file__).with_name("skeleton-higher.fit")   # recorded by JustGoHigher (make_skeleton.py)
 HR_ALPHA = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+/"
 FONT = ["3", "4", "4+", "5", "5+", "6A", "6A+", "6B", "6B+", "6C", "6C+", "7A", "7A+", "7B", "7B+",
         "7C", "7C+", "8A", "8A+", "8B", "8B+", "8C", "8C+", "9A"]
@@ -19,7 +20,31 @@ VSCALE = ["VB"] + [f"V{i}" for i in range(18)]
 HEAD = ["tz", "active", "climb", "kcal", "avg_hr", "max_hr", "ae10", "an10", "bb_start", "bb_end",
         "stress_start", "stress_end", "out_temp10", "humidity", "wrist10", "scale", "place", "version", "elapsed",
         "max_g10"]
-KEYS = ("jg1", "jg2", "jg3", "jg4", "jg5")
+KEYS = ("jg1", "jg2", "jg3", "jg4", "jg5")          # JustGoUp (bouldering): "V1" lines
+ROPE_KEYS = ("jh1", "jh2", "jh3", "jh4", "jh5")     # JustGoHigher (rope climbing): "R1" lines
+# JustGoHigher's grade scales (its Grades.mc), by the scale number in the session line
+FRENCH = ["3", "4a", "4b", "4c", "5a", "5a+", "5b", "5b+", "5c", "5c+",
+          "6a", "6a+", "6b", "6b+", "6c", "6c+", "7a", "7a+", "7b", "7b+", "7c", "7c+",
+          "8a", "8a+", "8b", "8b+", "8c", "8c+", "9a", "9a+", "9b", "9b+", "9c"]
+UIAA = ["3", "4-", "4", "4+", "5-", "5", "5+", "6-", "6", "6+", "7-", "7", "7+",
+        "8-", "8", "8+", "9-", "9", "9+", "10-", "10", "10+", "11-", "11", "11+", "12-", "12"]
+YDS = ["5.5", "5.6", "5.7", "5.8", "5.9"] + [f"5.{n}{x}" for n in range(10, 16) for x in "abcd"]
+ROPE_HEAD = HEAD[:-1] + ["metres10"]
+STYLES = {"L": "Lead", "T": "Top-rope", "A": "Auto-belay"}
+ROPE_OFFSET = 10      # "scale" of a JustGoHigher session in the dashboards: 10 + its own scale number
+
+
+def rope_grades(scale, circuits=None):
+    return {0: FRENCH, 1: UIAA, 2: YDS}.get(scale, circuits or [])
+
+
+def sport_of(line):
+    """"climb" for a JustGoHigher session line, "boulder" for JustGoUp's."""
+    return "climb" if line.startswith("R1") else "boulder"
+
+
+def keys_for(sport):
+    return ROPE_KEYS if sport == "climb" else KEYS
 
 
 # ---- the watch's settings file ----
@@ -195,7 +220,7 @@ def join_pieces(lines):
     (overwritten on the watch) or the line was cut at the watch's limit."""
     heads, pieces = [], {}
     for ln in lines:
-        if ln.startswith("V1+|"):
+        if ln.startswith(("V1+|", "R1+|")):
             try:
                 _, sid, n, text = ln.split("|", 3)
                 pieces.setdefault(sid, {})[int(n)] = text
@@ -226,11 +251,12 @@ def replace_line(settings, sid, line):
     if len(line) <= FIELD_MAX:
         chunks = [line]
     else:
-        chunks = [line[:PIECE]] + [f"V1+|{sid}|{n}|{line[at:at + PIECE]}"
+        chunks = [line[:PIECE]] + [f"{line[:2]}+|{sid}|{n}|{line[at:at + PIECE]}"
                                    for n, at in enumerate(range(PIECE, len(line), PIECE), 2)]
-    fields = {k: [ln for ln in (settings.get(k) or "").split("\n") if ln] for k in KEYS}
+    keys = keys_for(sport_of(line))
+    fields = {k: [ln for ln in (settings.get(k) or "").split("\n") if ln] for k in keys}
     spots = {}                                        # piece number -> (field, position)
-    for k in KEYS:
+    for k in keys:
         for i, ln in enumerate(fields[k]):
             if piece_owner(ln) == sid:
                 try:
@@ -256,7 +282,7 @@ def replace_line(settings, sid, line):
         i += 1
         fields[k].insert(i, extra)
     new = dict(settings)
-    for k in KEYS:
+    for k in keys:
         text = "\n".join(fields[k])
         if len(text) > FIELD_MAX and len(text) > len(settings.get(k) or ""):
             raise ValueError("the corrected session doesn't fit in the watch's settings file")
@@ -266,11 +292,13 @@ def replace_line(settings, sid, line):
 
 
 def piece_owner(line):
-    """The session id a "V1+" piece belongs to, or None for a session's own line."""
-    return line.split("|", 2)[1] if line.startswith("V1+|") and line.count("|") >= 2 else None
+    """The session id a "V1+" / "R1+" piece belongs to, or None for a session's own line."""
+    return line.split("|", 2)[1] if line.startswith(("V1+|", "R1+|")) and line.count("|") >= 2 else None
 
 
 def parse_line(line, circuits=None):
+    if line.startswith("R1|"):
+        return parse_rope(line, circuits)
     parts = line.split("|")
     if parts[0] != "V1" or not 3 <= len(parts) <= 6:    # 6th part (events) since JustGoUp 1.0.2
         raise ValueError(f"unknown session line: {line[:40]}")
@@ -308,9 +336,82 @@ def parse_line(line, circuits=None):
             "bb_start": num("bb_start"), "bb_end": num("bb_end"), "stress_start": num("stress_start"),
             "stress_end": num("stress_end"), "out_temp": tenth("out_temp10"), "humidity": num("humidity"),
             "wrist": tenth("wrist10"), "place": head.get("place") or "", "version": head.get("version"),
-            "max_g": tenth("max_g10"),
+            "max_g": tenth("max_g10"), "sport": "boulder",
             "attempts": attempts, "hr": unpack_hr(parts[4]),
             "events": parse_events(parts[5]), "line": line}
+
+
+def parse_rope(line, circuits=None):
+    """A JustGoHigher session line (docs/mystuff-format.md in its repository) -> the same dict as
+    parse_line, with "sport": "climb". Each climb is an attempt: result Flash / Sent / Fell (shown as
+    Flashed / Sent / Tried), "problem" is its route number, plus height (m), falls, takes, rests,
+    style and top_s (seconds to its highest point)."""
+    parts = line.split("|")
+    if parts[0] != "R1" or not 3 <= len(parts) <= 6:
+        raise ValueError(f"unknown session line: {line[:40]}")
+    parts += [""] * (6 - len(parts))
+    head = dict(zip(ROPE_HEAD, parts[2].split(",")))
+    num = lambda k: int(head[k]) if head.get(k) not in (None, "") else None
+    tenth = lambda k: num(k) / 10 if num(k) is not None else None
+    scale = num("scale") or 0
+    grades = rope_grades(scale, circuits)
+    climbs = []
+    for a in parts[3].split(";") if parts[3] else []:
+        f = a.split(",")
+        if len(f) < 14 or f[4] not in ("F", "S", "T"):
+            continue                                      # cut off on the watch
+        st, climb, end, g, res, by, height, hrr, route, style, falls, rests, top, takes = f[:14]
+        motion_raw = f[14] if len(f) > 14 else ""
+        g = int(g)
+        climbs.append({"start": int(st), "climb_ms": int(climb) * 100, "end": int(end),
+                       "grade": grades[g] if 0 <= g < len(grades) else f"#{g}",
+                       "result": {"F": "Flash", "S": "Sent", "T": "Fell"}[res],
+                       "ended_by": "Lower-off" if by == "L" else "Button", "landing_g": 0.0,
+                       "hrr": int(hrr), "problem": int(route), "motion": unpack_motion(motion_raw),
+                       "motion_raw": motion_raw, "pressure": unpack_pressure(f[15]) if len(f) > 15 else [],
+                       "project": None, "height": int(height) / 10, "falls": int(falls), "takes": int(takes),
+                       "rests": int(rests), "style": STYLES.get(style, style), "top_s": int(top)})
+    return {"id": parts[1], "start": int(parts[1], 16), "tz": num("tz") or 0,
+            "active": num("active") or 0, "elapsed": num("elapsed") or num("active") or 0,
+            "kcal": num("kcal"), "avg_hr": num("avg_hr"), "max_hr": num("max_hr"), "ae": tenth("ae10"),
+            "an": tenth("an10"), "bb_start": num("bb_start"), "bb_end": num("bb_end"),
+            "stress_start": num("stress_start"), "stress_end": num("stress_end"), "out_temp": tenth("out_temp10"),
+            "humidity": num("humidity"), "wrist": tenth("wrist10"), "place": head.get("place") or "",
+            "version": head.get("version"), "max_g": None, "metres": tenth("metres10") or 0.0,
+            "rope_scale": scale, "sport": "climb",
+            "attempts": climbs, "hr": unpack_hr(parts[4]), "events": parse_events(parts[5]), "line": line}
+
+
+ROPE_EVENT_TEXT = {"S": "session starts", "C": "climb starts (left the ground)", "c": "climb started with START",
+                   "A": "lowered off", "B": "stopped with START", "K": "BACK: still climbing (false stop)",
+                   "X": "climb cancelled", "D": "result screen suggests", "R": "changed to", "V": "saved",
+                   "G": "grade", "H": "route's grade changed, all its goes", "N": "next route",
+                   "P": "session paused", "U": "resumed"}
+
+
+def describe_rope(code, value):
+    word = {"S": "Sent", "T": "Tried", "F": "Flashed"}
+    if code in ("A", "B"):
+        h, falls, rests, takes = (value.split("/") + ["0", "0", "0", "0"])[:4]
+        return (f"{ROPE_EVENT_TEXT[code]}: highest {int(h or 0) / 10:.1f} m, {falls or 0} fall(s), "
+                f"{takes or 0} take(s), {rests or 0} rest(s)")
+    if code == "Y" or code == "S":
+        return ("style " if code == "Y" else "session starts, style ") + STYLES.get(value, value)
+    if code == "M":
+        kind, rest = value[:1], value[1:].split("/")
+        if kind == "f":
+            ff, g, drop = (rest + ["0", "0", "0"])[:3]
+            return f"fall: {ff} ms free fall, rope catch {int(g or 0) / 10:.1f} g, {int(drop or 0) / 10:.1f} m lower"
+        if kind == "c":
+            ff, g = (rest + ["0", "0"])[:2]
+            return f"jump caught on the holds ({ff} ms free fall, {int(g or 0) / 10:.1f} g, no drop): not a fall"
+        if kind == "k":
+            return f"take: hung on the rope {rest[0]} s, then climbed on"
+    if code in ("G", "H"):
+        return f"{ROPE_EVENT_TEXT[code]} {value.replace('>', ' -> ')}"
+    if code in ("D", "R", "V"):
+        return f"{ROPE_EVENT_TEXT[code]} {word.get(value, value)}"
+    return ROPE_EVENT_TEXT.get(code, code) + (f" {value}" if value else "")
 
 
 EVENT_TEXT = {"C": "climb starts", "A": "auto-stop", "B": "stopped with the button",
@@ -370,6 +471,8 @@ def timeline(s):
     """Readable timeline of a session: one line per event, local clock time."""
     t0 = s["start"] + s["tz"]
     clock = lambda sec: datetime.datetime.fromtimestamp(t0 + sec, datetime.timezone.utc).strftime("%H:%M:%S")
+    if s.get("sport") == "climb":
+        return rope_timeline(s, clock)
     lines = [f"JustGoUp session {clock(0)}, {s['place'] or 'no place'}, version {s['version']}",
              f"{len(s['attempts'])} attempts, recorded {s['active'] // 60} min"
              + (f", max {s['max_g']:.1f} g" if s.get("max_g") else ""), ""]
@@ -384,6 +487,24 @@ def timeline(s):
                   + "; ".join(x for x in (motion_note(a.get("motion")), height_note(a.get("pressure", []))) if x)
                   for n, a in notes]
     return "\n".join(lines) + "\n"
+
+
+def rope_timeline(s, clock):
+    lines = [f"JustGoHigher session {clock(0)}, {s['place'] or 'no place'}, version {s['version']}",
+             f"{len(s['attempts'])} climbs, {s['metres']:.0f} m climbed, recorded {s['active'] // 60} min", ""]
+    for sec, code, value in s["events"]:
+        lines.append(f"{clock(sec)}  {describe_rope(code, value)}")
+    if s["attempts"]:
+        lines += ["", "Climbs:"]
+        lines += [f"  #{n} {clock(a['start'])} {a['grade']} {a['style']} {RESULT_WORD[a['result']]} "
+                  f"({a['ended_by'].lower()}): {a['height']:.1f} m, {a['climb_ms'] / 1000:.0f} s, "
+                  f"{a['falls']} fall(s), {a['takes']} take(s)"
+                  + (f"; {motion_note(a['motion'])}" if a.get("motion") else "")
+                  for n, a in enumerate(s["attempts"], 1)]
+    return "\n".join(lines) + "\n"
+
+
+RESULT_WORD = {"Flash": "Flashed", "Sent": "Sent", "Fell": "Tried"}
 
 
 # ---- building the activity file ----
@@ -509,6 +630,113 @@ def build(s, identity=None, template=None):
         struct.pack_into("<H", out, 12, gr.crc16(out[:12]))
     out += struct.pack("<H", gr.crc16(out))
     return bytes(out)
+
+
+def heights(s):
+    """{second from the session start: height above the ground in m} while climbing, from each
+    climb's air pressure (its first reading is the ground; about 12 Pa per metre)."""
+    out = {}
+    for a in s["attempts"]:
+        p = [x for x in a.get("pressure") or []]
+        ground = next((x for x in p if x is not None), None)
+        if ground is None:
+            continue
+        for i, x in enumerate(p):
+            if x is not None:
+                out[a["start"] + i] = max(0.0, (ground - x) / 12.0)
+    return out
+
+
+def build_rope(s, identity=None, template=None):
+    """A JustGoHigher session -> an activity file like the watch would record: one lap per climb,
+    a height chart, the session's totals (no routes yet: routes.convert adds them)."""
+    b = template if template is not None else SKELETON_ROPE.read_bytes()
+    hs, end, recs = gr.scan(b)
+    first_def = {}
+    for r in recs:
+        if r[2] == "def" and r[3] not in first_def:
+            first_def[r[3]] = r[5]
+    for g in (0, 20, 19, 18, 21, 34):
+        if g not in first_def:
+            raise ValueError(f"template has no message {g}")
+    t0 = s["start"] - gr.FIT_EPOCH
+    t_end = t0 + max(s["elapsed"], max((a["end"] for a in s["attempts"]), default=0) + 1)
+    out = bytearray(b[:hs])
+    lt = {0: 0, 21: 5, 20: 6, 19: 7, 18: 8, 34: 9}
+
+    def emit(g, values, dev=None):
+        rec = bytearray(gr.encode(first_def[g], lt[g], values))
+        for num, v in (dev or {}).items():
+            set_dev(rec, first_def[g], num, v)
+        out.extend(rec)
+
+    for r in recs:
+        if r[2] == "data" and r[3] == 0:
+            rec = bytearray(b[r[0]:r[1]])
+            rec[0] = 0
+            gr.set_field(rec, 0, r[5], 4, t0)
+            if identity:
+                for num, v in zip((1, 2, 3), identity):
+                    if v is not None and num in gr.field_offsets(r[5]):
+                        gr.set_field(rec, 0, r[5], num, v)
+            out += def_record(r[5], 0) + rec
+            break
+    for r in recs:
+        if r[3] in (206, 207):
+            out += b[r[0]:r[1]]
+    for g in (21, 20, 19, 18, 34):
+        out += def_record(first_def[g], lt[g])
+    emit(21, {253: t0, 0: 0, 1: 0})
+
+    # records: heart rate when it changes (at least every 10 s), and every second of a climb with its height
+    hts = heights(s)
+    events, last, last_t = [], None, -99
+    for i in range(max(len(s["hr"]), max(hts, default=-1) + 1)):
+        hr = s["hr"][i] if i < len(s["hr"]) else 0
+        if i in hts or (hr and (hr != last or i - last_t >= 10)):
+            events.append((t0 + i, 0, (hr or None, hts.get(i, 0.0))))
+            if hr:
+                last, last_t = hr, i
+    for n, a in enumerate(s["attempts"]):
+        events.append((t0 + a["end"], 1, (n, a)))
+    events.sort(key=lambda e: (e[0], e[1]))
+    for t, kind, v in events:
+        if kind == 0:
+            emit(20, {253: t, 3: v[0]}, {25: float(v[1])})
+            continue
+        n, a = v
+        st, en = t0 + a["start"], t0 + a["end"]
+        vals = [h for h in s["hr"][a["start"]:a["end"] + 1] if h]
+        ms = max(1000, (en - st) * 1000)
+        emit(19, {253: en, 254: n, 0: 9, 1: 1, 2: st, 7: ms, 8: ms, 11: 0, 24: 0, 25: 31, 39: 68,
+                  15: round(sum(vals) / len(vals)) if vals else None, 16: max(vals) if vals else None},
+             {0: a["grade"], 1: RESULT_WORD[a["result"]], 2: a["style"], 3: float(a["height"]),
+              4: a["climb_ms"] / 1000.0, 5: a["falls"], 6: a["rests"], 27: a["takes"],
+              7: a["ended_by"], 9: a["hrr"] if a["hrr"] >= 0 else 0})
+
+    emit(21, {253: t_end, 0: 0, 1: 4})
+    att = s["attempts"]
+    routes_n = len({a["problem"] for a in att})
+    emit(18, {253: t_end, 0: 8, 1: 1, 2: t0, 5: 31, 6: 68, 7: (t_end - t0) * 1000, 8: s["active"] * 1000,
+              11: s["kcal"], 16: s["avg_hr"], 17: s["max_hr"], 24: round(s["ae"] * 10) if s["ae"] is not None else None,
+              137: round(s["an"] * 10) if s.get("an") is not None else None, 25: 0, 26: len(att)},
+         {10: routes_n, 11: sum(1 for a in att if a["result"] != "Fell"),
+          12: sum(1 for a in att if a["result"] == "Flash"), 13: len(att),
+          15: float(sum(a["height"] for a in att)), 16: sum(a["falls"] for a in att),
+          28: sum(a["takes"] for a in att), 24: float(max((a["height"] for a in att), default=0.0)),
+          17: s["place"], 18: s["out_temp"], 19: s["humidity"],
+          20: s["bb_start"], 21: s["bb_end"], 22: s["stress_start"], 23: s["stress_end"]})
+    emit(34, {253: t_end, 0: s["active"] * 1000, 1: 1, 2: 0, 3: 26, 4: 1, 5: t_end + s["tz"]})
+
+    struct.pack_into("<I", out, 4, len(out) - hs)
+    if hs == 14:
+        struct.pack_into("<H", out, 12, gr.crc16(out[:12]))
+    out += struct.pack("<H", gr.crc16(out))
+    return bytes(out)
+
+
+def build_any(s, identity=None):
+    return build_rope(s, identity) if s.get("sport") == "climb" else build(s, identity)
 
 
 def local_name(s):

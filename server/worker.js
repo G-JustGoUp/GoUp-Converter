@@ -9,7 +9,7 @@ const MAX_BYTES = 65536;
 // Each activity type has its own table. Shares without "sport" come from apps before
 // JustDashboards 0.3.5, which only shared bouldering. A new sport gets its table (schema.sql)
 // and a line here once its share format exists.
-const TABLES = { boulder: "shares" };
+const TABLES = { boulder: "shares", climb: "climb_shares" };
 
 export default {
   async fetch(request, env) {

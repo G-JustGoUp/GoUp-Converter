@@ -8,27 +8,38 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-from . import core, edits, sessions
+from . import core, edits, projectdel, sessions
 from .theme import BG, FG, FIELD, MUTED, SELECT
 
-SCALE_NAMES = {0: "Font", 1: "V", 2: "circuit"}
+SCALE_NAMES = {0: "Font", 1: "V", 2: "circuit", 10: "French", 11: "UIAA", 12: "YDS", 13: "circuit"}
+SPORTS = ("boulder", "climb")          # JustGoUp, JustGoHigher: each has its own dashboards
 
 
-def load(state=None):
-    """Every imported session, oldest first: parse_line's dict plus "scale" and,
-    per attempt, "g" (the grade's index on that scale)."""
+def load(state=None, sport="boulder"):
+    """Every imported session of one sport ("boulder": JustGoUp, "climb": JustGoHigher), oldest first:
+    parse_line's dict plus "scale" (JustGoHigher's: sessions.ROPE_OFFSET + its own) and, per attempt,
+    "g" (the grade's index on that scale)."""
+    if sport == "all":
+        return sorted((s for k in SPORTS for s in load(state, k)), key=lambda s: s["start"])
     state = Path(state or core.data_dir())
-    out = []
+    out, gone = [], projectdel.load(state)
     for f in sorted((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []:
         try:
             rec = json.loads(f.read_text())
+            if sessions.sport_of(rec["line"]) != sport:
+                continue
+            rec["line"] = projectdel.clean(rec["line"], gone, rec.get("circuits"))     # deleted projects: no links
             s = sessions.parse_line(rec["line"], rec.get("circuits"))
         except (ValueError, KeyError, IndexError):
             continue
         head = rec["line"].split("|")[2].split(",")
         s["scale"] = int(head[15]) if len(head) > 15 and head[15].isdigit() else 0
         _, fields = edits.split(rec["line"])
-        good = [f for f in fields if len(f) >= 9 and f[4] in ("F", "S", "X")]   # as parse_line keeps them
+        if sport == "climb":
+            s["scale"] += sessions.ROPE_OFFSET
+            good = [f for f in fields if len(f) >= 14 and f[4] in ("F", "S", "T")]
+        else:
+            good = [f for f in fields if len(f) >= 9 and f[4] in ("F", "S", "X")]   # as parse_line keeps them
         for a, f in zip(s["attempts"], good):
             a["g"] = int(f[3])
         out.append(s)
@@ -75,6 +86,9 @@ def _row(group):
     flashed = [(s, b) for s, b in bs if b[0]["result"] == "Flash"]
     return {"sessions": len(group), "boulders": len(bs), "sent": len(sent), "flashes": len(flashed),
             "tries": sum(len(b) for _, b in bs),
+            "metres": round(sum(a.get("height") or 0 for s in group for a in s["attempts"])),
+            "falls": sum(a.get("falls") or 0 for s in group for a in s["attempts"]),
+            "takes": sum(a.get("takes") or 0 for s in group for a in s["attempts"]),
             "rate": round(100 * len(sent) / len(bs)) if bs else 0,
             "hardest": _hardest((s["scale"], b[0]["g"], b[0]["grade"]) for s, b in sent),
             "flash_grade": _hardest((s["scale"], b[0]["g"], b[0]["grade"]) for s, b in flashed),
@@ -134,7 +148,7 @@ def projects(all_sessions):
             if not p:
                 continue
             key = (s["place"], p["id"])
-            e = found.setdefault(key, {"place": s["place"] or "no place", "colour": p["colour"], "tries": 0,
+            e = found.setdefault(key, {"id": project_id(*key), "place": s["place"] or "no place", "colour": p["colour"], "tries": 0,
                                        "days": [], "sent": None, "to_send": None})
             e["grade"] = a["grade"]                   # the latest grade given
             e["tries"] += 1
@@ -148,6 +162,39 @@ def projects(all_sessions):
     return sorted(out, key=lambda e: e["last"], reverse=True)
 
 
+project_id = projectdel.project_id
+
+
+def project_detail(all_sessions, pid, top=None):
+    """One project's own page: its numbers, then each session it was tried in, with every try
+    (result, climb time, heart rate from 10 s before to 60 s after it, the drop in the 60 s after)
+    and that session's Body Battery, stress, skin and air temperature. None if there's no such project."""
+    p = next((x for x in projects(all_sessions) if x["id"] == pid), None)
+    if not p:
+        return None
+    iso = lambda d: d.isoformat() if d else None
+    days = []
+    for s in sorted(all_sessions, key=lambda x: x["start"]):
+        tries = [a for a in s["attempts"] if a.get("project") and project_id(s["place"], a["project"]["id"]) == pid]
+        if not tries:
+            continue
+        hr, out = s["hr"], []
+        for a in tries:
+            end = a["start"] + max(1, a["climb_ms"] // 1000)
+            seg = hr[max(0, a["start"] - 10):end + 60]
+            on = [v for v in hr[a["start"]:end] if v]
+            out.append({"result": "Tried" if a["result"] == "Fell" else "Sent", "grade": a["grade"],   # a project has tries and a send, no flash
+                        "climb_s": round(a["climb_ms"] / 1000), "landing_g": a.get("landing_g"),
+                        "hrr": a["hrr"] if a["hrr"] >= 0 else None,
+                        "hr": seg if any(seg) else [], "hr_from": max(0, a["start"] - 10) - a["start"],
+                        "hr_avg": round(sum(on) / len(on)) if on else None, "hr_max": max(on) if on else None})
+        t = datetime.datetime.fromtimestamp(s["start"] + s["tz"], datetime.timezone.utc)
+        days.append({"session": s["id"], "date": day(s).isoformat(), "time": f"{t:%H:%M}", "tries": out,
+                     "bb": [s.get("bb_start"), s.get("bb_end")], "stress": [s.get("stress_start"), s.get("stress_end")],
+                     "skin": s.get("wrist"), "air": s.get("out_temp"), "humidity": s.get("humidity")})
+    return dict(p, days=days, first=iso(p["first"]), last=iso(p["last"]), sent=iso(p["sent"]), max_hr=top)
+
+
 RANGES = (("1 month", 30), ("3 months", 91), ("6 months", 182), ("1 year", 365), ("All", None))
 
 
@@ -159,8 +206,15 @@ def in_range(all_sessions, days, today=None):
     return [s for s in all_sessions if (today - day(s)).days < days]
 
 
+def scale_grades(scale):
+    """The grade names of a dashboard scale (colours: none)."""
+    if scale >= sessions.ROPE_OFFSET:
+        return sessions.rope_grades(scale - sessions.ROPE_OFFSET) if scale - sessions.ROPE_OFFSET < 3 else []
+    return sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else []
+
+
 def grade_name(scale, g):
-    names = sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else []
+    names = scale_grades(scale)
     return names[g] if 0 <= g < len(names) else f"#{g}"
 
 
@@ -207,7 +261,8 @@ def trends(all_sessions, today=None, recent_days=28, base_days=84):
                 "flash": 100 * r["flashes"] / r["boulders"] if r["boulders"] else 0,
                 "tries": r["tries"] / r["sent"] if r["sent"] else None,
                 "minutes": sum(s["active"] for s in group) / 60 / len(group),
-                "wall": sum(wall_s(s) for s in group) / 60 / len(group)}
+                "wall": sum(wall_s(s) for s in group) / 60 / len(group),
+                "metres": r["metres"] / len(group)}
     n, b = per(recent, recent_days), per(base, base_days)
     add("Sessions a week", n["weekly"], b["weekly"], lambda v: f"{v:.1f}")
     add("Send rate", n["rate"], b["rate"], lambda v: f"{v:.0f} %")
@@ -226,6 +281,8 @@ def trends(all_sessions, today=None, recent_days=28, base_days=84):
         add("Your level", lv[idx[recent[-1]["id"]]][0], last_base[0], lambda v: grade_name(scale, int(v)), flat=0)
     add("Session duration", n["minutes"], b["minutes"], hm, higher_is_better=None)
     add("Time on the wall a session", n["wall"], b["wall"], hm, higher_is_better=None)
+    if recent[0].get("sport") == "climb":
+        add("Metres a session", n["metres"], b["metres"], lambda v: f"{v:.0f} m")
     return out
 
 
@@ -249,13 +306,16 @@ def records(all_sessions):
         if c:
             v, s = max(c, key=lambda x: x[0])                  # the first time it was reached
             out.append((label, text(v), day(s)))
-    best("Most boulders sent in a session", lambda r: r["sent"], str)
-    best("Most boulders flashed in a session", lambda r: r["flashes"], str)
-    best("Most boulders tried in a session", lambda r: r["boulders"], str)
-    best("Most tries in a session", lambda r: r["tries"], str)
-    best("Best send rate (10+ boulders)", lambda r: r["rate"], lambda v: f"{v} %", lambda r: r["boulders"] >= 10)
+    what = "routes" if all_sessions and all_sessions[0].get("sport") == "climb" else "boulders"
+    best(f"Most {what} sent in a session", lambda r: r["sent"], str)
+    best(f"Most {what} flashed in a session", lambda r: r["flashes"], str)
+    best(f"Most {what} tried in a session", lambda r: r["boulders"], str)
+    best("Most climbs in a session" if what == "routes" else "Most tries in a session", lambda r: r["tries"], str)
+    best(f"Best send rate (10+ {what})", lambda r: r["rate"], lambda v: f"{v} %", lambda r: r["boulders"] >= 10)
     best("Longest session", lambda r: r["minutes"], hm)
     best("Most time on the wall in a session", lambda r: r["wall"], hm)
+    if all_sessions and all_sessions[0].get("sport") == "climb":
+        best("Most metres climbed in a session", lambda r: r["metres"], lambda v: f"{v} m")
     for label, pick in (("Hardest send", top_send),
                         ("Hardest flash", lambda s: max(((b[0]["g"], b[0]["grade"]) for b in boulders_of(s)
                                                          if b[0]["result"] == "Flash"), default=None))):
@@ -379,7 +439,7 @@ def halves(all_sessions, today=None):
 
 
 def overview(all_sessions, today=None):
-    """The whole history for the time-range brush: boulders sent per week (Monday), oldest first."""
+    """The whole history for the time-range brush: sessions per week (Monday), oldest first."""
     today = today or datetime.date.today()
     if not all_sessions:
         return []
@@ -389,16 +449,82 @@ def overview(all_sessions, today=None):
         weeks[w] = 0
         w += datetime.timedelta(days=7)
     for s in all_sessions:
-        weeks[monday(day(s))] = weeks.get(monday(day(s)), 0) + _row([s])["sent"]
-    return [{"week": w.isoformat(), "sent": n} for w, n in sorted(weeks.items())]
+        weeks[monday(day(s))] = weeks.get(monday(day(s)), 0) + 1
+    return [{"week": w.isoformat(), "sessions": n} for w, n in sorted(weeks.items())]
 
 
-def dashboard_data(i, state=None, today=None, start=None, end=None):
+SPORT_NAMES = {"boulder": "Bouldering", "climb": "Rope climbing"}
+
+
+def activities(group):
+    """The activity list, newest first: one row per session, whatever its sport: type, total
+    routes (boulders or routes), max difficulty (the hardest send, like Garmin Connect), date, gym."""
+    out = []
+    for s in sorted(group, key=lambda s: s["start"], reverse=True):
+        r = _row([s])
+        t = datetime.datetime.fromtimestamp(s["start"] + s["tz"], datetime.timezone.utc)
+        out.append({"id": s["id"], "sport": s.get("sport", "boulder"), "type": SPORT_NAMES.get(s.get("sport", "boulder")),
+                    "date": day(s).isoformat(), "time": f"{t:%H:%M}", "place": s["place"] or "",
+                    "routes": r["boulders"], "sent": r["sent"], "hardest": r["hardest"], "minutes": r["minutes"]})
+    return out
+
+
+def session_detail(s, top=None):
+    """One session's summary for its own page (an activity picked in the list): its numbers, each
+    route (boulder or route) with its tries, and the heart rate every 10 s with the climbs marked."""
+    r, h = _row([s]), hr_row(s, top)
+    t = datetime.datetime.fromtimestamp(s["start"] + s["tz"], datetime.timezone.utc)
+    rope = s.get("sport") == "climb"
+    word = {"Flash": "Flashed", "Sent": "Sent", "Fell": "Tried"}
+    routes = []
+    for b in boulders_of(s):
+        res = "Flashed" if b[0]["result"] == "Flash" else "Sent" if _sent(b) else "Tried"
+        row = {"grade": b[-1]["grade"], "result": res, "tries": len(b), "start": b[0]["start"],
+               "climb_s": round(sum(a["climb_ms"] for a in b) / 1000),
+               "goes": [{"result": word[a["result"]], "climb_s": round(a["climb_ms"] / 1000), "start": a["start"],
+                         **({"height": a["height"], "falls": a["falls"], "takes": a["takes"], "style": a["style"]}
+                            if rope else {"landing_g": a["landing_g"], "ended_by": a["ended_by"]})} for a in b]}
+        if rope:
+            row.update(height=max(a["height"] for a in b), falls=sum(a["falls"] for a in b),
+                       takes=sum(a["takes"] for a in b), style=b[-1]["style"])
+        routes.append(row)
+    hr = s["hr"]
+    return {"id": s["id"], "sport": s.get("sport", "boulder"), "type": SPORT_NAMES.get(s.get("sport", "boulder")),
+            "date": day(s).isoformat(), "time": f"{t:%H:%M}", "place": s["place"] or "", "version": s.get("version"),
+            "minutes": r["minutes"], "wall": r["wall"], "routes": r["boulders"], "sent": r["sent"],
+            "flashes": r["flashes"], "tries": r["tries"], "rate": r["rate"], "hardest": r["hardest"],
+            "flash_grade": r["flash_grade"], "metres": r["metres"], "falls": r["falls"], "takes": r["takes"],
+            "kcal": s.get("kcal"), "hr": dict(h, bb=list(h["bb"])) if h else None,
+            "hr10": [max(hr[i:i + 10]) for i in range(0, len(hr), 10)] if any(hr) else [],
+            "climbs": [[a["start"], a["start"] + max(1, a["climb_ms"] // 1000)] for a in s["attempts"]],
+            "list": routes}
+
+
+def all_rings(group, before, days, days_before):
+    """The three rings with no sport chosen, for any kind of activity: active days a week (of 7),
+    calories a week, and Body Battery used a session (start minus end); each with the stretch before."""
+    def per(g, d):
+        weeks = max(d, 1) / 7
+        kcal = [x["kcal"] for x in g if x.get("kcal")]
+        bb = [x["bb_start"] - x["bb_end"] for x in g if x.get("bb_start") is not None and x.get("bb_end") is not None]
+        return {"days": len({day(x) for x in g}) / weeks, "kcal": sum(kcal) / weeks if kcal else None,
+                "bb": sum(bb) / len(bb) if bb else None, "n": len(g)}
+    return {"now": per(group, days), "before": per(before, days_before) if len(before) >= 2 else None}
+
+
+def sports_with_data(state=None):
+    """The sports that have imported sessions, in SPORTS order."""
+    return [k for k in SPORTS if load(state, k)]
+
+
+def dashboard_data(i, state=None, today=None, start=None, end=None, sport="boulder"):
     """Everything the dashboard shows for time range i (RANGES), ready for JSON; or, with start and
-    end (ISO dates, from the brush), for those days, compared with as many days just before them."""
-    all_s = load(state)
+    end (ISO dates, from the brush), for those days, compared with as many days just before them.
+    sport: "boulder" (JustGoUp), "climb" (JustGoHigher) or "all" (every activity: the list, the rings
+    for any activity, time on the wall and heart rate)."""
+    all_s = load(state, sport)
     label, days = RANGES[i]
-    out = {"ranges": [l for l, _ in RANGES], "range": i, "has": bool(all_s)}
+    out = {"ranges": [l for l, _ in RANGES], "range": i, "has": bool(all_s), "sport": sport}
     if not all_s:
         return out
     today = today or datetime.date.today()
@@ -416,6 +542,30 @@ def dashboard_data(i, state=None, today=None, start=None, end=None):
         recent, base = trend_windows(all_s, days, today)
         tr, ttext = trends(all_s, today, recent, base), trend_text(all_s, days, today)
     top = max_hr(all_s)
+    out["activities"] = activities(group)
+    if sport == "all":
+        if start and end:
+            n_days, recent, base, cut = span, span, span, a
+        else:
+            n_days = days if days is not None else (today - day(all_s[0])).days + 1
+            recent, base = trend_windows(all_s, days, today)
+            cut = today - datetime.timedelta(days=recent - 1)
+        end_day = b if start and end else today
+        now_g = [x for x in all_s if cut <= day(x) <= end_day]
+        base_g = [x for x in all_s if cut - datetime.timedelta(days=base) <= day(x) < cut]
+        out.update({"label": label, "since": iso(day(all_s[0])), "today": iso(today), "trend_text": ttext,
+                    "halves": halves(all_s, today), "overview": overview(all_s, today), "max_hr": top,
+                    "rings": dict(all_rings(now_g, base_g, recent, base), value=all_rings(group, [], n_days, 1)["now"]),
+                    "by_sport": [dict(_row([x for x in group if x.get("sport") == k]), sport=k, name=SPORT_NAMES[k])
+                                 for k in SPORTS if any(x.get("sport") == k for x in group)],
+                    "summary": _row(group) if group else None, "sessions": []})
+        for x in group:
+            r, h = _row([x]), hr_row(x, top)
+            out["sessions"].append({"id": x["id"], "sport": x.get("sport", "boulder"), "date": iso(day(x)),
+                                    "place": x["place"] or "", "boulders": r["boulders"], "sent": r["sent"],
+                                    "minutes": r["minutes"], "wall": r["wall"], "tries": r["tries"],
+                                    "hr": dict(h, bb=list(h["bb"])) if h else None})
+        return out
     scale = _main_scale(all_s)
     out.update({
         "label": label, "since": iso(day(all_s[0])), "today": iso(today),
@@ -423,7 +573,7 @@ def dashboard_data(i, state=None, today=None, start=None, end=None):
         "summary": _row(group) if group else None,
         "trends": tr, "trend_text": ttext,
         "halves": halves(all_s, today),
-        "grades": len(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else []) or 24,
+        "grades": len(scale_grades(scale)) or 24,
         "max_hr": top, "pyramid": pyramid(group), "spreads": spreads(group),
         "records": [{"name": n, "value": v, "date": iso(d)} for n, v, d in records(all_s)],
         "milestones": [{"date": iso(d), "text": t} for d, t in milestones(all_s)],
@@ -438,6 +588,7 @@ def dashboard_data(i, state=None, today=None, start=None, end=None):
             "tries": r["tries"], "sent": r["sent"], "flashed": r["flashes"], "sent_late": r["sent"] - r["flashes"],
             "fell": r["tries"] - r["sent"], "tried": r["boulders"] - r["sent"], "rate": r["rate"], "hardest": r["hardest"],
             "flash_grade": r["flash_grade"], "minutes": r["minutes"], "wall": r["wall"],
+            "metres": r["metres"], "falls": r["falls"], "takes": r["takes"],
             "level": l[1] if l else None, "level_g": l[0] if l else None,
             "hr": dict(h, bb=list(h["bb"])) if h else None})
     return out

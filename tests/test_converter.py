@@ -895,8 +895,188 @@ def test_update_to_renamed_app():
         assert same == apps / "GoUp Converter.app"                    # 0.3.4 keeps the old name
 
 
+
+# ---- JustGoHigher (rope climbing) ----
+
+ROPE_LINE = ("R1|6b240579|3600,1200,600,300,120,160,25,20,88,70,35,30,190,51,5,0,Kletterhalle,0.1.0,1300,258|"
+             "0,2630,280,12,F,L,146,12,0,L,0,1,45,0,5~j,!NBnTVVVVVVVVVVVV;"
+             "400,3410,760,12,T,L,112,9,1,T,1,0,60,1,,!NBnRRRRRR;"
+             "800,1500,960,14,S,B,0,-1,1,T,0,0,0,0,,|/1u01|0,S,L;10,C,;100,M,f600/30/27;280,A,146/0/1/0;290,V,F")
+
+
+def test_rope_line():
+    s = mi.parse_line(ROPE_LINE)
+    assert s["sport"] == "climb" and s["metres"] == 25.8 and s["rope_scale"] == 0
+    a = s["attempts"]
+    assert [x["grade"] for x in a] == ["6b", "6b", "6c"] and [x["result"] for x in a] == ["Flash", "Fell", "Sent"]
+    assert a[1]["falls"] == 1 and a[1]["takes"] == 1 and a[1]["style"] == "Top-rope" and a[0]["height"] == 14.6
+    assert [x["problem"] for x in a] == [0, 1, 1] and a[2]["ended_by"] == "Button"
+    t = mi.timeline(s)
+    assert "fall: 600 ms free fall" in t and "lowered off: highest 14.6 m" in t and "6c Top-rope Sent" in t
+    assert mi.join_pieces(["R1|a|xx", "R1+|a|2|yy"])[0] == [("R1|a|xxyy", True)]
+
+
+def test_rope_grades_for_garmin():
+    from goupconverter import fit
+    assert fit.rope_difficulty("6a", 0) == (fit.SCALE_FRENCH, 9) and fit.rope_difficulty("5c+", 0) == (2, 8)
+    assert fit.rope_difficulty("7-", 1) == (fit.SCALE_UIAA, 12) and fit.rope_difficulty("12", 1) == (1, 27)
+    assert fit.rope_difficulty("5.10a", 2) == (fit.SCALE_YDS, 10) and fit.rope_difficulty("5.15d", 2) == (0, 38)
+    assert fit.rope_difficulty("5.9", 2) == (0, 8) and fit.rope_difficulty("Green", 3) == (2, None)
+
+
+def test_rope_activity():
+    from goupconverter import core
+    s = mi.parse_line(ROPE_LINE)
+    data, rows = core.convert(s, (1, 4375, 1234))
+    assert [r["completed"] for r in rows] == [True, False, True] and len(rows) == 3      # one route per climb
+    ff = fitparse.FitFile(data)
+    ses = next(ff.get_messages("session")).get_values()
+    assert ses["sub_sport"] == 68 and ses["routes"] == 2 and ses["climbs"] == 3 and ses["falls_total"] == 1
+    assert ses["takes_total"] == 1 and ses["hardest_grade"] == "6c" and abs(ses["metres_climbed"] - 25.8) < 0.01
+    laps = [m.get_values() for m in ff.get_messages("lap")]
+    assert [l["result"] for l in laps] == ["Flashed", "Tried", "Sent"] and laps[1]["style"] == "Top-rope"
+    splits = [{f.def_num: f.raw_value for f in m.fields} for m in ff.get_messages() if m.mesg_num == 312]
+    climbs = [x for x in splits if x[0] == 9]
+    assert [(x[69], x[70], x[71]) for x in climbs] == [(2, 11, 3), (2, 11, 2), (2, 13, 3)]
+    assert max(m.get_value("height_now") for m in ff.get_messages("record")) > 0
+
+
+def test_import_both_apps():
+    """JustGoUp and JustGoHigher on one watch: both imported, each settings file cleared of its own."""
+    from goupconverter import core, progress
+    w = FakeWatch()
+    w.files["/GARMIN/Apps/SETTINGS/HIGHER01.SET"] = make_set({"gradeScale": 0, "jh1": ROPE_LINE, "jh2": ""})
+    with tempfile.TemporaryDirectory() as tmp:
+        original = core.data_dir
+        core.data_dir = lambda: Path(tmp)
+        try:
+            core.run(w, log=lambda *_: None)
+            imported = json.loads((Path(tmp) / "imported.json").read_text())
+            assert progress.sports_with_data(tmp) == ["boulder", "climb"]
+            d = progress.dashboard_data(4, state=tmp, sport="climb")
+            assert d["has"] and d["summary"]["boulders"] == 2 and d["summary"]["metres"] == 26
+            assert d["sessions"][0]["falls"] == 1 and d["pyramid"][0]["grade"] == "6b" and d["pyramid"][0]["sent"] == 1
+            al = progress.dashboard_data(4, state=tmp, sport="all")
+            assert [x["type"] for x in al["activities"]] == ["Rope climbing", "Bouldering"]          # newest first
+            assert al["activities"][0]["routes"] == 2 and al["activities"][0]["hardest"] == "6b"
+            assert [r["sport"] for r in al["by_sport"]] == ["boulder", "climb"] and al["rings"]["value"]["days"] > 0 and "kcal" in al["rings"]["value"] and "bb" in al["rings"]["value"]
+            assert [x["sport"] for x in d["activities"]] == ["climb"]                                # a tab filters it
+            assert sum(w["sessions"] for w in al["overview"]) == 2                                    # slider: sessions a week
+            from goupconverter import dashboard
+            one = dashboard.Api.__new__(dashboard.Api).session("6b240579")
+            assert one["type"] == "Rope climbing" and one["routes"] == 2 and [r["result"] for r in one["list"]] == ["Flashed", "Sent"]
+            assert one["list"][1]["tries"] == 2 and one["list"][1]["falls"] == 1 and one["metres"] == 26
+            api = dashboard.Api.__new__(dashboard.Api)                       # the page's call, no window
+            assert api.data(4, None, None, "all")["sport"] == "all" and api.data(4, None, None, "climb")["sport"] == "climb"
+            b = progress.dashboard_data(4, state=tmp)["summary"]
+            assert b["boulders"] == 1 and b["tries"] == 2 and b["metres"] == 0          # bouldering apart
+        finally:
+            core.data_dir = original
+    assert set(imported) == {"6b101ec7", "6b240579"}
+    assert mi.parse_set(w.files["/GARMIN/Apps/SETTINGS/HIGHER01.SET"])["jh1"] == ""
+    assert mi.parse_set(w.files["/GARMIN/Apps/SETTINGS/GBUD3543.SET"])["jg1"] == ""
+    assert sum(1 for p in w.files if p.startswith("/GARMIN/Activity/")) == 2
+
+
+def test_import_without_fit_then_send():
+    """Build activity files off: sessions come into Dashboards only; Send to watch makes one later.
+    Build on, send off: the file stays on the computer."""
+    from goupconverter import core
+    w = FakeWatch()
+    with tempfile.TemporaryDirectory() as tmp:
+        original = core.data_dir
+        core.data_dir = lambda: Path(tmp)
+        try:
+            assert core.run(w, log=lambda *_: None, fit=False) == 0
+            rec = json.loads((Path(tmp) / "sessions" / "6b101ec7.json").read_text())
+            assert rec["fit"] is False and rec["sent"] is False and not any(p.startswith("/GARMIN/Activity/") for p in w.files)
+            assert mi.parse_set(w.files["/GARMIN/Apps/SETTINGS/GBUD3543.SET"])["jg1"] == ""      # off the watch
+            name = core.send_to_watch(w, "6b101ec7")
+            assert f"/GARMIN/Activity/{name}" in w.files and (Path(tmp) / "activities" / name).exists()
+            assert json.loads((Path(tmp) / "sessions" / "6b101ec7.json").read_text())["sent"] is True
+        finally:
+            core.data_dir = original
+    w = FakeWatch()
+    with tempfile.TemporaryDirectory() as tmp:
+        original = core.data_dir
+        core.data_dir = lambda: Path(tmp)
+        try:
+            assert core.run(w, log=lambda *_: None, send=False) == 0
+            rec = json.loads((Path(tmp) / "sessions" / "6b101ec7.json").read_text())
+            assert rec["fit"] is True and rec["sent"] is False and list((Path(tmp) / "activities").glob("*.fit"))
+            assert not any(p.startswith("/GARMIN/Activity/") for p in w.files)
+        finally:
+            core.data_dir = original
+
+def test_share_rope_and_boulder_apart():
+    from goupconverter import share
+    shares = share.build([{"session": mi.parse_line(ROPE_LINE), "family": "fēnix 7"},
+                          {"session": mi.parse_line(LINE), "family": "fēnix 7"}], "0.4.0")
+    by = {x["sport"]: x for x in shares}
+    assert set(by) == {"climb", "boulder"} and by["climb"]["app"] == "0.1.0"
+    a = by["climb"]["sessions"][0]["attempts"][1]
+    assert a[2] == "lower-off" and a[3] == 11.2 and a[7:10] == [1, 1, 0] and a[10] == "Top-rope"
+    assert "6b" not in json.dumps(by["climb"])                          # no grades
+
+def test_rope_sync_record():
+    from goupconverter import syncrecord
+    s = mi.parse_line(ROPE_LINE)
+    r = syncrecord.build(s, share={})
+    assert r["sport"] == "climb" and r["tries"][1]["falls"] == 1 and r["metres"] == 25.8
+    stripped = syncrecord.strip_line(ROPE_LINE, {})
+    f = stripped.split("|")[3].split(";")[0].split(",")
+    assert f[10] == "0" and f[15] == "" and f[7] == "0"            # pressure blanked, falls kept
+    assert mi.parse_line(stripped)["attempts"][1]["falls"] == 1
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
             fn()
             print("ok", name)
+
+
+def test_project_view_and_delete():
+    from goupconverter import progress, projectdel, sync2stuff
+    with tempfile.TemporaryDirectory() as tmp:
+        keep = Path(tmp) / "sessions"
+        keep.mkdir()
+        day2 = EDIT_LINE.replace("6b3000aa", "6b3d0000")                    # 8 days later: the project sent first try
+        day2 = day2.replace("400,90,410,8,X,L,30,-1,3,,,2.4", "400,90,410,8,S,B,0,-1,3,,,2.4")
+        for ln in (EDIT_LINE, day2):
+            (keep / f"{ln.split('|')[1]}.json").write_text(json.dumps({"line": ln, "family": "fenix"}))
+        all_s = progress.load(tmp)
+        p = progress.projects(all_s)[0]
+        d = progress.project_detail(all_s, p["id"])
+        assert [x["session"] for x in d["days"]] == ["6b3000aa", "6b3d0000"]
+        assert [t["result"] for x in d["days"] for t in x["tries"]] == ["Tried", "Sent"]      # a project: no Flash
+        assert d["days"][0]["stress"] == [20, 30] and "skin" in d["days"][0]
+        snap = sync2stuff.dashboard_snapshot(tmp, {"location": True})          # stress / skin / HR off
+        sp = snap["projects"][p["id"]]
+        assert sp["days"][0]["stress"] == [None, None] and sp["days"][0]["skin"] is None
+        assert sp["days"][0]["tries"][0]["hr"] == [] and sp["place"] == "Boulderhaus"
+        projectdel.add(tmp, p["id"], ["6b3000aa", "6b3d0000"])                 # deleted: the tries stay
+        all_s = progress.load(tmp)
+        assert progress.projects(all_s) == [] and len(all_s[1]["attempts"]) == 5
+        assert all_s[1]["attempts"][4]["result"] == "Flash"                    # an ordinary first-try send again
+        assert "3,,,2.4" not in str(sync2stuff.records(Path(tmp), {}))        # the backup has no link either
+        assert projectdel.clean(EDIT_LINE, {}) == EDIT_LINE
+        assert projectdel.clean(EDIT_LINE, {p["id"]: {"sessions": ["other"]}}) == EDIT_LINE   # other sessions: untouched
+
+
+def test_project_deleted_on_the_web():
+    from unittest import mock
+    from goupconverter import projectdel, sync2stuff
+    with tempfile.TemporaryDirectory() as tmp:
+        calls = []
+
+        def fake(method, path, s=None, body=None):
+            calls.append((method, path, body))
+            return [{"project_id": "abcdef012345", "sessions": ["6b3000aa"]}] if path == "/api/project-deletes" else {}
+        with mock.patch.object(sync2stuff, "_call", fake):
+            assert sync2stuff._web_deletes(Path(tmp), {}) == ["abcdef012345"]
+        assert projectdel.load(tmp)["abcdef012345"]["sessions"] == ["6b3000aa"]
+
+        def old(method, path, s=None, body=None):
+            raise sync2stuff.SyncError("no", 404)
+        with mock.patch.object(sync2stuff, "_call", old):                     # a server without project deletes
+            assert sync2stuff._web_deletes(Path(tmp), {}) == []

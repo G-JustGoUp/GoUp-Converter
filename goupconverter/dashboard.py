@@ -1,6 +1,6 @@
 """The app's one window: the dashboard (dashboard.html) in a native window (pywebview:
 WebKit on macOS, Edge WebView2 on Windows), with everything the converter does: import
-from the watch, Edit sessions, Export to CSV/JSON, Show activities folder, Help make it better, updates.
+from the watch, Edit sessions, Export to CSV/JSON, Show activities folder, Help us with Stuff, updates.
 
 The page calls Api's methods (window.pywebview.api.<name>()) and polls state() about
 once a second: the watch on USB, the job running (an import, reading or saving for Edit
@@ -14,13 +14,29 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, core, edits, export, progress, sessions, share, sync2stuff, syncrecord, updater, whatsnew
+from . import __version__, core, edits, export, progress, projectdel, sessions, share, sync2stuff, syncrecord, updater, whatsnew
 
 
 def grade_names(line, circuits):
     head = line.split("|")[2].split(",") if line.count("|") >= 2 else []
     scale = int(head[15]) if len(head) > 15 and head[15].isdigit() else 0
     return list(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else circuits)
+
+
+SETTINGS_DEFAULT = {"auto_import": True, "build_fit": True, "send_to_watch": True,
+                    "share_sessions": False}      # share: consent, so off until the user turns it on     # Settings page switches, in the data folder (app-settings.json)
+
+
+def app_settings():
+    f = core.data_dir() / "app-settings.json"
+    try:
+        return dict(SETTINGS_DEFAULT, **json.loads(f.read_text()))
+    except (OSError, ValueError):
+        return dict(SETTINGS_DEFAULT)
+
+
+def save_app_settings(d):
+    (core.data_dir() / "app-settings.json").write_text(json.dumps(d))
 
 
 def open_folder(d):
@@ -47,8 +63,20 @@ class Api:
     def _watch_usb(self):
         while True:
             if not self._busy():
-                self._attached = core.watch_attached()
+                before, self._attached = self._attached, core.watch_attached()
+                if self._attached is True and before is False and app_settings().get("auto_import"):
+                    self.start_import()           # Settings › Import automatically when the watch is connected
             time.sleep(2)
+
+    # ---- Settings ----------------------------------------------------------------------
+    def settings(self):
+        return app_settings()
+
+    def set_setting(self, key, value):
+        if key not in SETTINGS_DEFAULT:
+            return "Unknown setting"
+        save_app_settings(dict(app_settings(), **{key: bool(value)}))
+        return ""
 
     def _check_update(self):
         try:
@@ -123,8 +151,58 @@ class Api:
         files = list((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []
         return f"{len(files)}:{max((f.stat().st_mtime for f in files), default=0)}"
 
-    def data(self, i, start=None, end=None):
-        return progress.dashboard_data(int(i), start=start, end=end)
+    def data(self, i, start=None, end=None, sport="all"):
+        return progress.dashboard_data(int(i), start=start, end=end,
+                                       sport=sport if sport in progress.SPORTS + ("all",) else "all")
+
+    def session(self, sid):
+        """One session's own summary (an activity picked in the list), or None."""
+        all_s = progress.load(sport="all")
+        s = next((x for x in all_s if x["id"] == sid), None)
+        if not s:
+            return None
+        d = progress.session_detail(s, progress.max_hr(all_s))
+        try:
+            d["sent"] = json.loads((core.data_dir() / "sessions" / f"{sid}.json").read_text()).get("sent", True)
+        except (OSError, ValueError):
+            d["sent"] = True
+        return d
+
+    def project(self, pid):
+        """One project's own page (a project card clicked), or None."""
+        all_s = progress.load(sport="all")
+        return progress.project_detail(all_s, pid, progress.max_hr(all_s))
+
+    def delete_project(self, pid):
+        """Deletes a project (its page › Delete): its tries stay, as ordinary boulders (projectdel.py);
+        Sync2Stuff takes it to the web. Returns an error text, or None."""
+        all_s = progress.load(sport="all")
+        d = progress.project_detail(all_s, pid)
+        if not d:
+            return "This project no longer exists."
+        projectdel.add(core.data_dir(), pid, [x["session"] for x in d["days"]])
+        self._sync_later()
+        return None
+
+    def send_to_watch(self, sid):
+        """Send to watch: one session's activity file built and copied to the watch."""
+        if self._attached is False:
+            return "No watch connected: connect it by USB first."
+
+        def work(log):
+            watch = None
+            try:
+                log("Connecting to the watch...")
+                watch = core.open_watch(log=log, stop=lambda: self._stop)
+                core.send_to_watch(watch, sid, log)
+            finally:
+                if watch:
+                    watch.close()
+        return "" if self._run("import", work) else "The watch is busy: wait for the current job to finish."
+
+    def sports(self):
+        """The sports with imported sessions (JustGoUp "boulder", JustGoHigher "climb"): a tab each."""
+        return progress.sports_with_data()
 
     # ---- import ------------------------------------------------------------------------
     def start_import(self):
@@ -136,7 +214,11 @@ class Api:
             try:
                 log("Connecting to the watch...")
                 watch = core.open_watch(log=log, stop=lambda: self._stop)
-                core.run(watch, log=log)
+                st = app_settings()
+                core.run(watch, log=log, fit=st["build_fit"], send=st["build_fit"] and st["send_to_watch"])
+                if st["share_sessions"]:              # Settings › Share anonymised sessions automatically
+                    r = self.share_send()
+                    log(r or "Help us with Stuff: the new sessions were shared, anonymised. Thank you!")
             finally:
                 if watch:
                     watch.close()
@@ -175,6 +257,8 @@ class Api:
         activity it already has."""
         f = core.data_dir() / "sessions" / f"{sid}.json"
         rec = json.loads(f.read_text())
+        if sessions.sport_of(rec["line"]) != "boulder":
+            return "JustGoHigher sessions can't be edited yet."
         s = sessions.parse_line(rec["line"], rec.get("circuits"))
         s["watch_line"] = rec["line"]
         self._ed.update(found=[s], circuits=rec.get("circuits") or [], loading=False, local=True,
@@ -390,6 +474,8 @@ class Api:
 
     def share_send(self):
         records = core.unshared()
+        if not records:
+            return ""
         try:
             for s in share.build(records, __version__):
                 share.send(s)
@@ -484,7 +570,11 @@ class Api:
 
     def send_idea(self):
         import webbrowser
-        webbrowser.open(f"mailto:ideas@justdostuff.eu?subject=JustDashboards%20{__version__}%20idea")
+        webbrowser.open(sync2stuff.SITE + "/idea/?app=justdashboards")    # the idea form, about this app
+
+    def open_site(self):
+        import webbrowser
+        webbrowser.open(sync2stuff.SITE)
 
     def open_privacy(self):
         import webbrowser

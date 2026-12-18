@@ -24,6 +24,7 @@
   .menu a:hover { border-color: var(--c); }
   .menu a[aria-current] { color: var(--c); border-color: var(--c); }
   form { display: grid; gap: 18px; max-width: 600px; }
+  select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
   label .muted { font-weight: 400; }
   input, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
@@ -77,6 +78,8 @@
 
   <section class="cta">
     <form id="f" novalidate>
+      <label>About
+        <select name="app" required><option value="" disabled selected>Choose…</option><option value="justdashboards">JustDashboards</option><option value="justgoup">JustGoUp</option><option value="justgohigher">JustGoHigher</option><option value="justgofurther">JustGoFurther</option><option value="justpushmore">JustPushMore</option><option value="justpullharder">JustPullHarder</option><option value="justpumpmore">JustPumpMore</option><option value="site">The website (justdostuff.eu)</option></select></label>
       <label>Your idea
         <textarea name="text" maxlength="3000" required></textarea></label>
       <label>Email <span class="muted">(optional) If you'd like an answer.</span>
@@ -103,7 +106,7 @@
   function say(text, ok) { msg.textContent = text; msg.className = ok ? 'ok' : 'err'; }
   f.addEventListener('submit', function (ev) {
     ev.preventDefault();
-    if (f.text.value.trim().length < 5) { say("Please write a few words first."); return; }
+    if (!f.app.value || f.text.value.trim().length < 5) { say("Please pick what it's about and write a few words."); return; }
     var d = { kind: "idea", ms: Date.now() - t0 };
     Array.prototype.forEach.call(f.elements, function (el) { if (el.name) d[el.name] = el.value; });
     var b = f.querySelector('button'); b.disabled = true; say('Sending…', true);
@@ -116,6 +119,12 @@
       .catch(function () { say('That didn’t work. Please check your connection and try again.'); })
       .then(function () { b.disabled = false; });
   });
+})();
+</script>
+<script>
+(function () {
+  var m = /[?&]app=([a-z]+)/.exec(location.search), sel = document.querySelector('select[name=app]');
+  if (m && sel && sel.querySelector('option[value="' + m[1] + '"]')) sel.value = m[1];
 })();
 </script>
 </body>

@@ -12,7 +12,8 @@ from pathlib import Path
 from . import sessions
 
 CSV_COLUMNS = ["date", "session_start", "place", "attempt", "boulder", "grade", "result", "ended_by",
-               "start_s", "climb_s", "landing_g", "hr_avg", "hr_max", "hr_recovery", "project"]
+               "start_s", "climb_s", "landing_g", "hr_avg", "hr_max", "hr_recovery", "project",
+               "sport", "style", "height_m", "falls", "takes"]          # the last five: JustGoHigher (boulder = route)
 
 
 def load(state, skip=()):
@@ -65,7 +66,9 @@ def attempts(s):
                      "ended_by": a["ended_by"], "start_s": a["start"], "climb_s": round(a["climb_ms"] / 1000, 1),
                      "landing_g": a["landing_g"] or None, "hr_avg": avg, "hr_max": mx,
                      "hr_recovery": a["hrr"] if a["hrr"] >= 0 else None,
-                     "project": f'{a["project"]["colour"]} #{a["project"]["id"]}' if a.get("project") else None})
+                     "project": f'{a["project"]["colour"]} #{a["project"]["id"]}' if a.get("project") else None,
+                     "sport": "rope" if s.get("sport") == "climb" else "bouldering", "style": a.get("style"),
+                     "height_m": a.get("height"), "falls": a.get("falls"), "takes": a.get("takes")})
     return rows
 
 

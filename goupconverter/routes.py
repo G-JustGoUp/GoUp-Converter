@@ -11,14 +11,22 @@ import struct
 import fitparse
 
 from .fit import (CLIMB, REST, crc16, definition_bytes, dev_offsets, difficulty, encode, field_offsets, fit_ts,
-                  local_hm, put_str, scan, set_field, SPLIT_DEF, SUMM_DEF)
+                  local_hm, put_str, rope_difficulty, scan, set_field, SPLIT_DEF, SUMM_DEF)
+
+RESULTS = {"Flash": "Flash", "Sent": "Sent", "Fell": "Fell",             # JustGoUp's lap results
+           "Flashed": "Flash", "Tried": "Fell"}                          # JustGoHigher's
 
 
-def convert(data, place=None, join=(), same=(), sets=(), boulders=None):
+def convert(data, place=None, join=(), same=(), sets=(), boulders=None, rope_scale=None):
     """A JustGoUp session file -> (the same session with one climb route per
     boulder, [route rows]). join / same / sets: corrections, see tools/garmin_routes.py.
     boulders: JustGoUp's boulder number of each attempt; without it, boulders are
-    guessed (a new one after a send, on a Flash or on a new grade)."""
+    guessed (a new one after a send, on a Flash or on a new grade).
+    rope_scale: a JustGoHigher session (its grade scale, 0 French, 1 UIAA, 2 YDS, 3 colours): one route
+    per climb, graded on that scale, and the file stays indoor (rope) climbing."""
+    rope = rope_scale is not None
+    if rope:
+        boulders = None
     class Args:
         pass
     args = Args()
@@ -36,8 +44,8 @@ def convert(data, place=None, join=(), same=(), sets=(), boulders=None):
     # attempts = laps with a result; group consecutive attempts into boulders
     attempts = []
     for i, lap in enumerate(laps):
-        res = lap.get("result")
-        if res in ("Flash", "Sent", "Fell"):
+        res = RESULTS.get(lap.get("result"))
+        if res:
             s = fit_ts(lap["start_time"])
             # since 1.0.2 the lap runs until START saves the result: climb_time is the climb
             ct = lap.get("climb_time")
@@ -79,6 +87,8 @@ def convert(data, place=None, join=(), same=(), sets=(), boulders=None):
         return next((k for k, (x, y) in enumerate(same) if x <= hm <= y), None)
 
     numbers = list(boulders) if boulders is not None and len(boulders) == len(attempts) else None
+    if rope:
+        numbers = list(range(len(attempts)))          # every climb is a route of its own in Garmin Connect
     boulders = []
     for k, a in enumerate(attempts):
         cur = boulders[-1] if boulders else None
@@ -113,8 +123,9 @@ def convert(data, place=None, join=(), same=(), sets=(), boulders=None):
         if s > cursor:
             splits.append({"type": REST, "start": cursor, "end": s})
         ms = sum(a["ms"] for a in bo["att"])
+        scale_diff = rope_difficulty(bo["grade"], rope_scale) if rope else difficulty(bo["grade"])
         splits.append({"type": CLIMB, "start": s, "end": z, "timer": ms, "kcal": sum(a["kcal"] for a in bo["att"]),
-                       "scale": difficulty(bo["grade"])[0], "diff": difficulty(bo["grade"])[1],
+                       "scale": scale_diff[0], "diff": scale_diff[1],
                        "result": 3 if bo["sent"] else 2,
                        "grade": bo["grade"], "tries": len(bo["att"])})
         cursor = z
@@ -130,7 +141,7 @@ def convert(data, place=None, join=(), same=(), sets=(), boulders=None):
         for n, sp in enumerate(splits):
             v = {253: sp["end"] - 1 if sp["end"] > sp["start"] else sp["end"], 254: n, 0: sp["type"],
                  1: max((sp["end"] - sp["start"]) * 1000, sp["timer"]), 2: sp["timer"], 9: sp["start"], 27: sp["end"],
-                 28: sp["kcal"], 11: 31, 12: 69, 107: 127, 108: 127, 109: 127}
+                 28: sp["kcal"], 11: 31, 12: 68 if rope else 69, 107: 127, 108: 127, 109: 127}
             if sp["hr"][0] is not None:
                 v[15], v[16] = sp["hr"]
             if sp["type"] == CLIMB:
@@ -215,6 +226,13 @@ def convert(data, place=None, join=(), same=(), sets=(), boulders=None):
             if r is not summ_data[0]:
                 continue
             chunk = summary_records(d, lt)
+        elif kind == "data" and g == 18 and rope:
+            set_field(chunk, 0, d, 26, len(keep_laps))
+            done = [sp for sp in splits if sp["type"] == CLIMB and sp["result"] == 3 and sp["diff"] is not None]
+            if done and 14 in dev_offsets(d):                  # JustGoHigher's hardest_grade
+                put_str(chunk, d, 14, max(done, key=lambda sp: sp["diff"])["grade"])
+            if place and 17 in dev_offsets(d):
+                put_str(chunk, d, 17, place)
         elif kind == "data" and g == 18:
             set_field(chunk, 0, d, 26, len(keep_laps))
             # JustGoUp's own totals, recounted the same way as the routes
@@ -232,7 +250,7 @@ def convert(data, place=None, join=(), same=(), sets=(), boulders=None):
                 put_str(chunk, d, 31, args.place)
         # JustGoUp records indoor climbing (older versions cardio / rock climbing);
         # with real routes the file can be bouldering
-        if kind == "data":
+        if kind == "data" and not rope:
             off = field_offsets(d)
             for gg, sport_f, sub_f in ((18, 5, 6), (19, 25, 39), (12, 0, 1), (312, 11, 12)):   # session, lap, sport, split
                 if g == gg:

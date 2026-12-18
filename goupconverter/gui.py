@@ -29,7 +29,7 @@ HINTS = {
     "Show activities folder": "Opens the folder with a copy of every activity file built so far.",
     "Export to CSV/JSON": "Saves the sessions not exported yet as a CSV file\n"
               "(one row per attempt) and a JSON file.",
-    "Help make it better": "Share anonymised session data with the developer, so JustGoUp\n"
+    "Help us with Stuff": "Share anonymised session data with the developer, so JustGoUp\n"
                            "gets better at detecting landings: fewer false stops and missed landings.",
     "update": "Downloads the new version, checks it and restarts the app.",
 }
@@ -87,7 +87,7 @@ class App:
         row.pack(pady=4)
         buttons = (("Import from watch", self.start, "bold"), ("Edit sessions", self.open_editor, "normal"),
                    ("Show activities folder", self.show_folder, "normal"),
-                   ("Export to CSV/JSON", self.export, "normal"), ("Help make it better", self.open_share, "bold"))
+                   ("Export to CSV/JSON", self.export, "normal"), ("Help us with Stuff", self.open_share, "bold"))
         bold = tkfont.nametofont("TkDefaultFont").copy()            # the system button font, bold
         bold.configure(weight="bold")
         for col, (text, command, weight) in enumerate(buttons):
@@ -272,7 +272,7 @@ class App:
             else:
                 text = ("Nothing to share yet. A session can be shared once its import has finished, "
                         "with the activity copied to the watch.")
-            messagebox.showinfo("Help make it better", text, parent=self.root)
+            messagebox.showinfo("Help us with Stuff", text, parent=self.root)
             return
         ShareWindow(self.root, records, self.log)
 
@@ -284,7 +284,7 @@ class ShareWindow:
         self.records, self.log = records, log
         self.shares = share.build(records, __version__)
         w = self.win = tk.Toplevel(parent, bg=BG)
-        w.title("Help make it better")
+        w.title("Help us with Stuff")
         w.minsize(1000, 680)
         style = ttk.Style(w)
         style.configure("Share.Treeview", background=FIELD, fieldbackground=FIELD, foreground=FG, rowheight=22)
@@ -349,13 +349,13 @@ class ShareWindow:
             for s in self.shares:
                 share.send(s)
         except Exception as e:
-            messagebox.showerror("Help make it better", f"Sending failed: {e}\nNothing is marked as shared; try again later.",
+            messagebox.showerror("Help us with Stuff", f"Sending failed: {e}\nNothing is marked as shared; try again later.",
                                  parent=self.win)
             self.send_btn.config(state="normal")
             return
         core.mark_shared([r["id"] for r in self.records])
         self.log(f"Shared {len(self.records)} session(s). Thank you!")
-        messagebox.showinfo("Help make it better", "Sent. Thank you!", parent=self.win)
+        messagebox.showinfo("Help us with Stuff", "Sent. Thank you!", parent=self.win)
         self.win.destroy()
 
 

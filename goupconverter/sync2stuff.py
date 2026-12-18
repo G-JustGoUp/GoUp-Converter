@@ -15,7 +15,7 @@ import threading
 import urllib.error
 import urllib.request
 
-from . import __version__, core, progress, sessions, syncrecord
+from . import __version__, core, progress, projectdel, sessions, syncrecord
 
 SITE = "https://justdostuff.eu"
 POLICY = "2026-12-16"                     # the privacy policy version the user agrees to by turning it on
@@ -133,17 +133,17 @@ def delete_all(state=None):
 
 
 def records(state=None, share=None):
-    """{session id: record bytes} for every imported session, as they would be uploaded."""
+    """{(sport, session id): record bytes} for every imported session, as they would be uploaded."""
     state = state or core.data_dir()
-    out = {}
+    out, gone = {}, projectdel.load(state)
     for f in sorted((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []:
         try:
             rec = json.loads(f.read_text())
-            s = sessions.parse_line(rec["line"], rec.get("circuits"))
+            s = sessions.parse_line(projectdel.clean(rec["line"], gone, rec.get("circuits")), rec.get("circuits"))
         except (ValueError, KeyError, IndexError):
             continue
         r = syncrecord.build(s, share=share, family=rec.get("family"), circuits=rec.get("circuits"))
-        out[s["id"]] = json.dumps(r, separators=(",", ":"), ensure_ascii=False).encode()
+        out[(s.get("sport", "boulder"), s["id"])] = json.dumps(r, separators=(",", ":"), ensure_ascii=False).encode()
     return out
 
 
@@ -168,15 +168,65 @@ def strip_dashboard(d, share):
     if not loc:
         for p in d.get("projects", []):
             p["place"] = ""
+        for x in d.get("activities", []):
+            x["place"] = ""
     d["off"] = [n for k, n in SHOWN.items() if not share.get(k)]
     return d
 
 
 def dashboard_snapshot(state=None, share=None):
     """What JustDoStuff.eu/d/ shows: the dashboards for each preset time range, per sport."""
-    ranges = [strip_dashboard(progress.dashboard_data(i, state=state), share or {}) for i in range(len(progress.RANGES))]
+    sports = {}
+    for sport in ("all",) + progress.SPORTS:              # "all": no tab selected, every activity
+        ranges = [strip_dashboard(progress.dashboard_data(i, state=state, sport=sport), share or {})
+                  for i in range(len(progress.RANGES))]
+        if ranges[0].get("has"):
+            sports[sport] = {"ranges": ranges}
+    all_s = progress.load(state, "all")
+    top = progress.max_hr(all_s)
+    details = {x["id"]: strip_detail(progress.session_detail(x, top), share or {}) for x in all_s}
+    projects = {p["id"]: strip_project(progress.project_detail(all_s, p["id"], top), share or {})
+                for p in progress.projects(all_s)}
     return {"format": 1, "app_version": __version__, "made": datetime.datetime.now().isoformat(timespec="minutes"),
-            "sports": {"boulder": {"ranges": ranges}} if ranges[0].get("has") else {}}
+            "sports": sports, "details": details, "projects": projects}
+
+
+def strip_project(d, share):
+    """One project's page without what the user doesn't share (as strip_detail)."""
+    on = lambda k: bool(share.get(k))
+    if not on("location"):
+        d["place"] = ""
+    if not on("heart_rate"):
+        d["max_hr"] = None
+    for x in d["days"]:
+        if not on("body_battery"):
+            x["bb"] = [None, None]
+        if not on("stress"):
+            x["stress"] = [None, None]
+        if not on("skin_temp"):
+            x["skin"] = None
+        if not on("atmospheric"):
+            x["air"] = x["humidity"] = None
+        if not on("heart_rate"):
+            for t in x["tries"]:
+                t.update(hr=[], hr_avg=None, hr_max=None, hrr=None)
+    return d
+
+
+def strip_detail(d, share):
+    """One session's own summary without what the user doesn't share (as strip_dashboard)."""
+    hr, bb, loc = (bool(share.get(k)) for k in ("heart_rate", "body_battery", "location"))
+    h = d.get("hr")
+    if h and not hr:
+        h.update(avg=None, max=None, wall=None, rest=None, recovery=None, ae=None, an=None, zones=[0] * 5)
+        d.update(hr10=[], kcal=None)
+    if h and not bb:
+        h["bb"] = [None, None]
+    if h and not hr and not bb:
+        d["hr"] = None
+    if not loc:
+        d["place"] = ""
+    return d
 
 
 def sync(state=None, log=lambda *_: None):
@@ -189,12 +239,13 @@ def sync(state=None, log=lambda *_: None):
             if len(s.get("recovery") or "") != CODE_LEN:     # accounts from 0.3.6 (or with a shorter code)
                 s["recovery"] = new_code()
                 _call("PUT", "/api/recovery", s, {"code": s["recovery"]})
+            done = _web_deletes(state, s)                   # projects deleted on the web: here too, before uploading
             have = {(r["sport"], r["session_id"]): r["sha256"] for r in _call("GET", "/api/sessions", s)}
             sent, recs = 0, records(state, s["share"])
-            for sid, body in recs.items():
-                if have.get(("boulder", sid)) == hashlib.sha256(body).hexdigest():
+            for (sport, sid), body in recs.items():
+                if have.get((sport, sid)) == hashlib.sha256(body).hexdigest():
                     continue
-                _call("PUT", f"/api/sessions/boulder/{sid}", s, body)
+                _call("PUT", f"/api/sessions/{sport}/{sid}", s, body)
                 sent += 1
             snap = dashboard_snapshot(state, s["share"])
             body = json.dumps({k: v for k, v in snap.items() if k != "made"}, separators=(",", ":"), sort_keys=True)
@@ -202,8 +253,10 @@ def sync(state=None, log=lambda *_: None):
             if digest != s.get("snapshot"):                   # the web dashboards, only when they changed
                 _call("PUT", "/api/snapshot", s, json.dumps(snap, separators=(",", ":")).encode())
                 s["snapshot"] = digest
+            if done:                                        # the server can forget them once the uploads have them
+                _call("POST", "/api/project-deletes/done", s, {"ids": done})
             log(f"Sync2Stuff: {sent} session(s) backed up." if sent else "Sync2Stuff: everything is backed up.")
-            s.update(error=None, count=len(set(have) | {("boulder", k) for k in recs}))
+            s.update(error=None, count=len(set(have) | set(recs)))
         except SyncError as e:
             s["error"] = str(e)
             _save(s, state)
@@ -211,6 +264,23 @@ def sync(state=None, log=lambda *_: None):
         s["last"] = datetime.datetime.now().isoformat(timespec="minutes")
         _save(s, state)
         return sent
+
+
+def _web_deletes(state, s):
+    """Projects deleted on JustDoStuff.eu since the last sync: deleted here too. Returns their ids."""
+    try:
+        rows = _call("GET", "/api/project-deletes", s)
+    except SyncError as e:
+        if e.status == 404:                             # a server from before project deletes
+            return []
+        raise
+    ids = []
+    for r in rows if isinstance(rows, list) else []:
+        pid, sids = r.get("project_id"), r.get("sessions")
+        if isinstance(pid, str) and isinstance(sids, list):
+            projectdel.add(state or core.data_dir(), pid, [str(x) for x in sids])
+            ids.append(pid)
+    return ids
 
 
 def recovery_code(state=None):
@@ -252,9 +322,9 @@ def restore(state=None, log=lambda *_: None):
     with _lock:
         for r in _call("GET", "/api/sessions", s):
             sid = r["session_id"]
-            if r["sport"] != "boulder" or (keep / f"{sid}.json").exists():
+            if r["sport"] not in progress.SPORTS or (keep / f"{sid}.json").exists():
                 continue
-            src = _call("GET", f"/api/sessions/boulder/{sid}", s).get("source") or {}
+            src = _call("GET", f"/api/sessions/{r['sport']}/{sid}", s).get("source") or {}
             if not isinstance(src.get("line"), str):
                 old += 1
                 continue
@@ -266,7 +336,7 @@ def restore(state=None, log=lambda *_: None):
             (keep / f"{sid}.json").write_text(json.dumps({"line": src["line"], "family": src.get("family"),
                                                           "circuits": src.get("circuits")}))
             got.append(sid)
-    if got:                       # never share these again in "Help make it better", nor import them again
+    if got:                       # never share these again in "Help us with Stuff", nor import them again
         core.mark_shared(got, state)
         f = state / "imported.json"
         done = set(json.loads(f.read_text())) if f.exists() else set()

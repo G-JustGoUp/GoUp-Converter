@@ -54,7 +54,7 @@ function jds_delete_user(PDO $db, string $dataDir, string $syncId, string $reaso
         }
         rmdir($dir);
     }
-    foreach (['files', 'login_codes', 'web_sessions'] as $t) {
+    foreach (['files', 'login_codes', 'web_sessions', 'project_deletes'] as $t) {
         $db->prepare("DELETE FROM $t WHERE sync_id = ?")->execute([$syncId]);
     }
     $db->prepare('DELETE FROM users WHERE sync_id = ?')->execute([$syncId]);
@@ -109,7 +109,8 @@ function jds_strip_line(string $line, array $flags): string {
         foreach (explode(';', $parts[3]) as $a) {
             $f = explode(',', $a);
             if (empty($flags['heart_rate']) && count($f) > 7) $f[7] = '0';
-            if (empty($flags['atmospheric']) && count($f) > 10) $f[10] = '';
+            $press = str_starts_with($line, 'R1|') ? 15 : 10;     // JustGoHigher climbs keep their air pressure in field 15
+            if (empty($flags['atmospheric']) && count($f) > $press) $f[$press] = '';
             $tries[] = implode(',', $f);
         }
         $parts[3] = implode(';', $tries);
@@ -139,8 +140,38 @@ const JDS_SHOWN = ['heart_rate' => 'Heart rate', 'body_battery' => 'Body Battery
 
 // The web dashboards: removes what the user doesn't share from every dashboard in a snapshot
 // (the app does the same before uploading; goupconverter/sync2stuff.py strip_dashboard).
+// Removes deleted projects (ids) from a web snapshot: the project pages and the Projects cards.
+function jds_drop_projects(array &$snap, array $ids): void {
+    if (!$ids) return;
+    foreach ($ids as $id) unset($snap['projects'][$id]);
+    foreach (($snap['sports'] ?? []) as $sport => $one) {
+        foreach (($one['ranges'] ?? []) as $i => $d) {
+            if (!is_array($d) || !is_array($d['projects'] ?? null)) continue;
+            $snap['sports'][$sport]['ranges'][$i]['projects'] = array_values(array_filter($d['projects'],
+                fn($p) => !is_array($p) || !in_array($p['id'] ?? null, $ids, true)));
+        }
+    }
+}
+
 function jds_strip_snapshot(array &$snap, array $flags): void {
     $hr = !empty($flags['heart_rate']); $bb = !empty($flags['body_battery']); $loc = !empty($flags['location']);
+    foreach (($snap['projects'] ?? []) as $id => $p) {           // the project pages (as sync2stuff.strip_project)
+        if (!is_array($p)) continue;
+        if (!$loc) $p['place'] = '';
+        if (!$hr) $p['max_hr'] = null;
+        foreach (($p['days'] ?? []) as $j => $day) {
+            if (!is_array($day)) continue;
+            if (!$bb) $day['bb'] = [null, null];
+            if (empty($flags['stress'])) $day['stress'] = [null, null];
+            if (empty($flags['skin_temp'])) $day['skin'] = null;
+            if (empty($flags['atmospheric'])) { $day['air'] = null; $day['humidity'] = null; }
+            if (!$hr) foreach (($day['tries'] ?? []) as $k => $t) {
+                if (is_array($t)) $day['tries'][$k] = array_merge($t, ['hr' => [], 'hr_avg' => null, 'hr_max' => null, 'hrr' => null]);
+            }
+            $p['days'][$j] = $day;
+        }
+        $snap['projects'][$id] = $p;
+    }
     foreach (($snap['sports'] ?? []) as $sport => $one) {
         foreach (($one['ranges'] ?? []) as $i => $d) {
             if (!is_array($d)) continue;
@@ -273,6 +304,10 @@ function jds_migrate(PDO $db): array {
 // ---- Forms on the site: region request (JustGoUp), idea, contact ----
 // kind => where its email goes (override with notify_<kind> in jds-config.php)
 const JDS_FORMS = ['region' => 'admin@justdostuff.eu', 'idea' => 'ideas@justdostuff.eu', 'contact' => 'admin@justdostuff.eu'];
+// The idea form's "About" choices (web/make_pages.py app_options: keep in step)
+const JDS_IDEA_ABOUT = ['justdashboards' => 'JustDashboards', 'justgoup' => 'JustGoUp', 'justgohigher' => 'JustGoHigher',
+    'justgofurther' => 'JustGoFurther', 'justpushmore' => 'JustPushMore', 'justpullharder' => 'JustPullHarder',
+    'justpumpmore' => 'JustPumpMore', 'site' => 'The website'];
 const JDS_FORM_PER_IP = 2;       // sends per visitor per day, for each form
 const JDS_FORM_PER_DAY = 100;    // all forms and visitors together, per day: a flood stops here
 const JDS_FORM_MIN_MS = 3000;    // a person takes longer than this to fill a form
@@ -308,6 +343,11 @@ function jds_form(PDO $db, array $c, ?array $b, string $ip): array {
         $text = jds_text($b['text'] ?? null, 3000, true);
         if (!$text || mb_strlen($text) < 5) return [400, ['error' => 'Please write a few words first.']];
         if ($kind === 'contact' && $email === null) return [400, ['error' => 'Please add your email, so we can answer.']];
+        if ($kind === 'idea') {                 // what it's about, kept at the top of the idea (no new column)
+            $about = JDS_IDEA_ABOUT[$b['app'] ?? ''] ?? null;
+            if ($about === null) return [400, ['error' => "Please pick what it's about."]];
+            $text = "About: $about\n\n$text";
+        }
     }
 
     // Limits first, so a flood costs one or two small queries each.
@@ -326,8 +366,9 @@ function jds_form(PDO $db, array $c, ?array $b, string $ip): array {
     $to = $c['notify_' . $kind] ?? JDS_FORMS[$kind];
     if ($kind !== 'region') {
         $db->prepare('INSERT INTO messages (kind, text, email, created) VALUES (?, ?, ?, NOW())')->execute([$kind, $text, $email]);
-        $first = mb_substr(strtok($text, "\n"), 0, 60);
-        jds_notify($to, ($kind === 'idea' ? 'Idea: ' : 'Contact: ') . $first,
+        $first = mb_substr(strtok($kind === 'idea' ? preg_replace('/^About: [^\n]*\n\n/', '', $text) : $text, "\n"), 0, 60);
+        $subject = $kind === 'idea' ? 'Idea (' . (JDS_IDEA_ABOUT[$b['app']] ?? '?') . '): ' : 'Contact: ';
+        jds_notify($to, $subject . $first,
             "$text\n\nFrom: " . ($email ?? '(no email)') . "\n", $email);
         return [201, ['ok' => true]];
     }
@@ -359,4 +400,13 @@ function jds_notify(string $to, string $subject, string $text, ?string $replyTo 
     $h = "From: JustDoStuff.eu <no-reply@justdostuff.eu>\r\nContent-Type: text/plain; charset=utf-8";
     if ($replyTo) $h .= "\r\nReply-To: $replyTo";   // validated by FILTER_VALIDATE_EMAIL: no line breaks
     if (!@mail($to, $subject, $text, $h)) error_log('jds notify: mail() failed');
+}
+
+// The projects deleted on the web that the app hasn't applied yet: [project id => [session ids]].
+function jds_project_deletes(PDO $db, string $syncId): array {
+    $q = $db->prepare('SELECT project_id, sessions FROM project_deletes WHERE sync_id = ?');
+    $q->execute([$syncId]);
+    $out = [];
+    foreach ($q->fetchAll() as $r) $out[$r['project_id']] = json_decode($r['sessions'], true) ?: [];
+    return $out;
 }

@@ -5,13 +5,17 @@
 Puts your **JustGoUp** bouldering sessions into Garmin Connect **with one route per boulder**:
 the Routes tab, route count, hardest grade and climbing time, like Garmin's own climbing activity.
 
+From 0.4.0 it does the same for **JustGoHigher** rope-climbing sessions: one route per climb, graded
+in French, UIAA or YDS, with each climb's height, falls and takes and a height chart. Each app gets its own
+dashboard tab (Bouldering, Rope climbing). Both apps' sessions are imported in one go.
+
 Connect IQ apps can't write Garmin's climbing routes. So with **Save to › MyStuff** the watch keeps the
 session for this app, which builds the complete activity on your computer and copies it back to the
 watch. The watch uploads it to Garmin Connect at its next sync.
 
 ## Download
 
-Version 0.3.9 (all versions: [releases](https://github.com/G-JustGoUp/JustDashboards/releases)):
+Version 0.4.0 (all versions: [releases](https://github.com/G-JustGoUp/JustDashboards/releases)):
 
 | Computer | Download |
 |---|---|
@@ -23,7 +27,7 @@ Not sure which Mac you have? Apple menu › **About This Mac**: "Apple M…" is 
 
 ## Use it
 
-1. On the watch, in JustGoUp: **Settings › Save to › MyStuff** (called *GoUp* in older versions of JustGoUp). (The default, *Garmin Connect*,
+1. On the watch, in JustGoUp (or JustGoHigher): **Settings › Save to › MyStuff** (called *GoUp* in older versions of JustGoUp). (The default, *Garmin Connect*,
    saves sessions as Garmin activities straight away, without routes.)
 2. Climb and save your sessions as usual. The watch keeps about 25 sessions for the converter.
 3. Connect the watch to your computer by USB (the header says *Watch connected*), open JustDashboards and
@@ -43,7 +47,7 @@ across sessions in the dashboard's **Projects**). Every change can be undone.
 on the computer); saved or not, the next import uses them, so the activity files have them too.
 
 JustDashboards is one window: the **dashboard**, with the import button (**Import from watch**, a box with
-an arrow pointing in), the share button (**Help make it better**) and a **•••** menu (**Edit sessions**, **Show activities folder**, **Export to CSV/JSON**, **My dashboards on the web**, **Send an idea**, and **Update** when
+an arrow pointing in), the share button (**Help us with Stuff**) and a **•••** menu (**Edit sessions**, **Show activities folder**, **Export to CSV/JSON**, **My dashboards on the web**, **Send an idea**, and **Update** when
 there is a new version) at the top. The dashboard shows every imported session, for the last month, 3 or 6 months, year,
 or all of it (the slider at the top), and updates by itself after an import. One scrolling page:
 - **Overview:** send rate, your level and tries per send, each with its trend, your level as a line, and
@@ -89,9 +93,9 @@ changes, so an old copy stops working. Sessions backed up before 0.3.7 come back
 Ideas and wishes: **••• › Send an idea**, or [ideas@justdostuff.eu](mailto:ideas@justdostuff.eu).
 Your data, privacy or anything else: [admin@justdostuff.eu](mailto:admin@justdostuff.eu).
 
-## Help make it better (optional)
+## Help us with Stuff (optional)
 
-**Help make it better** shares anonymised session data to improve JustGoUp's landing detection (false stops, missed landings). It only sends
+**Help us with Stuff** shares anonymised session data to improve JustGoUp's landing detection (false stops, missed landings). It only sends
 when you click it, look at the data and press **Send**. The window lists every field with the reason for it,
 and shows exactly what would be sent. Sent: the share format, the activity type (bouldering), JustGoUp version, watch family (e.g. fēnix 7),
 and per session the recorded minutes, each attempt's timing, how it ended, landing impact, result, boulder

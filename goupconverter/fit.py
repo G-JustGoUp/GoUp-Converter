@@ -14,6 +14,32 @@ FMT = {0x00: "B", 0x01: "b", 0x02: "B", 0x83: "h", 0x84: "H", 0x85: "i", 0x86: "
 CLIMB, REST = 9, 10
 
 
+# Rope grades (JustGoHigher): FIT profile 21.217 climb_grading_scale 0 YDS, 1 UIAA, 2 French, and each
+# scale's grade values. Grades Garmin doesn't have (French 5a+, 5b+, 5c+, 9b+, 9c) take the one below.
+SCALE_YDS, SCALE_UIAA, SCALE_FRENCH = 0, 1, 2
+FRENCH_IDX = {"3": 2, "4a": 3, "4b": 4, "4c": 5, "5a": 6, "5a+": 6, "5b": 7, "5b+": 7, "5c": 8, "5c+": 8,
+              "6a": 9, "6a+": 10, "6b": 11, "6b+": 12, "6c": 13, "6c+": 14, "7a": 15, "7a+": 16, "7b": 17,
+              "7b+": 18, "7c": 19, "7c+": 20, "8a": 21, "8a+": 22, "8b": 23, "8b+": 24, "8c": 25, "8c+": 26,
+              "9a": 27, "9a+": 28, "9b": 29, "9b+": 29, "9c": 29}
+UIAA_IDX = {g: i for i, g in enumerate(["1", "2", "3", "4-", "4", "4+", "5-", "5", "5+", "6-", "6", "6+",
+                                         "7-", "7", "7+", "8-", "8", "8+", "9-", "9", "9+", "10-", "10", "10+",
+                                         "11-", "11", "11+", "12-"])}
+UIAA_IDX["12"] = UIAA_IDX["12-"]
+YDS_IDX = {**{f"5.{n}": n - 1 for n in range(5, 10)},                    # 5.5 = 4 ... 5.9 = 8
+           **{f"5.{n}{x}": 10 + (n - 10) * 5 + k for n in range(10, 16) for k, x in enumerate("abcd")}}
+
+
+def rope_difficulty(grade, scale):
+    """(Garmin scale code, grade value) for a JustGoHigher grade on its scale (0 French, 1 UIAA, 2 YDS);
+    (French, None) for a gym colour."""
+    g = (grade or "").strip()
+    if scale == 1:
+        return SCALE_UIAA, UIAA_IDX.get(g)
+    if scale == 2:
+        return SCALE_YDS, YDS_IDX.get(g)
+    return SCALE_FRENCH, FRENCH_IDX.get(g.lower())
+
+
 def difficulty(grade):
     """(Garmin scale code, grade index) for a Font or V grade; (Font, None) otherwise
     (gym colours: no grade Garmin knows)."""

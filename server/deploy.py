@@ -6,6 +6,7 @@
                                           then mark them exported
   python3 server/deploy.py --export-all   download every share (to calibrate again from scratch,
                                           or a new app); marks the new ones exported too
+  add --climb to either to export JustGoHigher's rope-climbing shares (table climb_shares)
 
 Needs a Cloudflare API token in ~/.config/cloudflare/token (Workers: Editor,
 D1: Edit, Account Settings: Read). The token is never printed.
@@ -95,18 +96,19 @@ def export(acc, dbid, everything):
     import datetime
     q = lambda sql: ok(call("POST", f"/accounts/{acc}/d1/database/{dbid}/query", {"sql": sql}), "export")[0]["results"]
     where = "" if everything else "WHERE exported IS NULL"
-    rows = q(f"SELECT id, received, app, watch, sessions, body, exported FROM shares {where} ORDER BY id")
+    table = "climb_shares" if "--climb" in sys.argv else "shares"
+    rows = q(f"SELECT id, received, app, watch, sessions, body, exported FROM {table} {where} ORDER BY id")
     if not rows:
         print("nothing new to export")
         return
     now = datetime.datetime.now()
     day = now.date().isoformat()
     stamp = now.strftime("%Y-%m-%d-%H%M%S")   # never overwrite an earlier export
-    out = Path.cwd() / (f"shares-all-{stamp}.json" if everything else f"shares-{stamp}.json")
+    out = Path.cwd() / (f"{table.replace('_', '-')}-all-{stamp}.json" if everything else f"{table.replace('_', '-')}-{stamp}.json")
     out.write_text(json.dumps(rows, ensure_ascii=False, indent=1))
     new = [r["id"] for r in rows if r["exported"] is None]
     if new:   # only once the file is safely written
-        q(f"UPDATE shares SET exported = '{day}' WHERE id IN ({','.join(str(int(i)) for i in new)})")
+        q(f"UPDATE {table} SET exported = '{day}' WHERE id IN ({','.join(str(int(i)) for i in new)})")
     print(f"{len(rows)} shares ({len(new)} new) -> {out.name}")
 
 
