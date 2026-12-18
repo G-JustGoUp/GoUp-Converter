@@ -110,8 +110,8 @@ svg text{font-family:inherit}
 <body>
 <header>
  <div class="bar">
-  <span id="back" class="label" style="display:none;cursor:pointer;font-size:14px;white-space:nowrap" onclick="leaveView()">← Dashboard</span>
-  <h1 id="title">Dashboard</h1>
+  <span id="back" class="label" style="display:none;cursor:pointer;font-size:14px;white-space:nowrap" onclick="leaveView()">← Dashboards</span>
+  <div><h1 id="title">Dashboards</h1><div id="ver" class="label" title="JustDashboards version"></div></div>
   <span id="watch" class="pill"></span>
   <span id="syncChip" class="pill" role="button" tabindex="0" onclick="openSync()" style="cursor:pointer;display:none"
     title="Sync2Stuff: back up your sessions to JustDoStuff.eu. Click to turn it on or off and choose what is included."></span>
@@ -211,7 +211,7 @@ if (WEB) {
       /* no tab: every activity; a backup from before 0.4.0 has no "all": its one sport instead */
       data: async i => (SNAP.sports[WSPORT || (SNAP.sports.all ? "all" : sports[0])] || {ranges: []}).ranges[i] || empty,
       stamp: async () => (SNAP.made || "") + WSPORT,
-      state: async () => ({watch: undefined, busy: false, job: null, sync: {}}),
+      state: async () => ({watch: undefined, busy: false, job: null, sync: {}, version: SNAP.app_version}),   /* the app that made the backup */
       whats_new: async () => null,
       session: async id => (SNAP.details || {})[id] || null,
       project: async id => (SNAP.projects || {})[id] || null,
@@ -279,6 +279,7 @@ document.addEventListener("pointerdown", e => {
 
 async function tick() {
   ST = await api().state();
+  $("#ver").textContent = ST.version ? (WEB ? `JustDashboards ${ST.version}` : ST.version) : "";
   const w = $("#watch");
   if (ST.watch === true) { w.textContent = "● Watch\nconnected"; w.style.cssText = "background:var(--good-bg);color:var(--good)"; }
   else if (ST.watch === false) { w.textContent = "○ No watch\nconnected"; w.style.cssText = "background:var(--faint);color:var(--muted)"; }
@@ -324,7 +325,7 @@ function setView(v) {
   $("#slider").style.visibility = v === "dash" ? "visible" : "hidden";
   $("#shareBtn").style.display = v === "dash" ? "flex" : "none";
   $("#back").style.display = v === "dash" ? "none" : "inline";
-  $("#title").textContent = {dash: "Dashboard", edit: "Edit sessions", share: "Help us with Stuff", settings: "Settings"}[v];
+  $("#title").textContent = {dash: "Dashboards", edit: "Edit sessions", share: "Help us with Stuff", settings: "Settings"}[v];
   window.scrollTo(0, 0);
 }
 
