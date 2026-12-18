@@ -119,7 +119,7 @@ class Api:
             if self._busy():
                 return False
             self._stop = False
-            self._job = {"kind": kind, "lines": [], "done": False, "error": None}
+            self._job = {"kind": kind, "lines": [], "done": False, "error": None, "started": time.time()}
         job = self._job
 
         def go():
