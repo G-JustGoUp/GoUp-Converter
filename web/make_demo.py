@@ -54,6 +54,49 @@ def session(day, n, lo, hi, rnd, projects):
             "out_temp": round(rnd.uniform(1, 9), 1), "humidity": rnd.randint(55, 85), "sport": "boulder"}
 
 
+def rope_session(day, n, lo, hi, rnd):
+    """A JustGoHigher session: routes on lead, top-rope or auto-belay, French grades."""
+    start = int(datetime.datetime.combine(day, datetime.time(18, 0), datetime.timezone.utc).timestamp())
+    att, t = [], 180
+    for r in range(n):
+        g, style = rnd.randint(lo, hi), rnd.choice(["Lead", "Lead", "Top-rope", "Auto-belay"])
+        goes = rnd.choice([1, 1, 1, 2])
+        for j in range(goes):
+            falls = 0 if rnd.random() < .6 else rnd.randint(1, 2)
+            takes = 0 if rnd.random() < .7 else 1
+            top = rnd.random() < .8
+            res = ("Flash" if j == 0 else "Sent") if top and not falls and not takes else ("Sent" if top else "Fell")
+            res = "Flash" if res == "Sent" and j == 0 and not falls and not takes else res
+            height = round(rnd.uniform(12, 18) if top else rnd.uniform(5, 12), 1)
+            climb = rnd.randint(150, 420)
+            att.append({"start": t, "climb_ms": climb * 1000, "end": t + climb, "g": g, "grade": mi.FRENCH[g],
+                        "result": res, "ended_by": "Lower-off", "landing_g": 0.0, "hrr": rnd.randint(15, 35),
+                        "problem": r, "motion": [], "motion_raw": "", "pressure": [], "project": None,
+                        "height": height, "falls": falls, "takes": takes, "rests": takes, "style": style,
+                        "top_s": climb - 30})
+            t += climb + rnd.randint(300, 600)
+    hr = [rnd.randint(88, 104) for _ in range(t)]
+    for a in att:
+        on = a["climb_ms"] // 1000
+        for s in range(a["start"], min(t, a["start"] + on + 60)):
+            hr[s] = rnd.randint(128 + a["g"], 150 + a["g"]) if s < a["start"] + on else rnd.randint(104, 118)
+    return {"id": format(start, "x"), "start": start, "tz": 3600, "scale": mi.ROPE_OFFSET, "rope_scale": 0,
+            "active": t, "elapsed": t, "max_g": None, "metres": round(sum(a["height"] for a in att), 1),
+            "attempts": att, "place": PLACE, "version": "0.1.0", "events": [], "hr": hr, "avg_hr": None, "max_hr": None,
+            "ae": round(rnd.uniform(2, 3.5), 1), "an": round(rnd.uniform(.3, 1.5), 1), "kcal": rnd.randint(400, 750),
+            "bb_start": rnd.randint(55, 85), "bb_end": rnd.randint(20, 45), "stress_start": rnd.randint(18, 35),
+            "stress_end": rnd.randint(30, 50), "wrist": round(rnd.uniform(29.5, 32.5), 1),
+            "out_temp": round(rnd.uniform(1, 9), 1), "humidity": rnd.randint(55, 85), "sport": "climb"}
+
+
+def rope_until(today):
+    rnd, out = random.Random(11), []
+    for k in range(18):                                     # about once a week, French 5c-7a
+        day = today - datetime.timedelta(days=7 * (17 - k) + 2 + rnd.randint(0, 1))
+        out.append(rope_session(day, rnd.randint(5, 8), 8 + k // 6, 12 + k // 5, rnd))
+    return out
+
+
 def sessions_until(today):
     rnd, out = random.Random(7), []
     for k in range(40):                                     # about two sessions a week, slowly harder
@@ -68,14 +111,16 @@ def sessions_until(today):
 
 
 def main(today=None):
-    all_s = sessions_until(today or datetime.date.today())
+    today = today or datetime.date.today()
+    by = {"boulder": sessions_until(today), "climb": rope_until(today)}
+    by["all"] = sorted(by["boulder"] + by["climb"], key=lambda x: x["start"])
     share = dict.fromkeys(("heart_rate", "body_battery", "stress", "location", "atmospheric", "skin_temp"), True)
-    with mock.patch.object(progress, "load", lambda state=None, sport="boulder": all_s if sport in ("all", "boulder") else []):
+    with mock.patch.object(progress, "load", lambda state=None, sport="boulder": by.get(sport, [])):
         snap = sync2stuff.dashboard_snapshot(None, share)
     snap["demo"] = True
     out = ROOT / "web" / "public" / "d" / "demo.json"
     out.write_text(json.dumps(snap, separators=(",", ":")))
-    print(f"{out.relative_to(ROOT)}: {len(all_s)} sessions, {len(snap['projects'])} projects, {out.stat().st_size // 1024} KB")
+    print(f"{out.relative_to(ROOT)}: {len(by['boulder'])} bouldering and {len(by['climb'])} rope-climbing sessions, {len(snap['projects'])} projects, {out.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":
