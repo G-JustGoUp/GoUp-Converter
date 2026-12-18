@@ -10,8 +10,9 @@ MariaDB (cPanel). Design: [JustDashboards web sync on JustDoStuff.eu](https://cl
 | `public/api/index.php` | The Sync2Stuff API (calls listed at the top of the file) |
 | `public/api/cron.php` | Daily cleanup: deletes data 12 months after its last sync |
 | `public/privacy.html` | The privacy policy the app links to |
-| `public/justgoup/request-region/`, `public/idea/`, `public/contact/` | The forms (written by `make_pages.py`), sent to `POST /api/form` |
-| `public/<app>/` | One presentation page per app (the homepage cards open them), written by `make_pages.py` |
+| `public/index.html`, `public/<app>/`, `public/contact/` | Homepage (Latest news + app cards), one features page per app, and Get in touch (one form: question, idea or region request, sent to `POST /api/form`). All written by `make_pages.py` |
+| `public/site.css`, `public/site.js`, `public/fonts/` | Shared look, light/dark switch, news carousel; fonts served from here (no Google Fonts) |
+| `public/idea/`, `public/justgoup/request-region/` | Old form addresses: `.htaccess` redirects them to `/contact/?topic=idea` / `?topic=region` |
 | `public/download.js` | Picks the JustDashboards download for the visitor's computer (homepage and its page) |
 | `schema.sql` | The database tables, run once |
 | `public/api/migrations/` | Database updates, applied automatically in name order (never served) |
@@ -75,7 +76,7 @@ command with `;`):
 
 ## Forms: region requests, ideas, contact
 
-`/justgoup/request-region/`, `/idea/` and `/contact/` post to `/api/form` (`jds_form` in `public/api/lib.php`).
+`/contact/` (Get in touch) posts to `/api/form` with `kind` contact, idea or region; the old `/idea/` and `/justgoup/request-region/` redirect there with the topic picked. It goes to `jds_form` in `public/api/lib.php`.
 Each one is saved in the database and emailed: region requests and contact to admin@justdostuff.eu, ideas to
 ideas@justdostuff.eu (change with `notify_region`, `notify_idea`, `notify_contact` in `~/jds-config.php`).
 

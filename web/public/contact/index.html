@@ -1,121 +1,158 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-js" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Contact · JustDoStuff</title>
+<title>Get in touch · JustDoStuff</title>
+<meta name="description" content="Ask a question, suggest an idea, or request a gym region for JustGoUp.">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="description" content="Contact: A question, a problem with an app, or your data: write to us and we&#x27;ll answer by email.">
-<!-- Made by web/make_pages.py from its APPS list. -->
-<style>
-  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #6e6e73; --bg: #fafafa; --card: #fff; --line: #e5e5ea; --c: #7048e8; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #f5f5f7; --muted: #a1a1a6; --bg: #0d0d0f; --card: #1a1a1d; --line: #2c2c2e; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
-  main { max-width: 960px; margin: 0 auto; padding: 40px 24px 48px; }
-  a { color: inherit; }
-  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
-  .back, .menu a { color: var(--muted); text-decoration: none; font-size: 15px; }
-  .back:hover, .menu a:hover { color: var(--fg); }
-  .menu { display: flex; gap: 10px; flex-wrap: wrap; }
-  .menu a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; }
-  .menu a:hover { border-color: var(--c); }
-  .menu a[aria-current] { color: var(--c); border-color: var(--c); }
-  form { display: grid; gap: 18px; max-width: 600px; }
-  select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
-  label .muted { font-weight: 400; }
-  input, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  input:focus, textarea:focus { outline: 2px solid var(--c); outline-offset: -1px; }
-  textarea { min-height: 140px; resize: vertical; }
-  button.button { border: 0; font: inherit; font-weight: 600; cursor: pointer; justify-self: start; }
-  button.button:disabled { opacity: 0.5; cursor: default; }
-  .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
-  #msg { margin: 0; font-weight: 600; min-height: 1.5em; }
-  #msg.ok { color: #2f9e44; }
-  #msg.err { color: #e03131; }
-  .hero { display: flex; gap: 32px; align-items: center; margin: 40px 0 48px; padding-bottom: 40px; border-bottom: 4px solid var(--c); }
-  .hero img { width: 120px; height: 120px; flex: none; }
-  .hero .mark { width: 120px; height: 120px; flex: none; border-radius: 28px; background: color-mix(in srgb, var(--c) 18%, transparent);
-                 color: var(--c); display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 700; }
-  .sport { color: var(--c); font-weight: 600; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; }
-  h1 { font-size: clamp(36px, 6vw, 56px); line-height: 1.05; margin: 4px 0 12px; letter-spacing: -0.02em; }
-  .tagline { font-size: 21px; color: var(--muted); margin: 0; }
-  .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
-  .feature { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
-  .feature h2 { font-size: 19px; margin: 0 0 6px; }
-  .feature p { margin: 0; color: var(--muted); }
-  .cta { margin-top: 40px; padding: 28px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
-  .cta h2 { margin: 0 0 8px; font-size: 22px; }
-  .cta p { margin: 0; color: var(--muted); }
-  .button { display: inline-block; padding: 11px 20px; border-radius: 10px; background: var(--fg); color: var(--bg); font-weight: 600; text-decoration: none; }
-  .button:hover { opacity: 0.85; }
-  .dl { margin-top: 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .muted { color: var(--muted); font-size: 15px; }
-  .others { margin-top: 14px !important; font-size: 15px; }
-  .status { display: inline-block; margin-top: 16px; font-size: 14px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
-             background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
-  footer { margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; display: flex; gap: 16px; flex-wrap: wrap; }
-  @media (max-width: 600px) { .hero { flex-direction: column; align-items: flex-start; gap: 20px; } .hero img, .hero .mark { width: 88px; height: 88px; } }
-</style>
+<link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<script>(function(){var d=document.documentElement,t;try{t=localStorage.getItem("jds-theme")}catch(e){}
+if(t!=="dark"&&t!=="light")t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";d.setAttribute("data-theme",t)})();</script>
+<!-- Made by web/make_pages.py: change it there. -->
 </head>
 <body>
-<main>
-  <nav class="top">
-    <a class="back" href="/">← JustDoStuff</a>
-    <span class="menu"><a href="/idea/">Submit an idea</a><a href="/contact/" aria-current="page">Contact</a></span>
-  </nav>
-  <section class="hero">
-    <img src="/logo.svg" alt="">
-    <div>
-      <div class="sport">JustDoStuff</div>
-      <h1>Contact</h1>
-      <p class="tagline">A question, a problem with an app, or your data: write to us and we&#x27;ll answer by email.</p>
-    </div>
-  </section>
+<a class="skip" href="#main">Skip to content</a>
+<div class="top">
+<header class="wrap site-head">
+<a class="brand" href="/"><img src="/logo.svg" alt="" width="40" height="40"><span>Just<b>Do</b>Stuff</span></a>
+<nav class="nav" aria-label="Site">
+<a href="/#apps">Apps</a>
+<a href="/contact/?topic=idea">Submit an idea</a>
+<a href="/contact/" aria-current="page">Contact</a>
+<button class="sw" type="button" role="switch" aria-checked="false" aria-label="Dark mode"><span class="track"><span class="knob"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><mask id="sw-cut"><rect width="24" height="24" fill="#FFFFFF"/><circle class="sw-cut" cx="30" cy="2" r="7" fill="#000000"/></mask><circle class="sw-core" cx="12" cy="12" r="5" fill="currentColor" mask="url(#sw-cut)"/><g class="sw-rays" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 1.5v2.2M12 20.3v2.2M1.5 12h2.2M20.3 12h2.2M4.6 4.6l1.5 1.5M17.9 17.9l1.5 1.5M4.6 19.4l1.5-1.5M17.9 6.1l1.5-1.5"/></g></svg></span></span></button>
+</nav>
+</header>
+<section class="wrap page-hero">
+<img src="/logo.svg" alt="" width="112" height="112">
+<div class="text">
+<span class="kicker">JustDoStuff</span>
+<h1>Get in touch</h1>
+<p>A question, an idea, a missing gym: pick one and tell us.</p>
+</div>
+</section>
+</div>
+<div class="lower" id="main">
+<section class="wrap touch">
+<div class="form-card" id="card">
+<form id="f" novalidate>
+<fieldset class="topics">
+<legend>What's it about?</legend>
+<div class="opts">
+<label class="opt" style="--ring: #F35E23">
+<input type="radio" name="topic" value="question" checked>
+<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#0E1013"/><circle cx="20" cy="20" r="16.5" fill="none" stroke="#F35E23" stroke-width="2.2" stroke-dasharray="4.6 3.04" stroke-linecap="round"/><text x="20" y="24.3" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">JDS</text></svg>
+<span class="t"><b>Ask a question</b><small>A problem, or your data</small></span>
+</label>
+<label class="opt" style="--ring: #F35E23">
+<input type="radio" name="topic" value="idea">
+<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#0E1013"/><circle cx="20" cy="20" r="16.5" fill="none" stroke="#F35E23" stroke-width="2.2" stroke-dasharray="4.6 3.04" stroke-linecap="round"/><g fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 25h7M17.5 28h5M20 11a6 6 0 0 0-3.5 10.9V23h7v-1.1A6 6 0 0 0 20 11z"/></g></svg>
+<span class="t"><b>Suggest an idea</b><small>A feature or an activity</small></span>
+</label>
+<label class="opt" style="--ring: #FFAB55">
+<input type="radio" name="topic" value="region">
+<img src="/justgoup-icon.svg" alt="">
+<span class="t"><b>Request a region</b><small>For JustGoUp</small></span>
+</label>
+</div>
+</fieldset>
 
-  <section class="cta">
-    <form id="f" novalidate>
-      <label>Message
-        <textarea name="text" maxlength="3000" required></textarea></label>
-      <label>Your email <span class="muted">So we can answer.</span>
-        <input name="email" type="email" maxlength="200" required autocomplete="email"></label>
-      <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
-      <button class="button" type="submit">Send</button>
-      <p id="msg" role="status"></p>
-    </form>
-    <p class="others muted">Kept for at most 12 months. See the
-      <a href="/privacy.html#forms">privacy policy</a>.</p>
-  </section>
+<fieldset class="fields" data-topic="question">
+<div class="fld"><label for="c-text">Message</label><textarea id="c-text" class="in" name="text" rows="7" maxlength="3000" required></textarea></div>
+<div class="fld"><label for="c-email">Your email</label><p class="hint" id="c-email-hint">So we can answer.</p>
+<input id="c-email" class="in" name="email" type="email" maxlength="200" required aria-describedby="c-email-hint" autocomplete="email"></div>
+</fieldset>
 
-  <footer>
-    <span>© JustDoStuff</span>
-    <a href="/">All apps</a>
-    <a href="/privacy.html">Privacy policy</a>
-    <a href="/idea/">Submit an idea</a>
-    <a href="/contact/">Contact</a>
-  </footer>
-</main>
+<fieldset class="fields" data-topic="idea" disabled>
+<div class="fld"><label for="i-app">About</label><div class="sel"><select id="i-app" class="in" name="app" required><option value="" disabled selected>Choose…</option><option value="justdashboards">JustDashboards</option><option value="justgoup">JustGoUp</option><option value="justgohigher">JustGoHigher</option><option value="justgofurther">JustGoFurther</option><option value="justpushmore">JustPushMore</option><option value="justpullharder">JustPullHarder</option><option value="justpumpmore">JustPumpMore</option><option value="site">The website (justdostuff.eu)</option></select><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div></div>
+<div class="fld"><label for="i-text">Your idea</label><textarea id="i-text" class="in" name="text" rows="7" maxlength="3000" required></textarea></div>
+<div class="fld"><label for="i-email">Email <span class="opt-word">(optional)</span></label><p class="hint" id="i-email-hint">If you'd like an answer.</p>
+<input id="i-email" class="in" name="email" type="email" maxlength="200" aria-describedby="i-email-hint" autocomplete="email"></div>
+</fieldset>
+
+<fieldset class="fields" data-topic="region" disabled>
+<div class="fld"><label for="r-region">Region or city</label><input id="r-region" class="in" name="region" maxlength="120" required placeholder="e.g. Lisbon, Portugal" autocomplete="off"></div>
+<div class="fld"><label for="r-gyms">Gyms</label><p class="hint" id="r-gyms-hint">One per line: the gym's name, and its website if you know it.</p>
+<textarea id="r-gyms" class="in" name="gyms" rows="6" maxlength="1500" required aria-describedby="r-gyms-hint" placeholder="Gym name, https://…"></textarea></div>
+<div class="fld"><label for="r-email">Email <span class="opt-word">(optional)</span></label><p class="hint" id="r-email-hint">Only to tell you when the region is added.</p>
+<input id="r-email" class="in" name="email" type="email" maxlength="200" aria-describedby="r-email-hint" autocomplete="email"></div>
+</fieldset>
+
+<div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+<p id="msg" role="alert"></p>
+<div class="send-row">
+<button class="btn" type="submit">Send</button>
+<p><span id="keep">Kept for at most 12 months.</span> See the <a href="/privacy.html#forms">privacy policy</a>.</p>
+</div>
+</form>
+<div class="done" id="done" role="status" hidden>
+<h2 id="done-h" tabindex="-1"></h2>
+<p id="done-p"></p>
+<button class="btn-line" type="button" id="again">Send something else</button>
+</div>
+</div>
+<aside class="aside">
+<div><h2>We answer by email</h2><p>Leave your email if you'd like to hear back. For questions it's needed so we can reply.</p></div>
+<div><h2>Missing gym?</h2><p>Pick "Request a region". Once added, it appears on your watch under Region › More regions.</p></div>
+</aside>
+</section>
+<footer class="foot">
+<div class="wrap">
+<span>© JustDoStuff</span>
+<nav aria-label="More"><a href="/">All apps</a><a href="/contact/?topic=idea">Submit an idea</a><a href="/contact/">Contact</a><a href="/privacy.html">Privacy policy</a></nav>
+</div>
+</footer>
+</div>
+<script src="/site.js"></script>
 <script>
 (function () {
-  var t0 = Date.now(), f = document.getElementById('f'), msg = document.getElementById('msg');
-  function say(text, ok) { msg.textContent = text; msg.className = ok ? 'ok' : 'err'; }
-  f.addEventListener('submit', function (ev) {
+  var T = {"question": {"kind": "contact", "ring": "#F35E23", "keep": "Kept for at most 12 months.", "thanks": "Thanks, it's on its way.", "after": "We'll answer by email.", "again": "Thanks, it's on its way.", "need": "Please write your message and your email."}, "idea": {"kind": "idea", "ring": "#F35E23", "keep": "Kept for at most 12 months.", "thanks": "Thanks for the idea.", "after": "We read every one. If you left your email, we'll get back to you.", "again": "Thanks for the idea.", "need": "Please pick what it's about and write a few words."}, "region": {"kind": "region", "ring": "#FFAB55", "keep": "Kept until the region is added, and at most 12 months.", "thanks": "Thanks, request received.", "after": "Once it's added, the region appears under Region › More regions on your watch.", "again": "Others asked for this region too, so it moves up the list.", "need": "Please fill in the region and at least one gym."}};
+  var t0 = Date.now(), f = document.getElementById("f"), card = document.getElementById("card"), msg = document.getElementById("msg");
+  var done = document.getElementById("done"), btn = f.querySelector("button[type=submit]");
+  function topic() { return f.querySelector("input[name=topic]:checked").value; }
+  function pick(id) {
+    if (!T[id]) id = "question";
+    f.querySelector("input[name=topic][value=" + id + "]").checked = true;
+    f.querySelectorAll("fieldset[data-topic]").forEach(function (fs) { fs.disabled = fs.getAttribute("data-topic") !== id; });
+    card.style.setProperty("--ring", T[id].ring);
+    document.getElementById("keep").textContent = T[id].keep;
+    say("");
+  }
+  function say(text) { msg.textContent = text; msg.className = text ? "err" : ""; }
+  f.addEventListener("change", function (ev) { if (ev.target.name === "topic") pick(ev.target.value); });
+  // ?topic=idea|region (the old form addresses forward here with it), #idea also works; ?app=<slug> picks the idea's app
+  var q = /[?&]topic=([a-z]+)/.exec(location.search), h = location.hash.replace("#", "");
+  pick(q ? q[1] : (T[h] ? h : "question"));
+  var app = /[?&]app=([a-z]+)/.exec(location.search), sel = f.querySelector("select[name=app]");
+  if (app && sel.querySelector('option[value="' + app[1] + '"]')) sel.value = app[1];
+
+  f.addEventListener("submit", function (ev) {
     ev.preventDefault();
-    if (f.text.value.trim().length < 5 || !f.email.value.trim()) { say("Please write your message and your email."); return; }
-    var d = { kind: "contact", ms: Date.now() - t0 };
-    Array.prototype.forEach.call(f.elements, function (el) { if (el.name) d[el.name] = el.value; });
-    var b = f.querySelector('button'); b.disabled = true; say('Sending…', true);
-    fetch('/api/form', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
+    var id = topic(), fs = f.querySelector('fieldset[data-topic="' + id + '"]'), d = { kind: T[id].kind, ms: Date.now() - t0 };
+    fs.querySelectorAll("[name]").forEach(function (el) { d[el.name] = el.value.trim(); });
+    d.website = f.elements.website.value;
+    var bad = id === "region" ? (d.region.length < 2 || !d.gyms)
+            : id === "idea" ? (!d.app || d.text.length < 5)
+            : (d.text.length < 5 || !d.email);
+    if (bad) { say(T[id].need); return; }
+    btn.disabled = true; btn.textContent = "Sending…"; say("");
+    fetch("/api/form", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(d) })
       .then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
       .then(function (x) {
-        if (x[0]) { f.reset(); say(x[1].again ? "Thanks! We'll answer by email." : "Thanks! We'll answer by email.", true); }
-        else { say(x[1].error || 'That didn’t work. Please try again later.'); }
+        if (!x[0]) { say(x[1].error || "That didn’t work. Please try again later."); return; }
+        fs.querySelectorAll("[name]").forEach(function (el) { if (el.tagName !== "SELECT") el.value = ""; });
+        document.getElementById("done-h").textContent = T[id].thanks;
+        document.getElementById("done-p").textContent = x[1].again ? T[id].again : T[id].after;
+        f.hidden = true; done.hidden = false; document.getElementById("done-h").focus();
       })
-      .catch(function () { say('That didn’t work. Please check your connection and try again.'); })
-      .then(function () { b.disabled = false; });
+      .catch(function () { say("That didn’t work. Please check your connection and try again."); })
+      .then(function () { btn.disabled = false; btn.textContent = "Send"; });
+  });
+  document.getElementById("again").addEventListener("click", function () {
+    done.hidden = true; f.hidden = false; t0 = Date.now(); f.querySelector("input[name=topic]:checked").focus();
   });
 })();
 </script>

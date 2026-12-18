@@ -70,7 +70,7 @@ PAGE = """<!DOCTYPE html>
 <main>
   <nav class="top">
     <a class="back" href="/">← JustDoStuff</a>
-    <span class="menu"><a href="/idea/">Submit an idea</a><a href="/contact/">Contact</a></span>
+    <span class="menu"><a href="/contact/?topic=idea">Submit an idea</a><a href="/contact/">Contact</a></span>
   </nav>
   <section class="hero">
     <img src="/logo.svg" alt="">
@@ -93,7 +93,7 @@ PAGE = """<!DOCTYPE html>
     <span>© JustDoStuff</span>
     <a href="/">All apps</a>
     <a href="/privacy.html">Privacy policy</a>
-    <a href="/idea/">Submit an idea</a>
+    <a href="/contact/?topic=idea">Submit an idea</a>
     <a href="/contact/">Contact</a>
   </footer>
 </main>{script}
