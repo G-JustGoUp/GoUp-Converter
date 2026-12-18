@@ -8,7 +8,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-from . import core, edits, sessions
+from . import core, edits, projectdel, sessions
 from .theme import BG, FG, FIELD, MUTED, SELECT
 
 SCALE_NAMES = {0: "Font", 1: "V", 2: "circuit", 10: "French", 11: "UIAA", 12: "YDS", 13: "circuit"}
@@ -22,12 +22,13 @@ def load(state=None, sport="boulder"):
     if sport == "all":
         return sorted((s for k in SPORTS for s in load(state, k)), key=lambda s: s["start"])
     state = Path(state or core.data_dir())
-    out = []
+    out, gone = [], projectdel.load(state)
     for f in sorted((state / "sessions").glob("*.json")) if (state / "sessions").exists() else []:
         try:
             rec = json.loads(f.read_text())
             if sessions.sport_of(rec["line"]) != sport:
                 continue
+            rec["line"] = projectdel.clean(rec["line"], gone, rec.get("circuits"))     # deleted projects: no links
             s = sessions.parse_line(rec["line"], rec.get("circuits"))
         except (ValueError, KeyError, IndexError):
             continue
@@ -147,7 +148,7 @@ def projects(all_sessions):
             if not p:
                 continue
             key = (s["place"], p["id"])
-            e = found.setdefault(key, {"place": s["place"] or "no place", "colour": p["colour"], "tries": 0,
+            e = found.setdefault(key, {"id": project_id(*key), "place": s["place"] or "no place", "colour": p["colour"], "tries": 0,
                                        "days": [], "sent": None, "to_send": None})
             e["grade"] = a["grade"]                   # the latest grade given
             e["tries"] += 1
@@ -159,6 +160,39 @@ def projects(all_sessions):
     for e in out:
         e["first"], e["last"] = e["days"][0], e["days"][-1]
     return sorted(out, key=lambda e: e["last"], reverse=True)
+
+
+project_id = projectdel.project_id
+
+
+def project_detail(all_sessions, pid, top=None):
+    """One project's own page: its numbers, then each session it was tried in, with every try
+    (result, climb time, heart rate from 10 s before to 60 s after it, the drop in the 60 s after)
+    and that session's Body Battery, stress, skin and air temperature. None if there's no such project."""
+    p = next((x for x in projects(all_sessions) if x["id"] == pid), None)
+    if not p:
+        return None
+    iso = lambda d: d.isoformat() if d else None
+    days = []
+    for s in sorted(all_sessions, key=lambda x: x["start"]):
+        tries = [a for a in s["attempts"] if a.get("project") and project_id(s["place"], a["project"]["id"]) == pid]
+        if not tries:
+            continue
+        hr, out = s["hr"], []
+        for a in tries:
+            end = a["start"] + max(1, a["climb_ms"] // 1000)
+            seg = hr[max(0, a["start"] - 10):end + 60]
+            on = [v for v in hr[a["start"]:end] if v]
+            out.append({"result": "Tried" if a["result"] == "Fell" else "Sent", "grade": a["grade"],   # a project has tries and a send, no flash
+                        "climb_s": round(a["climb_ms"] / 1000), "landing_g": a.get("landing_g"),
+                        "hrr": a["hrr"] if a["hrr"] >= 0 else None,
+                        "hr": seg if any(seg) else [], "hr_from": max(0, a["start"] - 10) - a["start"],
+                        "hr_avg": round(sum(on) / len(on)) if on else None, "hr_max": max(on) if on else None})
+        t = datetime.datetime.fromtimestamp(s["start"] + s["tz"], datetime.timezone.utc)
+        days.append({"session": s["id"], "date": day(s).isoformat(), "time": f"{t:%H:%M}", "tries": out,
+                     "bb": [s.get("bb_start"), s.get("bb_end")], "stress": [s.get("stress_start"), s.get("stress_end")],
+                     "skin": s.get("wrist"), "air": s.get("out_temp"), "humidity": s.get("humidity")})
+    return dict(p, days=days, first=iso(p["first"]), last=iso(p["last"]), sent=iso(p["sent"]), max_hr=top)
 
 
 RANGES = (("1 month", 30), ("3 months", 91), ("6 months", 182), ("1 year", 365), ("All", None))

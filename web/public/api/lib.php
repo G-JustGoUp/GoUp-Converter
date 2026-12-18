@@ -54,7 +54,7 @@ function jds_delete_user(PDO $db, string $dataDir, string $syncId, string $reaso
         }
         rmdir($dir);
     }
-    foreach (['files', 'login_codes', 'web_sessions'] as $t) {
+    foreach (['files', 'login_codes', 'web_sessions', 'project_deletes'] as $t) {
         $db->prepare("DELETE FROM $t WHERE sync_id = ?")->execute([$syncId]);
     }
     $db->prepare('DELETE FROM users WHERE sync_id = ?')->execute([$syncId]);
@@ -140,8 +140,38 @@ const JDS_SHOWN = ['heart_rate' => 'Heart rate', 'body_battery' => 'Body Battery
 
 // The web dashboards: removes what the user doesn't share from every dashboard in a snapshot
 // (the app does the same before uploading; goupconverter/sync2stuff.py strip_dashboard).
+// Removes deleted projects (ids) from a web snapshot: the project pages and the Projects cards.
+function jds_drop_projects(array &$snap, array $ids): void {
+    if (!$ids) return;
+    foreach ($ids as $id) unset($snap['projects'][$id]);
+    foreach (($snap['sports'] ?? []) as $sport => $one) {
+        foreach (($one['ranges'] ?? []) as $i => $d) {
+            if (!is_array($d) || !is_array($d['projects'] ?? null)) continue;
+            $snap['sports'][$sport]['ranges'][$i]['projects'] = array_values(array_filter($d['projects'],
+                fn($p) => !is_array($p) || !in_array($p['id'] ?? null, $ids, true)));
+        }
+    }
+}
+
 function jds_strip_snapshot(array &$snap, array $flags): void {
     $hr = !empty($flags['heart_rate']); $bb = !empty($flags['body_battery']); $loc = !empty($flags['location']);
+    foreach (($snap['projects'] ?? []) as $id => $p) {           // the project pages (as sync2stuff.strip_project)
+        if (!is_array($p)) continue;
+        if (!$loc) $p['place'] = '';
+        if (!$hr) $p['max_hr'] = null;
+        foreach (($p['days'] ?? []) as $j => $day) {
+            if (!is_array($day)) continue;
+            if (!$bb) $day['bb'] = [null, null];
+            if (empty($flags['stress'])) $day['stress'] = [null, null];
+            if (empty($flags['skin_temp'])) $day['skin'] = null;
+            if (empty($flags['atmospheric'])) { $day['air'] = null; $day['humidity'] = null; }
+            if (!$hr) foreach (($day['tries'] ?? []) as $k => $t) {
+                if (is_array($t)) $day['tries'][$k] = array_merge($t, ['hr' => [], 'hr_avg' => null, 'hr_max' => null, 'hrr' => null]);
+            }
+            $p['days'][$j] = $day;
+        }
+        $snap['projects'][$id] = $p;
+    }
     foreach (($snap['sports'] ?? []) as $sport => $one) {
         foreach (($one['ranges'] ?? []) as $i => $d) {
             if (!is_array($d)) continue;
@@ -370,4 +400,13 @@ function jds_notify(string $to, string $subject, string $text, ?string $replyTo 
     $h = "From: JustDoStuff.eu <no-reply@justdostuff.eu>\r\nContent-Type: text/plain; charset=utf-8";
     if ($replyTo) $h .= "\r\nReply-To: $replyTo";   // validated by FILTER_VALIDATE_EMAIL: no line breaks
     if (!@mail($to, $subject, $text, $h)) error_log('jds notify: mail() failed');
+}
+
+// The projects deleted on the web that the app hasn't applied yet: [project id => [session ids]].
+function jds_project_deletes(PDO $db, string $syncId): array {
+    $q = $db->prepare('SELECT project_id, sessions FROM project_deletes WHERE sync_id = ?');
+    $q->execute([$syncId]);
+    $out = [];
+    foreach ($q->fetchAll() as $r) $out[$r['project_id']] = json_decode($r['sessions'], true) ?: [];
+    return $out;
 }
