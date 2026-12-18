@@ -90,7 +90,9 @@ svg text{font-family:inherit}
 .prog{height:6px;border-radius:3px;background:var(--faint);margin:10px 0}.prog div{height:6px;border-radius:3px;background:var(--level);transition:width .4s}
 .log{font:12px/1.6 ui-monospace,Menlo,monospace;color:var(--muted);white-space:pre-wrap;max-height:240px;overflow:auto;margin-top:8px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20}
-.modal .card{max-width:480px}
+.modal .card{max-width:560px;max-height:calc(100vh - 48px);display:flex;flex-direction:column}
+#mtext{overflow-y:auto;min-height:0;font-size:14px;line-height:1.45}
+#mbtns{flex:none}
 .ed{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
 .slist div.s{padding:10px 12px;border-radius:10px;cursor:pointer}.slist div.s:hover{background:var(--faint)}
 .slist div.s.on{background:rgba(47,127,216,.18)}
