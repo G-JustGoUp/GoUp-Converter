@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes web/public/d/demo.json: made-up sessions for the demo of the web dashboards
+"""Makes web/public/api/demo.json (served by GET /api/demo, 24 hours from the first open): made-up sessions for the demo of the web dashboards
 (justdostuff.eu/d/app.html?demo), to show or design them without signing in. Nothing in it is real.
 
   python3 web/make_demo.py            (from the repository, with the app's requirements installed)
@@ -118,7 +118,7 @@ def main(today=None):
     with mock.patch.object(progress, "load", lambda state=None, sport="boulder": by.get(sport, [])):
         snap = sync2stuff.dashboard_snapshot(None, share)
     snap["demo"] = True
-    out = ROOT / "web" / "public" / "d" / "demo.json"
+    out = ROOT / "web" / "public" / "api" / "demo.json"
     out.write_text(json.dumps(snap, separators=(",", ":")))
     print(f"{out.relative_to(ROOT)}: {len(by['boulder'])} bouldering and {len(by['climb'])} rope-climbing sessions, {len(snap['projects'])} projects, {out.stat().st_size // 1024} KB")
 

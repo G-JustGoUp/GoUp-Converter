@@ -189,14 +189,15 @@ function api() { return window.pywebview && window.pywebview.api; }
 /* ---- web mode: this same page at JustDoStuff.eu/d/app.html, over the dashboards Sync2Stuff uploaded
    (GET /api/me/snapshot, one per preset time range and sport); no app, no watch ---- */
 const WEB = !window.pywebview && /^https?:$/.test(location.protocol);
-const DEMO = WEB && new URLSearchParams(location.search).has("demo");   /* /d/app.html?demo: made-up sessions (web/make_demo.py), no sign-in */
+const DEMO = WEB && new URLSearchParams(location.search).has("demo");   /* /d/app.html?demo: made-up sessions (web/make_demo.py), no sign-in, 24 hours from the first open */
 let SNAP = null, WSPORT = null;
 const SPORTS = {boulder: "Bouldering", climb: "Rope climbing", run: "Running"};
 if (WEB) {
   document.documentElement.classList.add("web");
   document.title = "My dashboards · JustDoStuff";
-  fetch(DEMO ? "/d/demo.json" : "/api/me/snapshot", {credentials: "same-origin"}).then(r => {
+  fetch(DEMO ? "/api/demo" : "/api/me/snapshot", {credentials: "same-origin"}).then(r => {
     if (r.status === 401) { location.replace("/d/"); return null; }
+    if (DEMO && !r.ok) { document.body.innerHTML = `<p style="font:16px system-ui;margin:40px">This demo link has expired. <a href="/">JustDoStuff.eu</a></p>`; return null; }
     return r.ok ? r.json() : {sports: {}};
   }).then(snap => {
     if (!snap) return;

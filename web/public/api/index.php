@@ -30,6 +30,8 @@
 //   POST   /api/me/projects/<id>/delete        deletes a project: gone from the web dashboards at once, and in the
 //                                              app at its next Sync2Stuff backup (its tries stay, as ordinary climbs)
 //   POST   /api/signout
+//   GET    /api/demo                           -> the demo dashboards (made-up sessions, web/make_demo.py) for
+//                                              24 hours from the first open; a new demo.json starts a new 24 hours
 //
 // From the forms on the site (/justgoup/request-region/, /idea/, /contact/):
 //   POST   /api/form                           {kind: region|idea|contact, ...}: see jds_form in lib.php,
@@ -54,6 +56,18 @@ function session_path(array $parts, int $from): ?array {
     if (count($parts) !== $from + 2) return null;
     [$sport, $sid] = [$parts[$from], $parts[$from + 1]];
     return in_array($sport, JDS_SPORTS, true) && preg_match('/^[0-9a-f]{1,16}$/', $sid) ? [$sport, $sid] : null;
+}
+
+if ($method === 'GET' && $parts === ['demo']) {
+    $f = __DIR__ . '/demo.json';
+    if (!is_file($f)) { jds_json(['error' => 'not found'], 404); exit; }
+    $stamp = $c['data_dir'] . '/demo-' . substr(sha1_file($f), 0, 12) . '.txt';
+    if (!is_file($stamp)) @file_put_contents($stamp, (string) time());
+    $first = (int) @file_get_contents($stamp) ?: time();
+    if (time() - $first > 86400) { jds_json(['error' => 'expired'], 410); exit; }
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    readfile($f); exit;
 }
 
 try {

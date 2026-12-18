@@ -3,4 +3,5 @@ RewriteEngine On
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteRule ^ index.php [L]
 RewriteRule ^(lib|cron|migrate)\.php$ - [F,L]
+RewriteRule ^demo\.json$ - [F,L]
 RewriteRule ^migrations(/|$) - [F,L]
