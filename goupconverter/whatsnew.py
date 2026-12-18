@@ -8,6 +8,10 @@ import os
 from pathlib import Path
 
 NOTES = {
+    "0.4.1": [
+        ("This window now fits on the screen: a long list scrolls, and OK is always at the bottom.",
+         "In 0.4.0 the list could be taller than the window, so OK was out of reach."),
+    ],
     "0.4.0": [
         ("JustGoHigher: rope-climbing sessions are imported too, with one route per climb, its grade (French, UIAA or YDS), height, falls and takes.",
          "So rope climbing gets Garmin Connect's Routes tab and the same dashboards as bouldering."),
