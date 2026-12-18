@@ -9,7 +9,7 @@
                                                   (.htaccess redirects them too; these pages are the fallback)
 
 The look is in public/site.css, the light/dark switch and the news carousel in public/site.js.
-To add an app: add it to APPS, run this, commit. To change the news: edit NEWS (at most 3), run this, commit.
+To add an app: add it to APPS, run this, commit. To change the news: add a file to web/news/ (see its README.md), run this, commit.
 The pages are plain HTML, so a small fix can also be made in them directly, but it is overwritten the next
 time this runs unless it is made here too.
 """
@@ -22,19 +22,25 @@ STORE = "https://apps.garmin.com/apps/4454087d-31ac-4e06-a0f4-7c2521fb9a45"
 LATEST = "https://github.com/G-JustGoUp/JustDashboards/releases/latest"
 e = html.escape
 
-# Latest news under the homepage title: at most 3, newest first, one paragraph each. The text may hold links.
-NEWS = [
-    {"date": "2026-12-18", "title": "Compare two sessions on the web",
-     "text": 'Your <a href="/d/">web dashboards</a> can now put two of your sessions side by side, and show each '
-             'project with all its tries. Next in JustDashboards 0.4.0: a rope climbing tab for JustGoHigher and a new '
-             'dashboard layout.'},
-    {"date": "2026-12-17", "title": "Request your gym's region",
-     "text": 'Your gym isn\'t in the list on your watch? <a href="/contact/?topic=region">Tell us the region and its gyms</a>, '
-             'and once it\'s added it appears in JustGoUp under Region › More regions.'},
-    {"date": "2026-12-16", "title": "Your dashboards on the web",
-     "text": 'JustDashboards 0.3.7 adds Sync2Stuff: back up your sessions and open the same dashboards in any browser, '
-             'with no account and no password. A recovery code brings everything back on a new computer.'},
-]
+# Latest news under the homepage title: the 3 newest files in web/news/ (see web/news/README.md).
+NEWS_DIR = Path(__file__).resolve().parent / "news"
+
+
+def load_news(limit=3):
+    """web/news/YYYY-MM-DD-name.md: "# Title", then one paragraph; [text](url) links allowed, other HTML is escaped."""
+    import re
+    items = []
+    for f in sorted(NEWS_DIR.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.md"), reverse=True)[:limit]:
+        lines = [l.strip() for l in f.read_text(encoding="utf-8").splitlines()]
+        title = next((l[2:].strip() for l in lines if l.startswith("# ")), f.stem[11:].replace("-", " ").capitalize())
+        text = " ".join(l for l in lines if l and not l.startswith("# "))
+        text = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)",
+                      lambda m: f'<a href="{m.group(2).replace(chr(34), "")}">{m.group(1)}</a>', e(text, quote=False))
+        items.append({"date": f.name[:10], "title": title, "text": text})
+    return items
+
+
+NEWS = load_news()
 
 # ring = the icon's ring colour; tl / td = a shade of it that reads well as text on light / dark.
 # cta: download (JustDashboards), store (Connect IQ), soon. shot: a picture for the page's top (else the icon).
@@ -235,7 +241,7 @@ DOWNLOAD = f"""<div class="dl">
 # ---- homepage ----
 
 def home():
-    assert 1 <= len(NEWS) <= 3, "Latest news holds 1 to 3 items"
+    assert NEWS, "web/news/ has no news files"
     slides = "\n".join(f"""<article class="slide">
 <time datetime="{n["date"]}">{nice_date(n["date"])}</time>
 <h3>{e(n["title"])}</h3>

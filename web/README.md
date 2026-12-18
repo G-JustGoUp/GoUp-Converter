@@ -11,6 +11,7 @@ MariaDB (cPanel). Design: [JustDashboards web sync on JustDoStuff.eu](https://cl
 | `public/api/cron.php` | Daily cleanup: deletes data 12 months after its last sync |
 | `public/privacy.html` | The privacy policy the app links to |
 | `public/index.html`, `public/<app>/`, `public/contact/` | Homepage (Latest news + app cards), one features page per app, and Get in touch (one form: question, idea or region request, sent to `POST /api/form`). All written by `make_pages.py` |
+| `news/` | Latest news on the homepage: one `YYYY-MM-DD-name.md` per item, newest 3 shown (see `news/README.md`) |
 | `public/site.css`, `public/site.js`, `public/fonts/` | Shared look, light/dark switch, news carousel; fonts served from here (no Google Fonts) |
 | `public/idea/`, `public/justgoup/request-region/` | Old form addresses: `.htaccess` redirects them to `/contact/?topic=idea` / `?topic=region` |
 | `public/download.js` | Picks the JustDashboards download for the visitor's computer (homepage and its page) |

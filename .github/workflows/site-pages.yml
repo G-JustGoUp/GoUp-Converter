@@ -1,0 +1,29 @@
+# Rewrites the justdostuff.eu pages (web/make_pages.py) when the news or the page lists change on main,
+# and commits the result, so adding a file to web/news/ is enough. cPanel deploys it within 15 minutes.
+name: Site pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/news/**", "web/make_pages.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: python3 web/make_pages.py
+      - name: Commit the pages if they changed
+        run: |
+          git add web/public
+          if git diff --cached --quiet; then echo "Pages already up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Site pages: rewritten from web/news and make_pages.py"
+          git push
