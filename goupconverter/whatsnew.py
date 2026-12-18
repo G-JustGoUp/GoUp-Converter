@@ -1,6 +1,8 @@
 """What's new, and why: shown once after the app updates to a version listed in NOTES.
 
 Add the new version's entry here when bumping __version__. Each item: (what changed, why).
+Small things (showing the version, moving or renaming something, layout fixes) go together in one
+last item that starts "Small fixes: ", not as bullets of their own (B, 2026-12-18).
 A fresh install shows nothing (there's nothing it was updated from); a version without notes
 shows nothing either.
 """
@@ -9,7 +11,7 @@ from pathlib import Path
 
 NOTES = {
     "0.4.1": [
-        ("This window now fits on the screen: a long list scrolls, and OK is always at the bottom.",
+        ("Small fixes: this window now fits on the screen (a long list scrolls, and OK stays at the bottom).",
          "In 0.4.0 the list could be taller than the window, so OK was out of reach."),
     ],
     "0.4.0": [
@@ -19,8 +21,6 @@ NOTES = {
          "So bouldering and rope-climbing numbers never mix."),
         ("Settings (•••): automatic import when the watch is connected, building and sending activity files, and Share anonymised sessions automatically (off until you turn it on).",
          "So the app does what you want when you plug the watch in, without extra clicks."),
-        ("Help make it better is now called Help us with Stuff.",
-         "Same anonymised sharing, named like the rest of JustDoStuff."),
         ("Click a project to open it: every try across your sessions, with heart rate, stress, skin and air temperature.",
          "So you can see what changed on the day you finally sent it."),
         ("Delete a project from its page, here or on JustDoStuff.eu: its tries stay as ordinary climbs.",
@@ -31,8 +31,8 @@ NOTES = {
          "One click from the app to your dashboards on the web. If JustDoStuff.eu can't be reached, it tells you to check your internet connection."),
         ("On JustDoStuff.eu you can compare two of your sessions side by side.",
          "So you can see what changed between two days at the wall."),
-        ("The version you have is shown under Dashboards at the top.",
-         "So you know which version you're on without opening Settings."),
+        ("Small fixes: the version you have is shown under Dashboards, and Help make it better is now called Help us with Stuff.",
+         "So you know which version you're on, and the names match the rest of JustDoStuff."),
     ],
     "0.3.9": [
         ("The watch setting is now called Save to › MyStuff (it was Save to › GoUp).",
