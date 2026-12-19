@@ -15,7 +15,7 @@ watch. The watch uploads it to Garmin Connect at its next sync.
 
 ## Download
 
-Version 0.4.1 (all versions: [releases](https://github.com/G-JustGoUp/JustDashboards/releases)):
+Version 0.4.2 (all versions: [releases](https://github.com/G-JustGoUp/JustDashboards/releases)):
 
 | Computer | Download |
 |---|---|

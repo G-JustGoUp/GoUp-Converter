@@ -93,6 +93,14 @@ svg text{font-family:inherit}
 .modal .card{max-width:560px;max-height:calc(100vh - 48px);display:flex;flex-direction:column}
 #mtext{overflow-y:auto;min-height:0;font-size:14px;line-height:1.45}
 #mbtns{flex:none}
+/* the first-start tutorial: fits small windows (the text scrolls, the buttons stay in view) */
+#tour{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:19;padding:16px}
+#tour .card{width:100%;max-width:600px;max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-sizing:border-box}
+#tbody{overflow-y:auto;min-height:0;font-size:14px;line-height:1.45}
+#tbody h2{margin:0 0 4px}#tbody p{margin:8px 0}
+#tbody .row{align-items:center;gap:16px}
+#tfoot{flex:none;display:flex;gap:8px;align-items:center;margin-top:14px}
+#tdots{flex:1;display:flex;gap:6px}#tdots i{width:8px;height:8px;border-radius:50%;background:var(--line)}#tdots i.on{background:var(--level)}
 .ed{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
 .slist div.s{padding:10px 12px;border-radius:10px;cursor:pointer}.slist div.s:hover{background:var(--faint)}
 .slist div.s.on{background:rgba(47,127,216,.18)}
@@ -153,6 +161,7 @@ svg text{font-family:inherit}
 <main id="settings" style="display:none;padding-bottom:0"></main>
 <main id="sync" style="display:none;padding-top:0"></main>
 <div id="modal" class="modal"><div class="card"><div id="mtext" style="margin-bottom:16px;white-space:pre-wrap"></div><div id="mbtns" style="display:flex;gap:8px;justify-content:flex-end"></div></div></div>
+<div id="tour"><div class="card"><div id="tbody"></div><div id="tfoot"></div></div></div>
 <div id="layout"><aside id="alist"></aside><main id="main"><p class="sub">Loading…</p></main></div>
 <script>
 let D = null, range = 4, stamp = null;
@@ -261,7 +270,7 @@ async function load() {
   drawSlider();
 }
 /* ---- the window: state polled every second, the watch, jobs, menus, dialogs ---- */
-let ST = {}, view = "dash", jobHidden = true, showLog = false, updAsked = false;
+let ST = {}, view = "dash", jobHidden = true, showLog = false, updAsked = false, startDone = false;
 async function call(name, ...args) { closeMenu(); return await api()[name](...args); }
 function modal(text, buttons) {
   return new Promise(res => {
@@ -294,7 +303,9 @@ async function tick() {
   ib.title = ST.watch === false ? "Import from watch: connect the watch by USB first." : ST.busy ? "Import from watch: the watch is busy." :
     "Import from watch: takes JustGoUp's and JustGoHigher's new sessions from the watch, builds each one with its routes (one per boulder, or one per climb) and copies it back to the watch (as set in Settings). Sync the watch afterwards to pass them on to its app.";
   const u = $("#updItem"); u.style.display = ST.update ? "block" : "none"; u.textContent = ST.update ? `Update to ${ST.update}` : "";
-  if (ST.update && !updAsked && !ST.busy && view === "dash") { updAsked = true; doUpdate(true); }
+  /* a newer version, once per start, after What's new and the tutorial: Settings › Update automatically
+     starts it straight away, otherwise the pop-up asks */
+  if (ST.update && startDone && !updAsked && !ST.busy && view === "dash") { updAsked = true; autoUpdate(); }
   drawJob();
   if (view === "dash" && ST.stamp !== stamp) load();
   if (view === "edit") tickEdit();
@@ -305,7 +316,12 @@ async function tick() {
   sc.style.color = sy.error ? "var(--bad)" : sy.on ? "var(--good)" : "var(--muted)";
   if (view === "settings" && SY && ST.sync && SY.running !== ST.sync.running) refreshSync();
 }
-window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(tick, 1000); showWhatsNew(); });
+window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(tick, 1000); startup(); });
+/* one pop-up at a time as the app opens: What's new, then the tutorial (once), then any update */
+async function startup() {
+  if (!WEB) { await showWhatsNew(); const st = await api().settings(); if (!st.tutorial_done) await tour(); }
+  startDone = true;
+}
 
 /* What's new, and why: once after an update (the app records that it was shown) */
 async function showWhatsNew() {
@@ -375,6 +391,14 @@ function prettyLog(l) {
 /* ---- the other actions ---- */
 async function doExport() { info(await call("export")); }
 /* atStart: the pop-up shown once each time the app starts and finds a newer version */
+async function autoUpdate() {
+  const st = await api().settings();
+  if (st.auto_update && (await api().update_question()).can) {
+    const r = await api().start_update();
+    if (!r) { jobHidden = false; showLog = true; return tick(); }
+  }
+  doUpdate(true);                  /* off, or this copy can't update itself: ask */
+}
 async function doUpdate(atStart) {
   const q = await call("update_question");
   const text = atStart && q.can ? `A new version of JustDashboards is available. ${q.text}` : q.text, no = atStart ? "Later" : "Cancel";
@@ -436,7 +460,9 @@ async function openSettings() {
     ${row("Send an idea", "Opens the idea form on JustDoStuff.eu.", btn("Open the form", "call('send_idea')"))}
     ${row("Help us with Stuff", "Share anonymised session data to improve JustGoUp's and JustGoHigher's detection. See exactly what is sent, then send it.", btn("Open", "openShare()"))}
     ${row("Share anonymised sessions automatically", "Each import also shares its new sessions with Help us with Stuff, anonymised: exactly what that page shows, never your name, email or the watch's serial number. Off until you turn it on.", sw("stShare", st.share_sessions, "setSetting('share_sessions', this)"))}
-    ${row("Version " + esc(ST.version || ""), ST.update ? `Version ${esc(ST.update)} is available.` : "You have the newest version.", ST.update ? btn("Update", "doUpdate()", true) : "")}</div>
+    ${row("Tutorial", "The automatic features, one step at a time, with their switches.", btn("Show again", "tour()"))}
+    ${row("Version " + esc(ST.version || ""), ST.update ? `Version ${esc(ST.update)} is available.` : "You have the newest version.", ST.update ? btn("Update", "doUpdate()", true) : "")}
+    ${row("Update automatically", "When the app opens and finds a newer version, it downloads and installs it straight away, then restarts. Off: a pop-up asks first. Off by default.", sw("stUpd", st.auto_update, "setSetting('auto_update', this)"))}</div>
     <h2 id="syncHead" style="margin:24px 0 10px;scroll-margin-top:var(--hh,120px)">Sync2Stuff</h2>`;
   drawSync();
 }
@@ -456,8 +482,8 @@ function drawSync() {
     <p>While this is on, every session you import or correct is uploaded, so it's safe if this computer isn't, and you can see
     it on the web. Always included: date, times and every try (grade, result, climb time, landing, motion) and the watch model.
     Never the watch's serial number, your name or email. ${SY.on ? "" : "Turning it on means you agree to the <a href='#' onclick='api().open_privacy();return false'>privacy policy</a>."}</p>
-    <h2>Also back up (each off until you turn it on)</h2>
-    ${SY.toggles.map(t => `<div class="row" style="align-items:center"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
+    ${SY.on ? `<h2>Also back up (each off until you turn it on)</h2>` : ""}
+    ${!SY.on ? "" : SY.toggles.map(t => `<div class="row" style="align-items:center"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
       ${sw("sy_" + t.key, t.on, "syncToggle(this)")}</div>`).join("")}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my dashboards on the web</button>
@@ -493,7 +519,8 @@ async function syncRecover() {
     `\n\nYour recovery code has changed, and the old one no longer works. Your new code:\n\n${r.code}\n\nSave it now (Sync2Stuff › Show my recovery code).`);
   syncShowCode();
 }
-const syncShare = () => Object.fromEntries(SY.toggles.map(t => [t.key, $("#sy_" + t.key).checked]));
+/* the switches shown (only while Sync2Stuff is on); hidden, each keeps its saved value */
+const syncShare = () => Object.fromEntries(SY.toggles.map(t => { const el = $("#sy_" + t.key); return [t.key, el ? el.checked : t.on]; }));
 async function refreshSync() { if (view !== "settings") return; SY = await api().sync_info(); drawSync(); }
 async function syncMain(el) {
   if (!el.checked && !await modal("Turn Sync2Stuff off?\n\nNew and corrected sessions are no longer backed up. What is already on JustDoStuff.eu stays until you delete it (or 12 months after the last backup), and everything stays on your computer.", [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
@@ -524,6 +551,82 @@ async function syncDelete() {
   if (!await modal("Delete everything this app backed up on JustDoStuff.eu? This can't be undone. Your sessions on this computer stay.", [["Cancel", false], ["Delete", true, true]])) return;
   const r = await api().sync_delete(); if (r) return info(r);
   await refreshSync(); info("Deleted. Sync2Stuff is off.");
+}
+
+/* ---- the tutorial: shown once at the first start (also after updating from before 0.4.2), again from Settings.
+   Each step explains automatic features and has their switches, which change the same settings as Settings. ---- */
+const TOUR = [
+  {title: "Auto import and Auto-share", body: () => `
+    <p>Plug the watch in by USB and JustDashboards takes its new JustGoUp and JustGoHigher sessions by itself.</p>
+    ${tRow("auto_import", "Import automatically when the watch is connected", "New sessions come into Dashboards straight away and are removed from the watch, so it has room for more. Off: only the import button does this.")}
+    ${tRow("share_sessions", "Share anonymised sessions automatically", "Each import also sends its new sessions to Help us with Stuff, anonymised, to make the watch apps better at telling what happened on the wall. Never your name, email or the watch's serial number. Off until you turn it on.")}`},
+  {title: "Build Activity Files and Send 2 Watch", body: () => `
+    <p>Each imported session can become a full activity, with one route per boulder or climb, back in your watch's app.</p>
+    ${tRow("build_fit", "Build activity files", "Turns each imported session into an activity file with its routes. Off: sessions only come into Dashboards.")}
+    ${tRow("send_to_watch", "Send to the watch automatically", "Copies each activity file to the watch, which passes it on at its next sync. Off: the files wait on this computer until you click Send to watch on a session. Needs Build activity files.")}`},
+  {title: "Sync2Stuff and your recovery code", body: () => `
+    <p>Sync2Stuff backs up every session you import or correct to JustDoStuff.eu, so it's safe if this computer isn't, and you can see your dashboards on the web.</p>
+    <div class="row"><span style="flex:1"><b>Sync2Stuff</b><br><span class="label">${TS.sy.on ? "On." : "Off until you turn it on. Always included: date, times, every try and the watch model; never the watch's serial number, your name or email. Turning it on means you agree to the <a href='#' onclick='api().open_privacy();return false'>privacy policy</a>."}</span></span>
+      <label class="sw"><input type="checkbox" id="tSync" ${TS.sy.on ? "checked" : ""} onchange="tourSync(this)"><span></span></label></div>
+    ${TS.sy.on ? `<p style="margin-bottom:0"><b>Also back up</b> <span class="label">(each off until you turn it on)</span></p>` : ""}
+    ${!TS.sy.on ? "" : TS.sy.toggles.map(t => `<div class="row" style="padding:6px 0"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
+      <label class="sw"><input type="checkbox" id="ty_${t.key}" ${t.on ? "checked" : ""} onchange="tourShare('${t.key}', this)"><span></span></label></div>`).join("")}
+    <p><b>Recovery code.</b> When Sync2Stuff is first turned on you get a recovery code. If this computer is lost, or you reinstall, it brings your backup and sessions back. Keep it somewhere that isn't this computer.</p>
+    ${TS.sy.account ? `<button class="btn2" onclick="syncShowCode()">Show my recovery code</button>` : ""}
+    <p class="label">You can change all of this later in Settings (•••), and see this tutorial again there.</p>`},
+];
+let TS = null;            /* the tutorial: {step, st (settings), sy (Sync2Stuff), done (resolves it)} */
+const tRow = (key, title, text) => `<div class="row"><span style="flex:1"><b>${title}</b><br><span class="label">${text}</span></span>
+  <label class="sw"><input type="checkbox" id="t_${key}" ${TS.st[key] ? "checked" : ""} onchange="tourSet('${key}', this)"><span></span></label></div>`;
+async function tour() {
+  if (WEB) return;
+  const [st, sy] = await Promise.all([api().settings(), api().sync_info()]);
+  return new Promise(done => { TS = {step: 0, st, sy, done}; drawTour(); $("#tour").style.display = "flex"; });
+}
+function drawTour() {
+  const n = TS.step, last = n === TOUR.length - 1;
+  const keep = TS.drawn === n ? $("#tbody").scrollTop : 0;     /* a switch redraws the step: stay where you were */
+  $("#tbody").innerHTML = `<div class="label">Welcome to JustDashboards · ${n + 1} of ${TOUR.length}</div><h2>${TOUR[n].title}</h2>${TOUR[n].body()}`;
+  $("#tbody").scrollTop = keep; TS.drawn = n;
+  $("#tfoot").innerHTML = `<div id="tdots">${TOUR.map((_, i) => `<i class="${i === n ? "on" : ""}"></i>`).join("")}</div>
+    ${last ? "" : `<button class="btn2" onclick="tourEnd()">Skip</button>`}
+    ${n ? `<button class="btn2" onclick="tourGo(-1)">Back</button>` : ""}
+    <button class="btn" onclick="${last ? "tourEnd()" : "tourGo(1)"}">${last ? "Done" : "Next"}</button>`;
+  const send = $("#t_send_to_watch"); if (send) send.disabled = !TS.st.build_fit;
+}
+function tourGo(d) { TS.step += d; drawTour(); }
+async function tourSet(key, el) {
+  const r = await api().set_setting(key, el.checked);
+  if (r) { el.checked = !el.checked; return info(r); }
+  TS.st[key] = el.checked; drawTour();
+}
+async function tourSync(el) {
+  el.disabled = true;
+  const first = el.checked && !TS.sy.account;
+  const share = Object.fromEntries(TS.sy.toggles.map(t => [t.key, t.on]));   /* with the personal-data switches as chosen below */
+  const r = el.checked ? await api().sync_turn_on(share) : await api().sync_turn_off();
+  if (r) info(r);
+  TS.sy = await api().sync_info(); drawTour();
+  if (!r && first) syncShowCode(true);          /* the recovery code, once, as the backup is made */
+}
+/* a personal-data switch: before Sync2Stuff is set up it only picks what the first backup includes;
+   after, it changes the backup at once (switching one off deletes it from JustDoStuff.eu, so ask first) */
+async function tourShare(key, el) {
+  const t = TS.sy.toggles.find(t => t.key === key);
+  if (TS.sy.account) {
+    if (!el.checked && !await modal(`Switch off ${t.name}?\n\nSwitching off deletes ${t.name} from all sessions on JustDoStuff.eu. It stays on your computer.`, [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
+    el.disabled = true;
+    const r = await api().sync_set(Object.fromEntries(TS.sy.toggles.map(x => [x.key, x.key === key ? el.checked : x.on])));
+    if (r) { el.checked = !el.checked; el.disabled = false; return info(r); }
+    TS.sy = await api().sync_info(); return drawTour();
+  }
+  t.on = el.checked;
+}
+async function tourEnd() {
+  $("#tour").style.display = "none";
+  await api().set_setting("tutorial_done", true);
+  const done = TS.done; TS = null; done();
+  if (view === "settings") openSettings();      /* replayed from Settings: show the switches as they are now */
 }
 
 /* ---- Edit sessions: the sessions waiting on the watch, a session's boulders and tries ---- */
