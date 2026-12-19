@@ -1080,3 +1080,18 @@ def test_project_deleted_on_the_web():
             raise sync2stuff.SyncError("no", 404)
         with mock.patch.object(sync2stuff, "_call", old):                     # a server without project deletes
             assert sync2stuff._web_deletes(Path(tmp), {}) == []
+
+
+def test_auto_update_and_tutorial_settings(tmp_path, monkeypatch):
+    """Update automatically starts off; the tutorial flag is missing for new installs and for copies
+    updated from before 0.4.2 (so both see it once), and set_setting stores both."""
+    monkeypatch.setenv("GOUP_DATA_DIR", str(tmp_path))
+    from goupconverter import dashboard
+    st = dashboard.app_settings()
+    assert st["auto_update"] is False and st["tutorial_done"] is False
+    (tmp_path / "app-settings.json").write_text('{"auto_import": false}')        # an older copy's file
+    assert dashboard.app_settings()["tutorial_done"] is False
+    api = dashboard.Api.__new__(dashboard.Api)                                    # no threads, no window
+    assert api.set_setting("tutorial_done", True) == "" and api.set_setting("auto_update", True) == ""
+    st = dashboard.app_settings()
+    assert st["tutorial_done"] and st["auto_update"] and st["auto_import"] is False

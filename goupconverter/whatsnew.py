@@ -10,6 +10,12 @@ import os
 from pathlib import Path
 
 NOTES = {
+    "0.4.2": [
+        ("Settings › Update automatically: when it's on, a newer version is installed as soon as the app opens. Off by default: a pop-up asks first, as before.",
+         "So you're always on the newest version without clicking, if you want that."),
+        ("A short tutorial of the automatic features: Auto import and Auto-share, Build Activity Files and Send 2 Watch, Sync2Stuff and your recovery code. Each step has its switches.",
+         "So you know what the app does by itself when you plug the watch in, and can choose. It shows once; Settings › Tutorial shows it again."),
+    ],
     "0.4.1": [
         ("Automatic import also starts when the watch is already connected as the app opens.",
          "Before, it only reacted to plugging the watch in while the app was open, so a watch connected earlier was skipped."),

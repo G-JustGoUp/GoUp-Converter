@@ -23,8 +23,12 @@ def grade_names(line, circuits):
     return list(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else circuits)
 
 
+# Settings page switches, in the data folder (app-settings.json). share: consent, so off until the user
+# turns it on. auto_update: off, so nothing is replaced unasked (the pop-up asks instead).
+# tutorial_done: the first-start tutorial ran (or was skipped); missing for a new install and for
+# copies updated from before 0.4.2, so both see it once.
 SETTINGS_DEFAULT = {"auto_import": True, "build_fit": True, "send_to_watch": True,
-                    "share_sessions": False}      # share: consent, so off until the user turns it on     # Settings page switches, in the data folder (app-settings.json)
+                    "share_sessions": False, "auto_update": False, "tutorial_done": False}
 
 
 def app_settings():
