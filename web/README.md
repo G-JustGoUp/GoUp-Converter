@@ -14,6 +14,7 @@ MariaDB (cPanel). Design: [JustDashboards web sync on JustDoStuff.eu](https://cl
 | `news/` | Latest news on the homepage: one `YYYY-MM-DD-name.md` per item, newest 3 shown (see `news/README.md`) |
 | `public/site.css`, `public/site.js`, `public/fonts/` | Shared look, light/dark switch, news carousel; fonts served from here (no Google Fonts) |
 | `public/idea/`, `public/justgoup/request-region/` | Old form addresses: `.htaccess` redirects them to `/contact/?topic=idea` / `?topic=region` |
+| `public/d/index.html`, `public/d/app.html` | Web dashboards: sign-in page, and the dashboards themselves (`?demo` for made-up sessions). Its own page, separate from the app's `goupconverter/dashboard.html` |
 | `public/download.js` | Picks the JustDashboards download for the visitor's computer (homepage and its page) |
 | `schema.sql` | The database tables, run once |
 | `public/api/migrations/` | Database updates, applied automatically in name order (never served) |

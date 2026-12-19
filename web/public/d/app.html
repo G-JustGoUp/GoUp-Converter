@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<!-- The web dashboards (justdostuff.eu/d/app.html). Its own page since 2026-12: it began as a copy of the app's
+     goupconverter/dashboard.html, so app-only parts (import, Edit sessions, Settings) are still in it, hidden;
+     change this file for the web, and the app's file for the app. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>JustDashboards</title>
+<style>
+:root{--bg:#f4f4f2;--card:#fff;--line:rgba(0,0,0,.08);--text:#1b1b1b;--muted:#6b6b6b;--faint:#d9d9d6;
+/* outcomes of a boulder, the same names and colours as on the watch: Flashed (sent on the first try),
+   Sent (sent after one or more falls), Tried (not sent) */
+--flash:#55AA55;--send:#AA5500;--tried:#B8B8B8;--level:#2f7fd8;--good:#3f9a3f;--bad:#c23b3b;--good-bg:rgba(85,170,85,.14);
+--bad-bg:rgba(204,51,51,.12);--z1:#AAAAAA;--z2:#3D8FD1;--z3:#55AA55;--z4:#E69138;--z5:#CC3333}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0e0e;--card:#1a1a1a;--line:rgba(255,255,255,.07);--text:#f2f2f2;
+--muted:#9a9a9a;--faint:#2c2c2c;--tried:#6e6e6e;--level:#5aa2ff;--good:#6cc46c;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+a{color:#FFAA55}a:hover{opacity:.85}
+/* on JustDoStuff.eu (web mode): only what works without the app and the watch */
+.web #importBtn,.web #shareBtn,.web #watch,.web #syncChip,.web .app-only{display:none!important}
+html:not(.web) .web-only{display:none!important}
+#alist .act b.n{flex:none;width:20px;height:20px;border-radius:50%;background:var(--text);color:var(--bg);font-size:12px;display:flex;align-items:center;justify-content:center;align-self:center}
+.ctab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.ctab th{text-align:left;font-weight:400;color:var(--muted);font-size:12px;padding:4px 8px}
+.pcard[onclick]{cursor:pointer}.pcard[onclick]:hover{border-color:var(--muted)}
+.ctab td{padding:8px;border-top:1px solid var(--line)}.ctab td:not(:first-child),.ctab th:not(:first-child){text-align:right}.ctab.l td,.ctab.l th{text-align:left!important}.ctab.nw td,.ctab.nw th{white-space:nowrap}
+#sports{max-width:1440px;margin:-12px auto 0;padding:0 24px 12px;display:flex;gap:6px}#sports[hidden]{display:none!important}#sports button{border:0;background:none;color:var(--muted);font:inherit;font-size:15px;padding:5px 14px;border-radius:8px;cursor:pointer}
+#sports button.on{background:var(--faint);color:var(--text);font-weight:600}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{max-width:1440px;margin:0 auto;padding:10px 24px 22px;display:flex;align-items:center;gap:24px}
+h1{font-size:22px;font-weight:600;margin:0;letter-spacing:-.01em;white-space:nowrap}
+nav{max-width:1440px;margin:0 auto;padding:0 24px 8px 348px;display:flex;gap:18px}
+nav a{color:var(--muted);text-decoration:none;font-size:13px}nav a:hover{color:var(--text)}
+main{max-width:1120px;margin:0 auto;padding:18px 24px 60px}
+#layout{max-width:1440px;margin:0 auto;display:grid;grid-template-columns:324px minmax(0,1fr)}
+#layout>#main{max-width:none;margin:0;min-width:0}
+#alist{position:sticky;top:var(--hh,120px);align-self:start;max-height:calc(100vh - var(--hh,120px));overflow-y:auto;padding:18px 0 24px 24px}
+#alist .act{display:flex;gap:10px;padding:10px 12px;border-radius:12px;cursor:pointer;margin-bottom:6px;background:var(--card);border:1px solid var(--line)}
+#alist .act:hover{border-color:var(--muted)}#alist .act.sel{border-color:var(--text);box-shadow:0 0 0 1px var(--text)}#alist .act i{width:4px;border-radius:2px;flex:none}
+#alist .act .top{display:flex;justify-content:space-between;gap:8px;font-weight:600}
+#alist .act .top span{font-weight:400;color:var(--muted);font-size:12px;white-space:nowrap}
+.btab{width:100%;border-collapse:collapse;font-size:14px}.btab th{text-align:left;font-weight:400;color:var(--muted);font-size:12px;padding:4px 8px}
+.btab td{padding:9px 8px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}.btab tr:not(:first-child){cursor:pointer}.btab tr:not(:first-child):hover td{background:var(--faint)}
+.btab td i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
+#alist h3{margin:0 0 10px 2px;font-size:13px;color:var(--muted);font-weight:600}
+@media (max-width:1000px){#layout{grid-template-columns:260px minmax(0,1fr)}nav{padding-left:284px}}
+section{margin:0 0 34px;scroll-margin-top:110px}
+h2{font-size:17px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.grid{display:grid;gap:14px}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.big{font-size:30px;font-weight:600;line-height:1.1;letter-spacing:-.02em}
+.label{color:var(--muted);font-size:12px}
+.btn{border:0;border-radius:999px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;background:var(--text);color:var(--bg);white-space:nowrap}
+.btn:hover{opacity:.85}
+.slider{position:relative;width:380px;height:62px;margin-bottom:-22px;user-select:none;flex:none;touch-action:none}   /* the graph lines up with the rest of the bar; the presets hang below it */
+.slider svg{display:block;cursor:grab}.slider svg:active{cursor:grabbing}
+.presets{display:flex;justify-content:flex-end;gap:2px;margin-top:2px;padding-right:8px}   /* lines up with the graph (BP) */
+.presets button{border:0;background:none;color:var(--muted);font-size:11px;padding:1px 6px;border-radius:6px;cursor:pointer}
+.presets button.on{color:var(--text);font-weight:600;background:var(--faint)}
+.ring{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.trend{font-size:12px}.up{color:var(--good)}.down{color:var(--bad)}.same{color:var(--muted)}
+.tile{display:flex;align-items:center;gap:14px}
+.badge{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;flex:none}
+.scroll{overflow-x:auto;padding-bottom:4px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:0 0 8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.session{display:flex;gap:14px;align-items:center;cursor:pointer}
+.stripe{width:6px;align-self:stretch;border-radius:3px;flex:none}
+.details{display:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.open .details{display:grid}
+.empty{text-align:center;padding:70px 20px}
+svg text{font-family:inherit}
+.pill{font-size:12px;line-height:1.3;padding:4px 12px;border-radius:12px;white-space:pre-line;text-align:center;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;align-self:center}
+.pill:empty{display:none}
+@media (max-width:1000px){.bar{gap:16px}}
+.btn2{border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:13px;cursor:pointer;background:var(--card);color:var(--text);white-space:nowrap}
+.btn2:hover{border-color:var(--muted)}
+.btn:disabled,.btn2:disabled{opacity:.35;cursor:default}
+.menu{position:absolute;right:24px;top:58px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 0;
+ min-width:230px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:none;z-index:9}
+.sw{position:relative;display:inline-block;width:44px;height:26px;flex:none}.sw input{opacity:0;width:0;height:0}
+.sw span{position:absolute;inset:0;background:var(--line);border-radius:13px;cursor:pointer;transition:.2s}
+.sw span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+span{background:var(--good)}.sw input:checked+span:before{transform:translateX(18px)}
+.menu div{padding:8px 16px;cursor:pointer}.menu div:hover{background:var(--faint)}
+.panel{max-width:1120px;margin:14px auto 0;padding:0 24px}
+.prog{height:6px;border-radius:3px;background:var(--faint);margin:10px 0}.prog div{height:6px;border-radius:3px;background:var(--level);transition:width .4s}
+.log{font:12px/1.6 ui-monospace,Menlo,monospace;color:var(--muted);white-space:pre-wrap;max-height:240px;overflow:auto;margin-top:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20}
+.modal .card{max-width:560px;max-height:calc(100vh - 48px);display:flex;flex-direction:column}
+#mtext{overflow-y:auto;min-height:0;font-size:14px;line-height:1.45}
+#mbtns{flex:none}
+.ed{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
+.slist div.s{padding:10px 12px;border-radius:10px;cursor:pointer}.slist div.s:hover{background:var(--faint)}
+.slist div.s.on{background:rgba(47,127,216,.18)}
+#hdot{position:fixed;z-index:19;pointer-events:none;display:none;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;border:2px solid var(--card);box-sizing:content-box;transform:translate(-2px,-2px)}
+#tip{position:fixed;z-index:20;pointer-events:none;display:none;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.5;white-space:pre;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#epane .tools{position:sticky;top:-18px;z-index:2;background:var(--card);margin:-18px -20px 12px;padding:18px 20px 12px;border-bottom:1px solid var(--line)}
+.bcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.bcard.on{border-color:var(--level);box-shadow:0 0 0 1px var(--level)}
+.chip{display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;margin:6px 6px 0 0;cursor:pointer;border:1px solid transparent}
+.chip.on{border-color:var(--level);box-shadow:0 0 0 1px var(--level)}
+.gmenu{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 0;max-height:300px;overflow:auto;z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.gmenu div{padding:5px 18px;cursor:pointer}.gmenu div:hover{background:var(--faint)}
+.gmenu div.hd{cursor:default;white-space:nowrap;color:var(--muted);font-size:12px;padding-top:8px}.gmenu div.hd:hover{background:none}
+.gmenu i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;border:1px solid var(--line)}
+/* ==== JustDoStuff.eu (web mode) skin: the site's dark top with the title, time range and activity tabs;
+   below, light or dark as the visitor's switch says (html[data-theme]). The app never gets html.web. ==== */
+@font-face{font-family:"Inter";font-weight:100 900;font-display:swap;src:url(/fonts/inter-latin-wght-normal.woff2) format("woff2")}
+@font-face{font-family:"Space Grotesk";font-weight:700;font-display:swap;src:url(/fonts/space-grotesk-latin-700-normal.woff2) format("woff2")}
+html.web[data-theme]{--bg:#F4F3EE;--card:#fff;--line:#E2E0D8;--text:#14161A;--muted:#5B6070;--faint:#E8E6DF;--cell:#ECEAE3;--body:#3A3F4B;
+ --flash:#4E9A4E;--send:#B4610E;--tried:#B8B6AE;--level:#2f7fd8;color-scheme:light}
+html.web[data-theme=dark]{--bg:#0E1013;--card:#1A1D23;--line:#2C3038;--text:#F1F2F4;--muted:#A8ADB7;--faint:#2C3038;--cell:#22262D;--body:#C9CDD4;
+ --flash:#6cc46c;--send:#E8913A;--tried:#5C616B;--level:#5aa2ff;color-scheme:dark}
+.web body{font:15px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;min-height:100vh}
+.web body>header{display:none}
+.web h1,.web h2,.web .wh{font-family:"Space Grotesk","Inter",system-ui,sans-serif}
+.web a{color:inherit}.web a:hover{color:#F35E23;opacity:1}
+#wtop{background:#14161A;color:#E9EBEF}
+#wtop .wrap,#wnav .wrap,#wfoot .wrap{max-width:1280px;margin:0 auto;padding-left:32px;padding-right:32px}
+#wtop .site{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;padding-top:24px;padding-bottom:24px}
+#wtop .brand{display:flex;align-items:center;gap:12px;font:700 24px "Space Grotesk","Inter",sans-serif;color:#fff;text-decoration:none}
+#wtop .brand b{color:#F35E23}#wtop .brand:hover{color:#fff}
+#wtop .snav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;font-size:15px}
+#wtop .snav a{color:#E9EBEF;text-decoration:none;font-weight:500;padding:10px 0}#wtop .snav a:hover{color:#F35E23}
+.tsw{display:flex;align-items:center;height:44px;padding:0;background:transparent;border:0;cursor:pointer}
+.tsw .track{display:block;width:60px;height:32px;border-radius:99px;position:relative;background:#4A4F5B;transition:background-color .35s}
+.tsw .knob{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;color:#F35E23;display:flex;align-items:center;justify-content:center;transition:transform .35s,color .35s}
+.tsw svg{transition:transform .5s}.tsw .sw-core{transition:r .45s}.tsw .sw-cut{transition:cx .45s,cy .45s}
+.tsw .sw-rays{transform-origin:12px 12px;transition:transform .45s,opacity .3s}
+[data-theme=dark] .tsw .track{background:#F35E23}[data-theme=dark] .tsw .knob{transform:translateX(28px);color:#14161A}
+[data-theme=dark] .tsw svg{transform:rotate(50deg)}[data-theme=dark] .tsw .sw-core{r:8.5px}[data-theme=dark] .tsw .sw-cut{cx:17px;cy:7px}
+[data-theme=dark] .tsw .sw-rays{transform:rotate(90deg) scale(.3);opacity:0}
+.tsw:focus-visible{outline:none}.tsw:focus-visible .track{outline:2px solid #F35E23;outline-offset:3px}
+#wtop .hero{padding-top:8px;padding-bottom:40px;display:flex;flex-direction:column;gap:28px}
+#wtop .hrow{display:flex;flex-wrap:wrap;gap:32px;align-items:flex-end;justify-content:space-between}
+#wtop .meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+#wtop .meta img{width:36px;height:36px;border-radius:50%}
+#wtop #ver{font-size:14px;font-weight:600;color:#B197FC}
+#wtop .demo{font-size:12px;font-weight:600;padding:5px 10px;border-radius:99px;color:#FF8A5C;background:rgba(243,94,35,.16)}
+#wtop .more{height:32px;padding:0 12px;border-radius:99px;border:1px solid #3A3F4B;background:transparent;color:#E9EBEF;cursor:pointer;font:600 14px Inter,sans-serif}
+#wtop .more:hover{border-color:#F35E23}
+#wtop h1{margin:0;font-weight:700;font-size:clamp(40px,5vw,64px);line-height:1.02;letter-spacing:-.02em;color:#fff}
+#wtop .line{margin:0;font-size:17px;line-height:1.5;color:#A8ADB7;max-width:560px}
+#wtop .sbox{background:#1E2128;border:1px solid #2C3038;border-radius:20px;padding:16px 18px 12px;display:flex;flex-direction:column;gap:8px;width:380px;max-width:100%}
+#wtop .sbox .cap{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:#A8ADB7}
+#wtop .sbox .cap b{font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.web #slider{width:100%!important;height:auto;margin:0;cursor:default}
+.web #slider svg{cursor:grab}
+.web .presets{align-items:center;padding:0;margin-top:6px;gap:0}
+.web .presets .label{color:#E9EBEF;font-weight:600;font-size:12px;padding-left:0!important;white-space:nowrap}
+.web .presets button{height:36px;min-width:40px;padding:0 8px;border-radius:99px;color:#A8ADB7;font:600 13px Inter,sans-serif}
+.web .presets button:hover{color:#fff}.web .presets button.on{background:#F35E23;color:#14161A}
+#wtop #sports{max-width:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:12px}
+#wtop #sports button{display:flex;align-items:center;gap:10px;height:48px;padding:0 18px 0 8px;border-radius:99px;border:1px solid #2C3038;background:#1E2128;color:#E9EBEF;
+ font:600 15px Inter,sans-serif;cursor:pointer;transition:border-color .2s,background-color .2s}
+#wtop #sports button img{width:32px;height:32px;border-radius:50%}
+#wtop #sports button .n{font-weight:500;color:#A8ADB7}
+#wtop #sports button:hover{border-color:var(--ring)}
+#wtop #sports button.on{border-color:var(--ring);background:color-mix(in srgb,var(--ring) 18%,#1E2128);color:#fff}
+#wnav{border-bottom:1px solid var(--line)}
+#wtop header.site{position:static;background:none;border:0;z-index:auto}
+#wtop .snav,#wfoot nav{max-width:none;margin:0;padding:0}
+.web #alist{align-self:stretch}
+@media (max-width:700px){.web .btab{display:block;overflow-x:auto;white-space:nowrap}}
+.web #nav{max-width:1280px;margin:0 auto;padding:14px 32px;display:flex;flex-wrap:wrap;gap:4px}
+.web #nav a{color:var(--muted);font-weight:600;font-size:14px;padding:8px 14px;border-radius:99px}
+.web #nav a:hover{color:var(--text);background:var(--cell)}
+.web #layout{max-width:1280px;width:100%;padding:32px 32px 72px;display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr);gap:28px;align-items:stretch;flex:1 0 auto}
+.web #layout>#main{padding:0}
+.web #alist{position:relative;top:auto;max-height:none;padding:0;min-height:520px;overflow:visible}
+.web #alist .ain{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px}
+.web #alist .ahead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex:none;margin:0 0 4px}
+.web #alist .ahead h3{margin:0;font-size:15px;font-weight:600;color:var(--text)}
+.web #alist .ascroll{flex:1 1 0;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;display:flex;flex-direction:column;gap:10px;padding:3px 8px 3px 3px;margin:-3px -8px 0 -3px}
+.web #alist .act{flex:none;display:flex;gap:12px;align-items:center;margin:0;padding:12px 14px;border-radius:16px;transition:border-color .2s,box-shadow .2s}
+.web #alist .act:hover{border-color:var(--ring)}.web #alist .act.sel{border-color:var(--ring);box-shadow:0 0 0 2px var(--ring)}
+.web #alist .act>img{width:40px;height:40px;border-radius:50%;flex:none}
+.web #alist .act .top{font-size:15px}.web #alist .act .top span{font-size:13px;font-weight:500}
+.web #alist .act .l1{font-size:13px;color:var(--body)}.web #alist .act .l2{font-size:12px;color:var(--muted)}
+.web #alist .shown{margin:4px 0 0;font-size:13px;color:var(--muted);text-align:center}
+.web .card{border-radius:20px;padding:24px}
+.web .btn2{height:36px;padding:0 16px;border-radius:99px;font:600 13px Inter,sans-serif;display:inline-flex;align-items:center;justify-content:center}
+.web .btn2:hover{border-color:#F35E23}
+.web .btn{background:#F35E23;color:#14161A}
+.web h2{font-size:28px;letter-spacing:-.01em;margin:0 0 6px}
+.web section{margin:0 0 28px}
+.web .sub{font-size:15px;margin:0 0 16px}
+.web .label{font-size:13px}
+.web .ring b{font-size:16px}
+.web .ctab,.web .btab{font-size:15px}
+.web .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.web .tile2{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:14px;background:var(--cell)}
+.web .tile2 span{font-size:12px;color:var(--muted)}.web .tile2 b{font:700 22px "Space Grotesk","Inter",sans-serif}
+.web .shead{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.web .shead .who{display:flex;gap:16px;align-items:center;min-width:0}
+.web .shead img{width:64px;height:64px;border-radius:50%;flex:none}
+.web .shead .cap{margin:0;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase}
+.web .shead h2{margin:2px 0}
+.web .rtab{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.web .rtab th{text-align:right;font-weight:500;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 10px 10px}
+.web .rtab td{text-align:right;padding:14px 10px;border-top:1px solid var(--line);white-space:nowrap}
+.web .rtab th:first-child,.web .rtab td:first-child,.web .rtab th:nth-child(2),.web .rtab td:nth-child(2),.web .rtab th:nth-child(3),.web .rtab td:nth-child(3){text-align:left}
+.web .rtab tr.go td{font-size:13px;color:var(--body);background:var(--cell);border-top:0;padding:8px 10px}
+.web .res{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px}
+.web .exp{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 6px 0 2px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 14px Inter,sans-serif;cursor:pointer}
+.web .exp:hover{color:var(--text);background:var(--cell)}.web .exp svg{transition:transform .2s}.web .exp[aria-expanded=true] svg{transform:rotate(90deg)}
+#wfoot{border-top:1px solid var(--line)}
+#wfoot .wrap{padding-top:32px;padding-bottom:32px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;font-size:14px;color:var(--muted)}
+#wfoot nav{display:flex;flex-wrap:wrap;gap:8px 24px}
+#wmenu{position:relative;align-self:flex-start}.web #menu{position:absolute;right:auto;left:-40px;top:40px;color:var(--text);z-index:30;min-width:240px;font-size:15px}
+@media (max-width:900px){.web #layout{grid-template-columns:minmax(0,1fr);padding:24px 20px 56px}.web #alist{min-height:420px}
+ #wtop .wrap,#wnav .wrap,#wfoot .wrap{padding-left:20px;padding-right:20px}.web #nav{padding:12px 20px}}
+@media (prefers-reduced-motion:reduce){.tsw .track,.tsw .knob,.tsw svg,.tsw .sw-core,.tsw .sw-cut,.tsw .sw-rays,.web #alist .act,.web .exp svg,#wtop #sports button{transition:none}}
+</style>
+</head>
+<body>
+<!-- the website's own top (web only): site header, title and version, time range, activity tabs -->
+<div id="wtop" class="web-only">
+ <header class="wrap site">
+  <a class="brand" href="/"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#0E1013"/><circle cx="20" cy="20" r="16" fill="none" stroke="#F35E23" stroke-width="2.5" stroke-dasharray="5 3.4" stroke-linecap="round"/><text x="20" y="24.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#fff">JDS</text></svg><span>Just<b>Do</b>Stuff</span></a>
+  <nav class="snav"><a href="/#apps">Apps</a><a href="/contact/?topic=idea">Submit an idea</a><a href="/contact/">Contact</a>
+   <button class="tsw" id="wtheme" type="button" role="switch" aria-checked="false" aria-label="Dark mode"><span class="track"><span class="knob"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><mask id="sw-cut"><rect width="24" height="24" fill="#fff"/><circle class="sw-cut" cx="30" cy="2" r="7" fill="#000"/></mask><circle class="sw-core" cx="12" cy="12" r="5" fill="currentColor" mask="url(#sw-cut)"/><g class="sw-rays" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 1.5v2.2M12 20.3v2.2M1.5 12h2.2M20.3 12h2.2M4.6 4.6l1.5 1.5M17.9 17.9l1.5 1.5M4.6 19.4l1.5-1.5M17.9 6.1l1.5-1.5"/></g></svg></span></span></button></nav>
+ </header>
+ <section class="wrap hero">
+  <div class="hrow">
+   <div style="display:flex;flex-direction:column;gap:14px">
+    <div class="meta" style="position:relative"><img src="/justdashboards-icon.svg" alt=""><span id="wver"></span>
+     <span class="demo" id="wdemo" hidden>Demo · made-up sessions</span>
+     <button class="more" aria-label="Menu" title="Menu" onclick="toggleMenu(event)">•••</button><span id="wmenu"></span></div>
+    <h1>Dashboards</h1>
+    <p class="line">Every session your watch recorded, backed up with Sync2Stuff and shown here. <span id="wline"></span></p>
+   </div>
+   <div class="sbox"><div class="cap"><b>Sessions a week</b><span id="wspan"></span></div><div id="wslider"></div></div>
+  </div>
+  <div id="wtabs"></div>
+ </section>
+</div>
+<div id="wnav" class="web-only"></div>
+<header>
+ <div class="bar">
+  <span id="back" class="label" style="display:none;cursor:pointer;font-size:22px;font-weight:600;letter-spacing:-.01em;white-space:nowrap" onclick="leaveView()">← Dashboards</span>
+  <div><h1 id="title">Dashboards</h1><div id="ver" class="label" title="JustDashboards version"></div></div>
+  <span id="watch" class="pill"></span>
+  <span id="syncChip" class="pill" role="button" tabindex="0" onclick="syncChip()" style="cursor:pointer;display:none"
+    title="Sync2Stuff: your sessions backed up to JustDoStuff.eu. Off: click to set it up. On: click to open your dashboards on the web."></span>
+  <span style="flex:1"></span>
+  <div id="slider" class="slider" tabindex="0" title="Time range"></div>
+  <button id="importBtn" class="btn" onclick="importWatch()" aria-label="Import from watch" style="padding:8px 14px;display:flex;align-items:center">
+   <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 7H3.5A1.5 1.5 0 0 0 2 8.5v9A1.5 1.5 0 0 0 3.5 19h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 14.5 7H12"/>
+    <path d="M9 1.5v11M5.5 9 9 12.5 12.5 9"/></svg></button>
+  <button id="shareBtn" class="btn2" onclick="openShare()" aria-label="Help us with Stuff"
+    title="Help us with Stuff: share anonymised session data with the developer, so JustGoUp and JustGoHigher get better at detecting what happened on the wall."
+    style="padding:7px 12px;display:flex;align-items:center">
+   <svg width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M6 7H3.5A1.5 1.5 0 0 0 2 8.5v9A1.5 1.5 0 0 0 3.5 19h11a1.5 1.5 0 0 0 1.5-1.5v-9A1.5 1.5 0 0 0 14.5 7H12"/>
+    <path d="M9 12.5V1.5M5.5 5 9 1.5 12.5 5"/></svg></button>
+  <button class="btn2" onclick="WEB ? toggleMenu(event) : openSettings()" aria-label="Settings" title="Settings" style="padding:8px 14px">•••</button>
+ </div>
+ <div id="sports" hidden></div>
+ <div id="menu" class="menu">
+  <div onclick="openEdit()">Edit sessions</div>
+  <div onclick="call('show_activities')">Show activities folder</div>
+  <div onclick="doExport()">Export to CSV/JSON</div>
+  <div onclick="openWebDashboards()">My dashboards on the web</div>
+  <div onclick="call('send_idea')">Send an idea</div>
+  <div id="updItem" style="display:none;border-top:1px solid var(--line)" onclick="doUpdate()"></div>
+ </div>
+ <nav id="nav">
+  <a href="#overview">Overview</a><a href="#trends">Trends</a><a href="#grades">Grades</a><a href="#wall">Time on the wall</a>
+  <a href="#heart" id="navHeart">Heart rate</a><a href="#records">Records</a><a href="#projects">Projects</a><a href="#sessions">Sessions</a>
+ </nav>
+</header>
+<div id="job" class="panel" style="display:none"></div>
+<main id="edit" style="display:none"></main>
+<div id="tip"></div><div id="hdot"></div>
+<main id="share" style="display:none"></main>
+<main id="settings" style="display:none;padding-bottom:0"></main>
+<main id="sync" style="display:none;padding-top:0"></main>
+<div id="modal" class="modal"><div class="card"><div id="mtext" style="margin-bottom:16px;white-space:pre-wrap"></div><div id="mbtns" style="display:flex;gap:8px;justify-content:flex-end"></div></div></div>
+<div id="layout"><aside id="alist"></aside><main id="main"><p class="sub">Loading…</p></main></div>
+<footer id="wfoot" class="web-only"><div class="wrap"><span>© JustDoStuff</span>
+ <nav><a href="/contact/?topic=idea">Submit an idea</a><a href="/contact/">Contact</a><a href="/privacy.html">Privacy policy</a></nav></div></footer>
+<script>
+let D = null, range = 4, stamp = null;
+const BR = {a: null, b: null, drag: null};    /* the brush's chosen days (ISO), or null for a preset range */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtDate = (iso, opt) => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", opt || {day:"2-digit", month:"short"});
+const fmtHM = m => { m = Math.round(m); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m` : `${m}m`; };
+const fmtMS = sec => { sec = Math.round(sec); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; };
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* a hover box for chart items with data-tip (the window's own tooltips don't show in every web view) */
+/* line charts (svg with data-hov: [[x, y, text], ...] in its own units): the nearest point's value, with a dot on the line */
+const HOV = new WeakMap();
+function hoverPoint(e) {
+  const svg = e.target.closest && e.target.closest("svg[data-hov]"), dot = $("#hdot");
+  if (!svg) { dot.style.display = "none"; return null; }
+  if (!HOV.has(svg)) HOV.set(svg, JSON.parse(svg.dataset.hov));
+  const P = HOV.get(svg), m = svg.getScreenCTM(); if (!P.length || !m) return null;
+  const vx = (e.clientX - m.e) / m.a, vy = (e.clientY - m.f) / m.d, xy = "hovXy" in svg.dataset;   /* several lines: the nearest point */
+  const dist = q => xy ? Math.hypot((q[0] - vx) * m.a, (q[1] - vy) * m.d) : Math.abs(q[0] - vx);
+  let best = P[0]; for (const q of P) if (dist(q) < dist(best)) best = q;
+  dot.style.display = "block"; dot.style.left = (m.a * best[0] + m.e) + "px"; dot.style.top = (m.d * best[1] + m.f) + "px";
+  dot.style.background = best[3] || "var(--text)";
+  return best[2];
+}
+document.addEventListener("mousemove", e => {
+  const t = $("#tip"), el = e.target.closest && e.target.closest("[data-tip]"), hv = el ? ($("#hdot").style.display = "none", null) : hoverPoint(e);
+  if (!el && !hv) { t.style.display = "none"; return; }
+  t.textContent = el ? el.dataset.tip : hv; t.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 8), y = e.clientY + 16 + t.offsetHeight > innerHeight ? e.clientY - t.offsetHeight - 10 : e.clientY + 16;
+  t.style.left = x + "px"; t.style.top = y + "px";
+});
+function api() { return window.pywebview && window.pywebview.api; }
+
+/* ---- web mode: this same page at JustDoStuff.eu/d/app.html, over the dashboards Sync2Stuff uploaded
+   (GET /api/me/snapshot, one per preset time range and sport); no app, no watch ---- */
+const WEB = !window.pywebview && /^https?:$/.test(location.protocol);
+const DEMO = WEB && new URLSearchParams(location.search).has("demo");   /* /d/app.html?demo: made-up sessions (web/make_demo.py), no sign-in, 24 hours from the first open */
+let SNAP = null, WSPORT = null;
+const SPORTS = {boulder: "Bouldering", climb: "Rope climbing", run: "Running"};
+if (WEB) {
+  document.documentElement.classList.add("web");
+  document.title = "My dashboards · JustDoStuff";
+  range = 1;                        /* 3 months to start with */
+  $("#wver").appendChild($("#ver")); $("#wslider").appendChild($("#slider")); $("#wtabs").appendChild($("#sports"));
+  $("#wnav").appendChild($("#nav")); $("#wmenu").appendChild($("#menu"));
+  $("#wdemo").hidden = !DEMO;
+  /* light or dark below the top, as the visitor's switch says (saved like the rest of the site), else as the system says */
+  let th = null; try { th = localStorage.getItem("jds-theme"); } catch (e) {}
+  setTheme(th === "dark" || th === "light" ? th : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  $("#wtheme").onclick = () => {
+    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("jds-theme", t); } catch (e) {}
+    setTheme(t); if (D) { render(); drawSlider(); }
+  };
+  fetch(DEMO ? "/api/demo" : "/api/me/snapshot", {credentials: "same-origin"}).then(r => {
+    if (r.status === 401) { location.replace("/d/"); return null; }
+    if (DEMO && !r.ok) { document.body.innerHTML = `<p style="font:16px system-ui;margin:40px">This demo link has expired. <a href="/">JustDoStuff.eu</a></p>`; return null; }
+    return r.ok ? r.json() : {sports: {}};
+  }).then(snap => {
+    if (!snap) return;
+    SNAP = snap;
+    const sports = Object.keys(SPORTS).filter(k => snap.sports[k]);
+    WSPORT = null;
+    sportTabs(sports);
+    $("#menu").innerHTML = DEMO ? `<div class="label" style="cursor:default">A demo with made-up sessions</div><div onclick="location.href='/'">JustDoStuff home</div><div id="updItem" style="display:none"></div>` : `<div onclick="location.href='/d/?files'">My backed-up sessions (files)</div>
+      <div onclick="fetch('/api/signout',{method:'POST',credentials:'same-origin'}).then(()=>location.replace('/d/'))">Sign out</div>
+      <div onclick="location.href='/'">JustDoStuff home</div><div id="updItem" style="display:none"></div>
+      ${snap.made ? `<div class="label" style="cursor:default;border-top:1px solid var(--line)">Backed up ${esc(snap.made.replace("T", " "))}</div>` : ""}`;
+    const empty = {has: false, ranges: STOPS, range: 4};
+    window.pywebview = {api: new Proxy({
+      /* no tab: every activity; a backup from before 0.4.0 has no "all": its one sport instead */
+      data: async (i, a, b) => a && b ? customData(a, b) : (SNAP.sports[snapKey()] || {ranges: []}).ranges[i] || empty,
+      stamp: async () => (SNAP.made || "") + WSPORT,
+      state: async () => ({watch: undefined, busy: false, job: null, sync: {}, version: SNAP.app_version}),   /* the app that made the backup */
+      whats_new: async () => null,
+      session: async id => (SNAP.details || {})[id] || null,
+      project: async id => (SNAP.projects || {})[id] || null,
+      delete_project: async id => {               /* gone here at once; the app deletes it at its next backup */
+        const r = DEMO ? {ok: true} : await fetch(`/api/me/projects/${id}/delete`, {method: "POST", credentials: "same-origin"});
+        if (r.status === 401) { location.replace("/d/"); return null; }
+        if (!r.ok) return "Couldn't delete this project. Try again in a moment.";
+        delete (SNAP.projects || {})[id];
+        for (const one of Object.values(SNAP.sports)) for (const d of one.ranges || []) if (d && d.projects) d.projects = d.projects.filter(p => p.id !== id);
+        return null;
+      },
+    }, {get: (t, k) => t[k] || (async () => "")})};
+    window.dispatchEvent(new Event("pywebviewready"));
+  });
+}
+/* no tab: every activity; a backup from before 0.4.0 has no "all": its one sport instead */
+const snapKey = () => WSPORT || (SNAP.sports.all ? "all" : Object.keys(SNAP.sports)[0]);
+/* a dragged time range on the web: the backup has the five preset ranges only, so this one is made here
+   from the whole history (All) and each session's details; trends need two preset stretches, so none */
+function customData(a, b) {
+  const k = snapKey(), A = (SNAP.sports[k] || {ranges: []}).ranges[4];
+  if (!A || !A.has) return A || {has: false, ranges: STOPS, range: 4};
+  const inW = x => x.date >= a && x.date <= b, det = id => (SNAP.details || {})[id];
+  const S = A.sessions.filter(inW), X = S.map(s => det(s.id)).filter(Boolean);
+  const Y = {day: "2-digit", month: "short", year: "numeric"};
+  const C = {...A, range: -1, custom: true, start: a, label: `${fmtDate(a, Y)} – ${fmtDate(b, Y)}`, sessions: S,
+             activities: (A.activities || []).filter(inW), trends: [], trend_text: `From ${fmtDate(a, Y)} to ${fmtDate(b, Y)}`};
+  C.summary = sumUp(X, k);
+  if (k === "all") {
+    const days = (dms(b) - dms(a)) / DAY + 1, len = (dms(b) - dms(a)) + DAY;
+    const prev = A.sessions.filter(x => x.date >= isoOf(dms(a) - len) && x.date < a).map(s => det(s.id)).filter(Boolean);
+    const now = rings(X, days), before = prev.length ? rings(prev, days) : null;
+    C.rings = {now, before, value: now};
+    C.by_sport = Object.keys(SPORTS).map(sp => [sp, X.filter(x => x.sport === sp)]).filter(([, L]) => L.length)
+      .map(([sp, L]) => ({...sumUp(L, sp), sport: sp, name: SPORTS[sp]}));
+  } else {
+    const rank = gradeRank(k), P = {}, T = {};
+    for (const x of X) for (const r of x.list || []) {
+      const p = P[r.grade] = P[r.grade] || {grade: r.grade, flashed: 0, sent: 0, not_sent: 0};
+      p[r.result === "Flashed" ? "flashed" : r.result === "Sent" ? "sent" : "not_sent"]++;
+      for (const g of r.goes && r.goes.length ? r.goes : [r]) if (g.climb_s) (T[r.grade] = T[r.grade] || []).push(g.climb_s);
+    }
+    C.pyramid = Object.values(P).sort((p, q) => rank(q.grade) - rank(p.grade));
+    const qn = (v, f) => { const i = (v.length - 1) * f, lo = Math.floor(i); return +(v[lo] + (v[Math.ceil(i)] - v[lo]) * (i - lo)).toFixed(1); };
+    C.spreads = Object.entries(T).sort((p, q) => rank(p[0]) - rank(q[0])).map(([grade, v]) => { v.sort((p, q) => p - q);
+      return {grade, n: v.length, low: qn(v, .1), q1: qn(v, .25), median: qn(v, .5), q3: qn(v, .75), high: qn(v, .9), min: v[0], max: v[v.length - 1]}; });
+  }
+  return C;
+}
+/* a grade's place, easiest first, from the whole history's grade pyramid (hardest first) */
+function gradeRank(k) {
+  const P = (((SNAP.sports[k] || {}).ranges || [])[4] || {}).pyramid || [], m = new Map(P.map((p, i) => [p.grade, P.length - i]));
+  return g => m.has(g) ? m.get(g) : 0;
+}
+function sumUp(X, k) {
+  const sum = f => X.reduce((t, x) => t + (x[f] || 0), 0), top = (f, sp) => {
+    const rank = gradeRank(sp || k); let best = null;
+    for (const x of X) if (x[f] && x[f] !== "–" && (!sp || x.sport === sp) && (best === null || rank(x[f]) > rank(best))) best = x[f];
+    return best || "–"; };
+  const o = {sessions: X.length, boulders: sum("routes"), sent: sum("sent"), flashes: sum("flashes"), tries: sum("tries"),
+             metres: Math.round(sum("metres")), falls: sum("falls"), takes: sum("takes"), minutes: sum("minutes"), wall: +sum("wall").toFixed(1),
+             hardest: top("hardest", k === "all" ? null : k), flash_grade: top("flash_grade", k === "all" ? null : k)};
+  o.rate = o.boulders ? Math.round(100 * o.sent / o.boulders) : 0;
+  return o;
+}
+function rings(X, days) {                /* active days and calories a week, Body Battery used a session */
+  const bb = X.filter(x => x.hr && x.hr.bb && x.hr.bb[0] != null && x.hr.bb[1] != null).map(x => x.hr.bb[0] - x.hr.bb[1]);
+  return {days: new Set(X.map(x => x.date)).size * 7 / days, kcal: X.reduce((t, x) => t + (x.kcal || 0), 0) * 7 / days,
+          bb: bb.length ? bb.reduce((t, v) => t + v, 0) / bb.length : null, n: X.length};
+}
+function setTheme(t) { document.documentElement.dataset.theme = t; $("#wtheme").setAttribute("aria-checked", String(t === "dark")); }
+/* the app: a tab per sport too (JustGoUp's bouldering, JustGoHigher's rope climbing), only with two or more */
+/* the sport tabs (JustGoUp's bouldering, JustGoHigher's rope climbing): none selected shows every activity;
+   a selected tab filters the activity list and shows that sport's dashboards; clicked again, it's unselected */
+function sportTabs(sports) {
+  if (WSPORT && !sports.includes(WSPORT)) WSPORT = null;
+  const st = $("#sports");
+  st.hidden = WEB ? sports.length < 2 : !sports.length; WSPORTS = sports;
+  st.innerHTML = sports.map(k => `<button data-k="${k}">${SPORTS[k]}</button>`).join("");
+  tabColours();
+  st.onclick = e => { const b = e.target.closest("button"); if (b) { SEL = null; pickSport(b.dataset.k === WSPORT || !b.dataset.k ? null : b.dataset.k); } };
+}
+const ICON = {boulder: "/justgoup-icon.svg", climb: "/justgohigher-icon.svg", run: "/justgofurther-icon.svg"};
+const JDS = `<svg width="32" height="32" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#0E1013"/><circle cx="20" cy="20" r="16" fill="none" stroke="#F35E23" stroke-width="2.5" stroke-dasharray="5 3.4" stroke-linecap="round"/><text x="20" y="24.5" text-anchor="middle" font-family="Inter, sans-serif" font-size="11.5" font-weight="700" fill="#fff">JDS</text></svg>`;
+let WSPORTS = [];
+function webTabs() {
+  const st = $("#sports"), [a, b] = [BR.a, BR.b];
+  const acts = k => { const r = (SNAP.sports[k] || {ranges: []}).ranges; const L = (r[a ? 4 : range] || {}).activities || [];
+                      return a ? L.filter(x => x.date >= a && x.date <= b) : L; };
+  st.innerHTML = [""].concat(WSPORTS).map(k => {
+    const on = (k || null) === WSPORT, name = k ? SPORTS[k] : "All", n = acts(k || "all").length;
+    return `<button data-k="${k}" class="${on ? "on" : ""}" role="tab" aria-selected="${on}" aria-label="${name}, ${n} sessions" title="${name}" style="--ring:${k ? SCOL[k] : "#F35E23"}">
+      ${k ? `<img src="${ICON[k]}" alt="">` : JDS}${on ? `<span>${name}</span>` : ""}<span class="n">${n}</span></button>`; }).join("");
+}
+function tabColours() {             /* the selected tab in its app's colour */
+  if (WEB) return webTabs();
+  $("#sports").querySelectorAll("button").forEach(x => {
+    const on = x.dataset.k === WSPORT; x.classList.toggle("on", on);
+    x.style.cssText = on ? `color:${SCOL[x.dataset.k]};background:${tint(SCOL[x.dataset.k], .16)}` : "";
+  });
+}
+function pickSport(k, then) {
+  WSPORT = k; tabColours();
+  load().then(then || (() => {}));
+}
+async function load() {
+  if (!WEB) sportTabs((await api().sports()) || []);
+  D = await api().data(range, BR.a, BR.b, WSPORT || "all");
+  stamp = await api().stamp();
+  if (WEB) { LIMIT = 50; webTop(); }
+  render();
+  drawSlider();
+}
+/* the top of the web page: what the time range shows, and the tabs' counts */
+function webTop() {
+  tabColours();
+  const n = (D && D.activities || []).length, all = D && D.label === "All";
+  $("#wline").textContent = !D || !D.has ? "" : `Showing ${D.custom ? D.label : all ? "your whole history" : "the last " + STOPS[range].replace("1 ", "")}: ${n} session${n === 1 ? "" : "s"}.`;
+  const [t0, t1] = brushDomain(), M = {month: "short"}, Yr = {month: "short", year: "numeric"};
+  $("#wspan").textContent = `${fmtDate(isoOf(t0), isoOf(t0).slice(0, 4) === isoOf(t1).slice(0, 4) ? M : Yr)} – ${fmtDate(isoOf(t1), Yr)}`;
+}
+/* ---- the window: state polled every second, the watch, jobs, menus, dialogs ---- */
+let ST = {}, view = "dash", jobHidden = true, showLog = false, updAsked = false;
+let seenJob = null;   /* a job the app started by itself (automatic import) shows too */
+async function call(name, ...args) { closeMenu(); return await api()[name](...args); }
+function modal(text, buttons) {
+  return new Promise(res => {
+    $("#mtext").textContent = text; $("#mbtns").innerHTML = "";
+    for (const [label, val, primary] of buttons) {
+      const b = document.createElement("button"); b.className = primary ? "btn" : "btn2"; b.textContent = label;
+      b.onclick = () => { $("#modal").style.display = "none"; res(val); }; $("#mbtns").appendChild(b);
+    }
+    $("#modal").style.display = "flex";
+  });
+}
+const info = t => modal(t, [["OK", true, true]]);
+function toggleMenu(e) { e.stopPropagation(); const m = $("#menu"); m.style.display = m.style.display === "block" ? "none" : "block"; }
+function closeMenu() { $("#menu").style.display = "none"; const g = $("#gmenu"); if (g) g.remove(); }
+document.addEventListener("click", closeMenu);
+/* also on a press anywhere else, e.g. the time-range slider, which redraws itself so no click follows */
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest || !e.target.closest("#menu, #gmenu, [aria-label=Settings]")) closeMenu();
+}, true);
+
+async function tick() {
+  ST = await api().state();
+  $("#ver").textContent = ST.version ? (WEB ? `JustDashboards ${ST.version} · on the web` : ST.version) : "";
+  const w = $("#watch");
+  if (ST.watch === true) { w.textContent = "● Watch\nconnected"; w.style.cssText = "background:var(--good-bg);color:var(--good)"; }
+  else if (ST.watch === false) { w.textContent = "○ No watch\nconnected"; w.style.cssText = "background:var(--faint);color:var(--muted)"; }
+  else { w.textContent = ""; w.style.cssText = ""; }
+  const ib = $("#importBtn");
+  ib.disabled = ST.busy || ST.watch === false || view !== "dash";
+  ib.title = ST.watch === false ? "Import from watch: connect the watch by USB first." : ST.busy ? "Import from watch: the watch is busy." :
+    "Import from watch: takes JustGoUp's and JustGoHigher's new sessions from the watch, builds each one with its routes (one per boulder, or one per climb) and copies it back to the watch (as set in Settings). Sync the watch afterwards to pass them on to its app.";
+  const u = $("#updItem"); u.style.display = ST.update ? "block" : "none"; u.textContent = ST.update ? `Update to ${ST.update}` : "";
+  if (ST.update && !updAsked && !ST.busy && view === "dash") { updAsked = true; doUpdate(true); }
+  if (ST.job && ST.job.started !== seenJob) { if (seenJob !== null || !ST.job.done) jobHidden = false; seenJob = ST.job.started; }
+  drawJob();
+  if (view === "dash" && ST.stamp !== stamp) load();
+  if (view === "edit") tickEdit();
+  const sc = $("#syncChip"), sy = ST.sync || {};
+  sc.style.display = view === "dash" ? "inline-flex" : "none";
+  sc.textContent = !sy.on ? "☁ Sync2Stuff\noff" : sy.running ? "☁ Sync2Stuff\nbacking up…" : sy.error ? "☁ Sync2Stuff\nbackup failed" : "☁ Sync2Stuff\non";
+  sc.style.background = sy.on && !sy.error ? "var(--good-bg)" : "var(--faint)";
+  sc.style.color = sy.error ? "var(--bad)" : sy.on ? "var(--good)" : "var(--muted)";
+  if (view === "settings" && SY && ST.sync && SY.running !== ST.sync.running) refreshSync();
+}
+window.addEventListener("pywebviewready", () => { load(); tick(); setInterval(tick, 1000); showWhatsNew(); });
+
+/* What's new, and why: once after an update (the app records that it was shown) */
+async function showWhatsNew() {
+  const w = await api().whats_new();
+  if (!w) return;
+  const text = `What's new, and why: version${w.version.includes(" to ") ? "s" : ""} ${w.version}\n\n` +
+    w.items.map(([what, why]) => `• ${what}\n   Why: ${why}`).join("\n\n");
+  await info(text);
+}
+
+function setView(v) {
+  view = v;
+  $("#main").style.display = "block";
+  $("#edit").style.display = v === "edit" ? "block" : "none";
+  $("#share").style.display = v === "share" ? "block" : "none";
+  $("#sync").style.display = v === "settings" ? "block" : "none";
+  $("#settings").style.display = v === "settings" ? "block" : "none";
+  $("#syncChip").style.display = v === "dash" ? "inline-flex" : "none";
+  $("#ver").style.display = v === "dash" ? "" : "none";             /* the version goes with Dashboards */
+  $("#nav").style.display = v === "dash" ? "flex" : "none";
+  $("#sports").style.display = v === "dash" ? "" : "none";
+  $("#layout").style.display = v === "dash" ? "" : "none";
+  $("#slider").style.visibility = v === "dash" ? "visible" : "hidden";
+  $("#shareBtn").style.display = v === "dash" ? "flex" : "none";
+  $("#back").style.display = v === "dash" ? "none" : "inline";
+  $("#title").textContent = {dash: "Dashboards", edit: "Edit sessions", share: "Help us with Stuff", settings: "Settings"}[v];
+  window.scrollTo(0, 0);
+}
+
+/* ---- import (and updates, and a save that runs on after leaving Edit sessions): a panel under the header ---- */
+async function importWatch() {
+  const r = await api().start_import();
+  if (r) return info(r);
+  jobHidden = false; showLog = false; tick();
+}
+function drawJob() {
+  const j = ST.job, el = $("#job");
+  const kinds = view === "edit" ? ["import", "update"] : ["import", "update", "save"];
+  if (!j || jobHidden || !kinds.includes(j.kind)) { el.style.display = "none"; return; }
+  const lines = j.lines, last = lines.length ? lines[lines.length - 1] : "";
+  let frac = j.done ? 1 : 0.04, step = "";
+  for (const l of lines) { const m = l.match(/Session (\d+) of (\d+)/); if (m) { frac = (m[1] - 0.5) / m[2]; step = `${m[1]} of ${m[2]}`; } }
+  if (j.done) frac = 1;
+  const what = {import: "Importing from the watch", update: "Updating JustDashboards", save: "Saving your changes to the watch"}[j.kind];
+  const title = !j.done ? `${what}${step ? " · session " + step : ""}` : j.error ? `${what}: stopped` : `${what}: done`;
+  const done = lines.filter(l => / attempts, \d+ routes, \d+ completed/.test(l));
+  const waiting = !j.done && /Waiting for the watch|Connecting/.test(last);
+  el.style.display = "block";
+  el.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+     <b>${esc(title)}</b><span>${waiting ? `<button class="btn2" onclick="call('cancel_wait')">Stop waiting</button>` : ""}
+     ${j.done ? `<button class="btn2" onclick="jobHidden=true;drawJob()">Close</button>` : ""}</span></div>
+    <div class="prog"><div style="width:${Math.round(frac * 100)}%;background:${j.error ? "var(--bad)" : "var(--level)"}"></div></div>
+    ${done.map(l => `<div class="label">✓ ${esc(prettyLog(l))}</div>`).join("")}
+    <div style="margin-top:4px">${esc(j.error || last)}</div>
+    <div class="label" style="margin-top:8px;cursor:pointer" onclick="showLog=!showLog;drawJob()">${showLog ? "Hide details ▴" : "Show details ▾"}</div>
+    ${showLog ? `<div class="log" id="joblog">${esc(lines.join("\n"))}</div>` : ""}</div>`;
+  const lg = $("#joblog"); if (lg) lg.scrollTop = lg.scrollHeight;
+}
+
+/* "2026 12 02-19-07: 24 attempts" -> "Wed 02 Dec 19:07: 24 attempts" */
+function prettyLog(l) {
+  const m = l.match(/^(\d{4}) (\d\d) (\d\d)-(\d\d)-(\d\d)(.*)$/);
+  if (!m) return l;
+  const d = new Date(`${m[1]}-${m[2]}-${m[3]}T12:00:00`);
+  return `${d.toLocaleDateString("en-GB", {weekday: "short", day: "2-digit", month: "short"})} ${m[4]}:${m[5]}${m[6]}`;
+}
+/* ---- the other actions ---- */
+async function doExport() { info(await call("export")); }
+/* atStart: the pop-up shown once each time the app starts and finds a newer version */
+async function doUpdate(atStart) {
+  const q = await call("update_question");
+  const text = atStart && q.can ? `A new version of JustDashboards is available. ${q.text}` : q.text, no = atStart ? "Later" : "Cancel";
+  if (!q.can) { if (await modal(text, [[no, false], ["Open the download page", true, true]])) api().open_download_page(); return; }
+  if (!await modal(text, [[no, false], ["Update", true, true]])) return;
+  const r = await api().start_update(); if (r) return info(r);
+  jobHidden = false; showLog = true; tick();
+}
+async function openShare() {
+  const d = await call("share_info");
+  if (d.empty) return info(d.empty);
+  setView("share");
+  $("#share").innerHTML = `<div class="card"><div style="display:flex;gap:16px;align-items:flex-start;justify-content:space-between">
+    <p style="margin-top:0">Your sessions can help improve the detection in JustGoUp (false stops, missed landings) and JustGoHigher (falls, takes, starts and ends).
+    This is everything that would be sent, and why. Nothing is sent until you click Send.</p>
+    <div style="display:flex;gap:8px;flex:none"><button class="btn2" onclick="leaveView()">Cancel</button>
+    <button class="btn" id="sendBtn" onclick="sendShare()">Send</button></div></div>
+    <h2>What is sent, and why</h2>${d.fields.map(([f, why]) => `<div class="row"><span style="flex:0 0 38%">${esc(f)}</span><span class="label" style="flex:1">${esc(why)}</span></div>`).join("")}
+    <p>${esc(d.never[0])}<b style="color:var(--bad)">${d.never[1]}</b>${esc(d.never[2])}</p>
+    <h2>Your data: ${d.rows.length} session(s)</h2>
+    <div class="row label"><span>#</span><span>Watch family</span><span>Minutes</span><span>Attempts</span><span>Auto-stops</span><span>False stops</span><span>Caught impacts</span></div>
+    ${d.rows.map((r, n) => `<div class="row"><span>${n + 1}</span><span>${esc(r.family)}</span><span>${r.minutes}</span><span>${r.attempts}</span><span>${r.auto}</span><span>${r.false ?? "–"}</span><span>${r.caught ?? "–"}</span></div>`).join("")}
+    <p class="label">Exactly what is sent:</p><div class="log" style="max-height:300px;color:var(--text)">${esc(d.raw)}</div></div>`;
+}
+async function sendShare() {
+  $("#sendBtn").disabled = true;
+  const r = await api().share_send();
+  if (r) { $("#sendBtn").disabled = false; return info(r); }
+  await info("Sent. Thank you!"); leaveView();
+}
+
+/* ---- Sync2Stuff: the backup to JustDoStuff.eu, with a switch per kind of optional data ---- */
+let SY = null;
+async function syncChip() {             /* off: set it up; on: the web dashboards (or: no connection) */
+  const r = await api().sync_chip();
+  if (r && r.setup) return openSync();
+  if (r && r.offline) return info("Couldn't reach JustDoStuff.eu.\n\nCheck your internet connection, then try again.");
+  if (r && r.error) return info(r.error);
+}
+async function openSync() { await openSettings(); $("#syncHead").scrollIntoView(); }    /* the header's Sync2Stuff: its section in Settings */
+/* ---- Settings (•••): everything the app can do besides the dashboards, Sync2Stuff included ---- */
+async function openSettings() {
+  closeMenu();
+  const [st, sy] = await Promise.all([api().settings(), api().sync_info()]);
+  SY = sy; setView("settings");
+  const sw = (id, on, onchange) => `<label class="sw"><input type="checkbox" id="${id}" ${on ? "checked" : ""} onchange="${onchange}"><span></span></label>`;
+  const row = (title, text, right) => `<div class="row" style="align-items:center;gap:16px"><span style="flex:1"><b>${title}</b><br><span class="label">${text}</span></span>${right}</div>`;
+  const btn = (label, fn, primary) => `<button class="${primary ? "btn" : "btn2"}" onclick="${fn}">${label}</button>`;
+  $("#settings").innerHTML = `<div class="card"><h2 style="margin-top:0">Watch</h2>
+    ${row("Import automatically when the watch is connected", "Connecting the watch by USB imports its new sessions into Dashboards straight away, and removes them from the watch. Off: only the import button does this. On by default.", sw("stAuto", st.auto_import, "setSetting('auto_import', this)"))}
+    ${row("Build activity files", "Each imported session also becomes an activity file with its routes, the way the watch's own app shows them. Off: sessions only come into Dashboards (with Save to › MyStuff the watch keeps no activity of its own); a session's page has Send to watch to do it later.", sw("stFit", st.build_fit, "setSetting('build_fit', this)"))}
+    ${row("Send to the watch automatically", "Each activity file is copied to the watch, which passes it on to your watch's app at its next sync. Off: the files stay on this computer (activities folder) until you click Send to watch on a session. Needs Build activity files.", sw("stSend", st.send_to_watch, "setSetting('send_to_watch', this)"))}
+    ${row("Edit sessions", "Correct sessions still on the watch before they're imported: grades, results, boulders.", btn("Open", "openEdit()"))}</div>
+    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Your data</h2>
+    ${row("Activities folder", "A copy of every activity file built, on this computer.", btn("Show", "call('show_activities')"))}
+    ${row("Export to CSV/JSON", "Sessions not exported yet, for spreadsheets.", btn("Export", "doExport()"))}
+    ${row("My dashboards on the web", "Your dashboards on JustDoStuff.eu, from the Sync2Stuff backup below.", btn("Open", "openWebDashboards()"))}</div>
+    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Ideas and help</h2>
+    ${row("Send an idea", "Opens the idea form on JustDoStuff.eu.", btn("Open the form", "call('send_idea')"))}
+    ${row("Help us with Stuff", "Share anonymised session data to improve JustGoUp's and JustGoHigher's detection. See exactly what is sent, then send it.", btn("Open", "openShare()"))}
+    ${row("Share anonymised sessions automatically", "Each import also shares its new sessions with Help us with Stuff, anonymised: exactly what that page shows, never your name, email or the watch's serial number. Off until you turn it on.", sw("stShare", st.share_sessions, "setSetting('share_sessions', this)"))}
+    ${row("Version " + esc(ST.version || ""), ST.update ? `Version ${esc(ST.update)} is available.` : "You have the newest version.", ST.update ? btn("Update", "doUpdate()", true) : "")}</div>
+    <h2 id="syncHead" style="margin:24px 0 10px;scroll-margin-top:var(--hh,120px)">Sync2Stuff</h2>`;
+  drawSync();
+}
+async function setSetting(key, el) { const r = await api().set_setting(key, el.checked); if (r) { el.checked = !el.checked; info(r); } }
+function syncStatus() {
+  if (!SY.on) return SY.account ? "Off. Your backup stays on JustDoStuff.eu until you delete it, or 12 months after the last sync." : "Off. Nothing is uploaded.";
+  if (SY.running) return "Backing up…";
+  if (SY.error) return `On, but the last backup failed: ${SY.error}. It tries again after the next import or edit.`;
+  return SY.last ? `On. ${SY.count ?? 0} session(s) backed up, last checked ${SY.last.replace("T", " ")}.` : "On.";
+}
+function drawSync() {
+  const sw = (id, on, onchange) => `<label class="sw"><input type="checkbox" id="${id}" ${on ? "checked" : ""} onchange="${onchange}"><span></span></label>`;
+  $("#sync").innerHTML = `<div class="card">
+    <div style="display:flex;gap:16px;align-items:center;justify-content:space-between">
+      <div><h2 style="margin:0">Back up my sessions to <a href="#" onclick="openSite();return false">JustDoStuff.eu</a></h2>
+      <p class="sub" id="systatus" style="margin:6px 0 0">${esc(syncStatus())}</p></div>${sw("syMain", SY.on, "syncMain(this)")}</div>
+    <p>While this is on, every session you import or correct is uploaded, so it's safe if this computer isn't, and you can see
+    it on the web. Always included: date, times and every try (grade, result, climb time, landing, motion) and the watch model.
+    Never the watch's serial number, your name or email. ${SY.on ? "" : "Turning it on means you agree to the <a href='#' onclick='api().open_privacy();return false'>privacy policy</a>."}</p>
+    <h2>Also back up (each off until you turn it on)</h2>
+    ${SY.toggles.map(t => `<div class="row" style="align-items:center"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
+      ${sw("sy_" + t.key, t.on, "syncToggle(this)")}</div>`).join("")}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my dashboards on the web</button>
+      <button class="btn2" onclick="api().sync_now();setTimeout(refreshSync,1500)" ${SY.on ? "" : "disabled"}>Back up now</button>
+      <button class="btn2" onclick="api().open_privacy()">Privacy policy</button>
+      <button class="btn2" style="color:var(--bad)" onclick="syncDelete()" ${SY.account ? "" : "disabled"}>Delete my data from JustDoStuff.eu</button>
+    </div></div>
+    <div class="card" style="margin-top:14px"><h2 style="margin-top:0">Recovery code</h2>${SY.account ? `
+      <p>If this computer is lost, or you reinstall it or JustDashboards, this code brings your backup back. Keep it
+      somewhere safe that isn't this computer, like a password manager or a note on your phone. Anyone with it can see and change your backup.</p>
+      <button class="btn2" onclick="syncShowCode()">Show my recovery code</button>` : `
+      <p>New computer, or reinstalled? Type the recovery code you saved, and your backup and its sessions come back to this computer.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="syCode" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"
+        style="font:inherit;font-family:ui-monospace,Menlo,monospace;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);flex:1;min-width:300px;max-width:520px"
+        onkeydown="if(event.key==='Enter')syncRecover()">
+      <button class="btn" id="syRecBtn" onclick="syncRecover()">Restore my backup</button></div>`}</div>`;
+}
+async function syncShowCode(first) {
+  const r = await api().sync_recovery_code(); if (r.error) return info(r.error);
+  const head = first ? "Sync2Stuff is on. Save your recovery code now:" : "Your recovery code:";
+  const a = await modal(`${head}\n\n${r.code}\n\nIf this computer is lost, or you reinstall it, this code brings your backup back. Keep it somewhere safe that isn't this computer. Anyone with it can see and change your backup.`,
+    [["Copy", "copy"], ["Save as a file", "save"], ["Done", "", true]]);
+  if (a) await info(a === "copy" ? await api().sync_copy_code() : await api().sync_save_code());   /* then closed: OK ends it */
+}
+async function syncRecover() {
+  const code = $("#syCode").value.trim(); if (!code) return $("#syCode").focus();
+  $("#syRecBtn").disabled = true; $("#syRecBtn").textContent = "Restoring…";
+  const r = await api().sync_recover(code);
+  await refreshSync();
+  if (r.error) { $("#syCode").value = code; return info(r.error); }
+  await info(`Your backup is connected to this computer, and Sync2Stuff is on.\n\n${r.restored} session(s) restored.` +
+    (r.old ? ` ${r.old} older one(s) couldn't be restored: they were backed up before version 0.3.7.` : "") +
+    `\n\nYour recovery code has changed, and the old one no longer works. Your new code:\n\n${r.code}\n\nSave it now (Sync2Stuff › Show my recovery code).`);
+  syncShowCode();
+}
+const syncShare = () => Object.fromEntries(SY.toggles.map(t => [t.key, $("#sy_" + t.key).checked]));
+async function refreshSync() { if (view !== "settings") return; SY = await api().sync_info(); drawSync(); }
+async function syncMain(el) {
+  if (!el.checked && !await modal("Turn Sync2Stuff off?\n\nNew and corrected sessions are no longer backed up. What is already on JustDoStuff.eu stays until you delete it (or 12 months after the last backup), and everything stays on your computer.", [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
+  el.disabled = true;
+  const first = el.checked && !SY.account;
+  const r = el.checked ? await api().sync_turn_on(syncShare()) : await api().sync_turn_off();
+  if (r) { el.checked = !el.checked; info(r); }
+  el.disabled = false; await refreshSync(); setTimeout(refreshSync, 2000);
+  if (!r && first) syncShowCode(true);          /* once, when the backup is made */
+}
+async function syncToggle(el) {
+  const t = SY.toggles.find(t => "sy_" + t.key === el.id);
+  if (!el.checked && !await modal(`Switch off ${t.name}?\n\nSwitching off deletes ${t.name} from all sessions on JustDoStuff.eu. It stays on your computer.`, [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
+  el.disabled = true;
+  const r = await api().sync_set(syncShare());
+  if (r) { el.checked = !el.checked; info(r); }
+  el.disabled = false; await refreshSync();
+}
+function openSite() { if (WEB) location.href = "/"; else api().open_site(); }
+async function syncWeb() { const r = await api().sync_open_web(); if (r) info(r); }
+async function openWebDashboards() {          /* ••• › My dashboards on the web: needs Sync2Stuff set up */
+  closeMenu();
+  const s = await api().sync_info();
+  if (!s.account) { await info("Your dashboards on JustDoStuff.eu come from Sync2Stuff's backup. Turn it on first, then open them from here."); return openSync(); }
+  syncWeb();
+}
+async function syncDelete() {
+  if (!await modal("Delete everything this app backed up on JustDoStuff.eu? This can't be undone. Your sessions on this computer stay.", [["Cancel", false], ["Delete", true, true]])) return;
+  const r = await api().sync_delete(); if (r) return info(r);
+  await refreshSync(); info("Deleted. Sync2Stuff is off.");
+}
+
+/* ---- Edit sessions: the sessions waiting on the watch, a session's boulders and tries ---- */
+const EDIT = {sel: null, data: null, listKey: null, b: new Set(), t: new Set()};
+async function openEdit(sid) {
+  closeMenu();
+  const r = sid ? await api().edit_load_local(sid) : await api().edit_load(); if (r) return info(r);
+  EDIT.local = !!sid;
+  setTimeout(() => { if (view === "edit") $("#title").textContent = sid ? "Edit session" : "Edit sessions"; }, 0);
+  Object.assign(EDIT, {sel: null, data: null, listKey: null}); EDIT.b.clear(); EDIT.t.clear();
+  setView("edit");
+  $("#edit").innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin:0 0 14px"><p class="sub" id="estatus" style="margin:0;flex:1"></p>
+    <span id="etools2"></span></div><div class="ed"><div class="card slist" id="slist" style="height:620px;overflow:auto;padding:8px"></div>
+    <div class="card" id="epane" style="height:620px;overflow:auto"></div></div>
+    <p class="label" style="margin-top:10px">Select a boulder to change its grade or make it a project (or add it to one of the place's projects), or two or more next to each other to merge them. Select tries to mark them Sent or Tried (fell)
+    or delete them (a "climb" that wasn't one), or one try to split its boulder in two there: that try starts the second boulder.
+    ${sid ? "Save keeps your corrections for this imported session on this computer (the dashboard and Export use them) and rebuilds its activity file; with the watch connected, the file still waiting on the watch is corrected too."
+          : "Save to watch writes your changes into the sessions on the watch. Until then they are kept on this computer; either way the next import uses them."}</p>`;
+  tickEdit();
+}
+async function tickEdit() {
+  const st = $("#estatus"); if (!st) return;
+  st.textContent = ST.edit ? ST.edit.status : "";
+  const l = await api().edit_list(), key = JSON.stringify(l.sessions);
+  if (key !== EDIT.listKey) {
+    EDIT.listKey = key;
+    $("#slist").innerHTML = l.sessions.map(x => `<div class="s ${x.id === EDIT.sel ? "on" : ""}" onclick="pickSession('${x.id}')">
+      <div style="font-weight:600">${esc(x.date)}</div><div class="label">${esc(x.place)} · ${x.tries} tries</div>
+      ${x.mark ? `<div class="label" style="color:${x.mark.startsWith("changed") ? "var(--send)" : "var(--good)"}">${esc(x.mark)}</div>` : ""}</div>`).join("");
+    if (EDIT.sel && l.sessions.some(x => x.id === EDIT.sel)) await pickSession(EDIT.sel, true);
+    else if (l.sessions.length) await pickSession(l.sessions[l.sessions.length - 1].id);
+    else $("#epane").innerHTML = `<p class="sub">${l.loading ? "Waiting for the watch…" : "Nothing to edit."}</p>`;
+  }
+  drawTools();
+}
+async function pickSession(id, keep) {
+  if (!keep) { EDIT.b.clear(); EDIT.t.clear(); }
+  EDIT.sel = id; EDIT.data = await api().edit_session(id);
+  document.querySelectorAll("#slist .s").forEach(el => el.classList.toggle("on", el.getAttribute("onclick").includes(id)));
+  drawPane();
+}
+const OUTCOME = {Flash: "Flashed", Sent: "Sent", Fell: "Tried"};   /* a try's result as the dashboard names it */
+const tryColour = r => r === "Flash" ? "background:rgba(85,170,85,.22);color:var(--good)" : r === "Sent" ? "background:rgba(170,85,0,.22);color:#d07a2a" : "background:var(--faint);color:var(--muted)";
+function drawPane() {
+  const d = EDIT.data;
+  $("#epane").innerHTML = `<div class="tools" id="tools"></div>` + d.boulders.map(b => `
+    <div class="bcard ${EDIT.b.has(b.pos) ? "on" : ""}" onclick="pickBoulder(event, ${b.pos})">
+      <b>Boulder ${b.pos + 1} · ${esc(b.grade)}</b>${b.project ? ` <span class="label">· <i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PCOL[b.project]}"></i> ${esc(b.project)} project</span>` : ""}
+      <span class="label">· ${b.tries.some(t => t.result === "Flash") ? "flashed" : b.sent ? "sent" : "tried"} · ${b.tries.length} ${b.tries.length === 1 ? "try" : "tries"}</span><div>
+      ${b.tries.map((t, n) => `<span class="chip ${EDIT.t.has(t.i) ? "on" : ""}" style="${tryColour(t.result)}" onclick="pickTry(event, ${t.i})"
+        title="Ended by ${esc(t.ended.toLowerCase())}">Try ${n + 1} · ${OUTCOME[t.result] || t.result} · ${Math.floor(t.climb / 60)}:${String(t.climb % 60).padStart(2, "0")}</span>`).join("")}</div></div>`).join("");
+  drawTools();
+}
+function pickBoulder(e, pos) { EDIT.t.clear(); EDIT.b.has(pos) ? EDIT.b.delete(pos) : EDIT.b.add(pos); drawPane(); }
+function pickTry(e, i) { e.stopPropagation(); EDIT.b.clear(); EDIT.t.has(i) ? EDIT.t.delete(i) : EDIT.t.add(i); drawPane(); }
+function drawTools() {
+  const el = $("#tools"); if (!el || !EDIT.data) return;
+  const d = EDIT.data, bs = [...EDIT.b].sort((x, y) => x - y), ts = [...EDIT.t], busy = ST.busy;
+  const onlyTries = ts.length && !bs.length, first = ts.length === 1 && !bs.length && d.boulders.some(b => b.tries[0].i === ts[0]);
+  const can = {grade: bs.length === 1 && !ts.length, sent: onlyTries, fell: onlyTries, merge: bs.length >= 2 && !ts.length,
+               split: ts.length === 1 && !bs.length && !first, delete: onlyTries, undo: d.edited, reset: d.edited,
+               project: bs.length === 1 && !ts.length};
+  const gname = can.grade ? d.boulders[bs[0]].grade + " ▾" : "Grade ▾";
+  const b = (id, label, ok, primary) => `<button class="${primary ? "btn" : "btn2"}" ${ok && !busy ? "" : "disabled"} onclick="act(event, '${id}')">${label}</button>`;
+  el.innerHTML = b("grade", gname, can.grade) + b("sent", "Sent", can.sent) + b("fell", "Tried", can.fell) + b("merge", "Merge boulders", can.merge)
+    + b("split", "Split boulder", can.split) + b("delete", "Delete try", can.delete) + b("project", "Project ▾", can.project);
+  const t2 = $("#etools2");
+  t2.innerHTML = b("undo", "Undo", can.undo) + " " + b("reset", "Reset session", can.reset) + " " + b("save", EDIT.local ? "Save" : "Save to watch", true, true);
+  t2.lastChild.disabled = busy || !EDIT.listKey || !EDIT.listKey.includes("changed, not saved");
+}
+async function act(e, what) {
+  e.stopPropagation();
+  const id = EDIT.sel, bs = [...EDIT.b].sort((x, y) => x - y), ts = [...EDIT.t].sort((x, y) => x - y);
+  if (what === "grade") return gradeMenu(e.target, bs[0]);
+  if (what === "project") return projectMenu(e.target, bs[0]);
+  if (what === "save") { const r = await api().edit_save(); if (r) info(r); EDIT.listKey = null; tickEdit(); return; }
+  if (what === "reset" && !await modal("Undo all changes to this session?", [["Cancel", false], ["Reset session", true, true]])) return;
+  if (what === "merge" && bs.some((p, k) => k && p !== bs[k - 1] + 1))
+    return info("Only boulders next to each other can be merged: Garmin Connect shows each route as one stretch of time.");
+  const args = {sent: ts, fell: ts, delete: ts, merge: [bs[0], bs[bs.length - 1]], split: [ts[0]]}[what] || [];
+  const r = await api().edit_do(id, what, args);
+  if (r.error) return info(r.error);
+  EDIT.data = r;
+  if (what === "merge") { EDIT.b.clear(); EDIT.b.add(bs[0]); }
+  if (["split", "delete", "undo", "reset"].includes(what)) { EDIT.b.clear(); EDIT.t.clear(); }
+  drawPane(); EDIT.listKey = null; tickEdit();
+}
+function gradeMenu(btn, pos) {
+  closeMenu();
+  const m = document.createElement("div"), r = btn.getBoundingClientRect();
+  m.id = "gmenu"; m.className = "gmenu"; m.style.left = r.left + "px"; m.style.top = (r.bottom + window.scrollY + 4) + "px";
+  m.innerHTML = EDIT.data.grades.map(g => `<div>${esc(g)}</div>`).join("");
+  m.onclick = async ev => {
+    ev.stopPropagation(); const g = ev.target.textContent; m.remove();
+    const res = await api().edit_do(EDIT.sel, "grade", [pos, g]); if (res.error) return info(res.error);
+    EDIT.data = res; drawPane(); EDIT.listKey = null; tickEdit();
+  };
+  document.body.appendChild(m);
+}
+/* the projects' hold colours, as the watch draws them */
+const PCOL = {Yellow:"#ffff55", Green:"#55ff55", Orange:"#ffaa00", Blue:"#55aaff", Red:"#ff5555", Purple:"#aa55ff", Pink:"#ff55aa", White:"#ffffff", Black:"#808080"};
+/* a boulder becomes a new project (pick its hold colour), joins one of the place's projects, or stops being one */
+function projectMenu(btn, pos) {
+  closeMenu();
+  const d = EDIT.data, b = d.boulders[pos], m = document.createElement("div"), r = btn.getBoundingClientRect();
+  m.id = "gmenu"; m.className = "gmenu"; m.style.minWidth = "240px"; m.style.maxHeight = "420px";
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - 256)) + "px"; m.style.top = (r.bottom + window.scrollY + 4) + "px";
+  const dot = c => `<i style="background:${PCOL[c] || "var(--faint)"}"></i>`;
+  const others = d.projects.filter(p => p.id !== b.project_id);
+  m.innerHTML = `<div class="hd">New project · its hold colour</div>`
+    + d.colours.map(c => `<div data-p="new" data-c="${esc(c)}">${dot(c)}${esc(c)}</div>`).join("")
+    + (others.length ? `<div class="hd">Add to a project here</div>` + others.map(p =>
+        `<div data-p="${p.id}">${dot(p.colour)}${esc(p.colour)} · ${esc(p.grade)} · ${p.tries} ${p.tries === 1 ? "try" : "tries"}</div>`).join("") : "")
+    + (b.project ? `<div class="hd"></div><div data-p="">Not a project</div>` : "");
+  m.onclick = async ev => {
+    ev.stopPropagation(); const it = ev.target.closest("[data-p]"); if (!it) return; m.remove();
+    const res = await api().edit_do(EDIT.sel, "project", [pos, it.dataset.p, it.dataset.c || ""]); if (res.error) return info(res.error);
+    EDIT.data = res; drawPane(); EDIT.listKey = null; tickEdit();
+  };
+  document.body.appendChild(m);
+}
+async function leaveView() {
+  if (view === "edit") {
+    const l = await api().edit_list();
+    if (l.unsaved && !ST.busy) {
+      const a = l.local
+        ? await modal("Save your corrections to this session before leaving?", [["Cancel", null], ["Don't save", "no"], ["Save", "yes", true]])
+        : await modal("Save your changes to the watch before leaving?\n\nIf not, they stay on this computer and the next import still uses them.",
+                      [["Cancel", null], ["Don't save", "no"], ["Save to watch", "yes", true]]);
+      if (a === null) return;
+      if (a === "yes") { const r = await api().edit_save(); if (r) return info(r); jobHidden = false; }
+    } else if (ST.busy && ST.job && ST.job.kind === "edit") api().cancel_wait();
+  }
+  setView("dash"); load();
+}
+
+/* ---- time range brush: your whole history (sessions per week) with a window you drag;
+   its handles change the start and end, the window itself moves the range; presets below ---- */
+const STOPS = ["1 month", "3 months", "6 months", "1 year", "All"], SHORT = ["1M", "3M", "6M", "1Y", "All"];
+let BW = 380;                       // the time-range graph: narrower in a small window, so ••• stays in view
+let BH = 40; const BP = 8, DAY = 864e5;
+const dms = iso => Date.parse(iso + "T00:00:00Z"), isoOf = ms => new Date(ms).toISOString().slice(0, 10);
+function brushDomain() {
+  const o = (D && D.overview) || [];
+  const t1 = D && D.today ? dms(D.today) : Date.now(), t0 = o.length ? Math.min(dms(o[0].week), D.since ? dms(D.since) : t1) : t1 - 365 * DAY;
+  return [t0, Math.max(t1, t0 + 7 * DAY)];
+}
+const bx = t => { const [t0, t1] = brushDomain(); return BP + (t - t0) / (t1 - t0) * (BW - 2 * BP); };
+const bt = x => { const [t0, t1] = brushDomain(); return t0 + Math.min(Math.max((x - BP) / (BW - 2 * BP), 0), 1) * (t1 - t0); };
+function brushWindow() {            /* [start ms, end ms] now shown */
+  if (BR.drag) return [BR.drag.a, BR.drag.b];
+  if (BR.a) return [dms(BR.a), dms(BR.b)];
+  const [t0, t1] = brushDomain(), days = [30, 91, 182, 365, null][range];
+  return [days ? Math.max(t0, t1 - (days - 1) * DAY) : t0, t1];
+}
+function drawSlider() {
+  if (WEB) return drawWebSlider();
+  BW = window.innerWidth < 1100 ? 280 : 380; $("#slider").style.width = BW + "px";
+  const n = w => w.sessions ?? w.sent ?? 0;          /* sessions a week (web copies from 0.3.x: boulders sent) */
+  const o = (D && D.overview) || [], top = Math.max(1, ...o.map(n)), lvl = css("--level");
+  const [a, b] = brushWindow(), xa = bx(a), xb = bx(b), y = v => BH - 3 - (BH - 8) * v / top;
+  const [t0, t1] = brushDomain(), mid = w => Math.min(Math.max(dms(w.week) + 3.5 * DAY, t0), t1);   /* never past the ends */
+  const pts = o.map(w => `${bx(mid(w)).toFixed(1)},${y(n(w)).toFixed(1)}`);
+  let h = `<svg width="${BW}" height="${BH}"><title>Sessions per week</title><rect x="${BP}" y="1" width="${BW - 2 * BP}" height="${BH - 2}" rx="6" fill="${css("--faint")}" opacity=".55"/>`;
+  if (pts.length > 1) h += `<polygon points="${bx(mid(o[0])).toFixed(1)},${BH - 3} ${pts.join(" ")} ${pts[pts.length - 1].split(",")[0]},${BH - 3}" fill="${WSPORT ? SCOL[WSPORT] : css("--muted")}" opacity=".18"/>
+    <polyline points="${pts.join(" ")}" fill="none" stroke="${WSPORT ? SCOL[WSPORT] : css("--muted")}" stroke-width="1.3" stroke-linejoin="round"/>`;
+  h += `<rect x="${xa}" y="1" width="${Math.max(xb - xa, 2)}" height="${BH - 2}" fill="${lvl}" opacity=".16"/>`;
+  for (const x of [xa, xb]) h += `<rect x="${x - 3}" y="0" width="6" height="${BH}" rx="3" fill="${lvl}"/><rect x="${x - 1}" y="${BH / 2 - 6}" width="2" height="12" rx="1" fill="#fff" opacity=".9"/>`;
+  h += "</svg>";
+  const on = BR.a || BR.drag ? -1 : range;
+  const tag = BR.drag || BR.a ? `${fmtDate(isoOf(a), {day: "2-digit", month: "short", year: "2-digit"})} – ${fmtDate(isoOf(b), {day: "2-digit", month: "short", year: "2-digit"})}` : STOPS[range];
+  $("#slider").innerHTML = h + `<div class="presets"><span class="label" style="flex:1;padding-left:${BP}px">${esc(tag)}</span>` +
+    SHORT.map((t, i) => `<button class="${i === on ? "on" : ""}" data-i="${i}">${t}</button>`).join("") + "</div>";
+}
+function drawWebSlider() {          /* the web: orange weeks, the chosen stretch framed, the rest shaded */
+  BH = 56; BW = Math.max(200, $("#wslider").clientWidth || 344);
+  const n = w => w.sessions ?? w.sent ?? 0, o = (D && D.overview) || [], top = Math.max(1, ...o.map(n));
+  const [a, b] = brushWindow(), xa = bx(a), xb = bx(b), y = v => BH - 2 - (BH - 10) * v / top;
+  const [t0, t1] = brushDomain(), mid = w => Math.min(Math.max(dms(w.week) + 3.5 * DAY, t0), t1);
+  const pts = o.map(w => `${bx(mid(w)).toFixed(1)},${y(n(w)).toFixed(1)}`);
+  let h = `<svg width="${BW}" height="${BH}" role="img" aria-label="Sessions a week: drag the framed stretch, or its edges, to choose the time range">`;
+  if (pts.length > 1) h += `<polygon points="${bx(mid(o[0])).toFixed(1)},${BH} ${pts.join(" ")} ${pts[pts.length - 1].split(",")[0]},${BH}" fill="rgba(243,94,35,.22)"/>
+    <polyline points="${pts.join(" ")}" fill="none" stroke="#F35E23" stroke-width="2" stroke-linejoin="round"/>`;
+  h += `<rect x="0" y="0" width="${Math.max(xa, 0)}" height="${BH}" fill="rgba(20,22,26,.62)"/><rect x="${xb}" y="0" width="${Math.max(BW - xb, 0)}" height="${BH}" fill="rgba(20,22,26,.62)"/>
+    <rect x="${xa}" y="1" width="${Math.max(xb - xa, 2)}" height="${BH - 2}" fill="none" stroke="#F35E23" stroke-width="2" stroke-dasharray="${Math.max(xb - xa, 2)} ${BH - 2}"/>`;
+  for (const x of [xa, xb]) h += `<rect x="${x - 4}" y="${BH / 2 - 15}" width="8" height="30" rx="4" fill="#F35E23" style="cursor:ew-resize"/>`;
+  h += "</svg>";
+  const on = BR.a || BR.drag ? -1 : range, Y = {day: "2-digit", month: "short", year: "2-digit"};
+  const tag = BR.drag || BR.a ? `${fmtDate(isoOf(a), Y)} – ${fmtDate(isoOf(b), Y)}` : STOPS[range];
+  $("#slider").innerHTML = h + `<div class="presets"><span class="label" style="flex:1">${esc(tag)}</span>` +
+    SHORT.map((t, i) => `<button class="${i === on ? "on" : ""}" data-i="${i}" aria-pressed="${i === on}">${t}</button>`).join("") + "</div>";
+}
+function pick(i) { BR.a = BR.b = null; BR.drag = null; range = i; drawSlider(); load(); }
+(() => {
+  const el = $("#slider"), X = e => e.clientX - el.querySelector("svg").getBoundingClientRect().left;
+  el.addEventListener("click", e => { const b = e.target.closest(".presets button"); if (b) pick(+b.dataset.i); });
+  el.addEventListener("pointerdown", e => {
+    if (!e.target.closest("svg")) return;
+    const [a, b] = brushWindow(), x = X(e), xa = bx(a), xb = bx(b);
+    const mode = Math.abs(x - xa) < 10 && Math.abs(x - xa) <= Math.abs(x - xb) ? "a" : Math.abs(x - xb) < 10 ? "b"
+               : x > xa && x < xb ? "pan" : x < xa ? "a" : "b";
+    BR.drag = {mode, a, b, t: bt(x)};
+    el.setPointerCapture(e.pointerId);
+    if (mode !== "pan") move(e);
+  });
+  function move(e) {
+    const d = BR.drag; if (!d) return;
+    const [t0, t1] = brushDomain(), t = bt(X(e)), min = 6 * DAY;
+    if (d.mode === "a") d.a = Math.min(t, d.b - min);
+    else if (d.mode === "b") d.b = Math.max(t, d.a + min);
+    else { const w = d.b - d.a; let na = d.a + (t - d.t); na = Math.min(Math.max(na, t0), t1 - w); d.t += na - d.a; d.a = na; d.b = na + w; }
+    drawSlider();
+  }
+  el.addEventListener("pointermove", move);
+  el.addEventListener("pointerup", () => {
+    const d = BR.drag; if (!d) return;
+    BR.drag = null;
+    const a = isoOf(Math.round(d.a / DAY) * DAY), b = isoOf(Math.round(d.b / DAY) * DAY);
+    const [t0, t1] = brushDomain();
+    if (dms(a) <= t0 + DAY && dms(b) >= t1 - DAY) return pick(4);          /* the whole history: All */
+    if (a === BR.a && b === BR.b) return drawSlider();
+    BR.a = a; BR.b = b; drawSlider(); load();
+  });
+  el.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft") pick(Math.max(0, (BR.a ? 4 : range) - 1));
+    if (e.key === "ArrowRight") pick(Math.min(4, (BR.a ? 4 : range) + 1));
+  });
+  drawSlider();
+})();
+
+/* ---- small drawing helpers ---- */
+function ringSvg(frac, text, colour, size = 120) {
+  const r = size / 2 - 10, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac));
+  return `<svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${css("--faint")}" stroke-width="10"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${colour}" stroke-width="10" stroke-linecap="round"
+      stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size/2} ${size/2})"/>
+    <text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" font-size="${size/5}" font-weight="600" fill="${css("--text")}">${esc(text)}</text></svg>`;
+}
+const T = name => (D.trends || []).find(t => t.name === name);
+function trendLine(t, unit = "") {
+  if (!t) return D.custom ? "" : `<span class="trend same">not enough sessions to compare</span>`;
+  const arrow = {up: "▲", down: "▼", same: "▶"}[t.change];
+  const cls = t.better === true ? "up" : t.better === false ? "down" : "same";
+  const word = t.better === true ? "better" : t.better === false ? "worse" : t.change === "same" ? "about the same" : t.change === "up" ? "more" : "less";
+  const what = D.range === 4 ? `${esc(D.halves[0].replace("Since", "since"))} ${esc(t.now)} · ${esc(D.halves[1])} ${esc(t.before)}` : `was ${esc(t.before)}${unit}`;
+  return `<span class="trend ${cls}">${arrow} ${what}: ${word}</span>`;
+}
+
+/* ---- the page ---- */
+function render() {
+  const m = $("#main");
+  drawList();
+  if (PSEL) return showProject(PSEL);
+  if (CMP && CMP.length === 2) return showCompare(CMP[0], CMP[1]);
+  if (CMP && CMP.length === 1) return showSession(CMP[0]);
+  if (SEL) return showSession(SEL);
+  if (D.has && D.sport === "all") return renderAll();
+  for (const a of $("#nav").querySelectorAll("a")) a.style.display = "";
+  if (!D.has) {
+    $("#nav").style.visibility = "hidden";
+    if (WEB) { m.innerHTML = `<div class="card empty"><h2>No dashboards backed up yet</h2>
+      <p class="sub">In JustDashboards on your computer, turn Sync2Stuff on (the button at the top of the dashboard). Your dashboards show here after its next backup.</p></div>`; return; }
+    m.innerHTML = `<div class="card empty"><h2>Import your first sessions</h2>
+      <p class="sub">Connect the watch and import JustGoUp's or JustGoHigher's sessions: this page then shows how your climbing is going.</p>
+      <button class="btn" onclick="importWatch()">Import from watch</button></div>`;
+    return;
+  }
+  $("#nav").style.visibility = "visible";
+  const S = D.sessions, a = D.summary;
+  ROPE = D.sport === "climb";
+  /* what this data has: a kind of data that is missing (switched off in Sync2Stuff, or never recorded)
+     leaves no empty card, chart or "–" behind: its parts are left out and the rest closes up */
+  HAS = {hr: S.some(s => s.hr && (s.hr.avg || s.hr.max)),
+         bb: S.some(s => s.hr && (s.hr.bb[0] != null || s.hr.bb[1] != null)),
+         place: S.some(s => s.place)};
+  $("#navHeart").style.display = HAS.hr ? "" : "none";
+  let h = "";
+  /* 1 · Whoop: three big scores */
+  const sr = T("Send rate"), lv = T("Your level"), tp = T("Tries per send"), mt = T("Metres a session");
+  const last = S.length ? S[S.length - 1] : null;
+  h += `<section id="overview"><p class="sub">${esc(D.trend_text)}.</p><div class="grid g3">`;
+  h += `<div class="card ring">${ringSvg((a ? a.rate : 0) / 100, (a ? a.rate : 0) + "%", SCOL[D.sport])}<b>Send rate</b>${trendLine(sr)}</div>`;
+  const lg = last && last.level_g != null ? last.level_g : null;
+  h += `<div class="card ring">${ringSvg(lg != null ? (lg + 1) / D.grades : 0, last && last.level ? last.level : "–", SCOL[D.sport])}<b>Your level</b>${trendLine(lv)}</div>`;
+  const eff = a && a.tries ? a.sent / a.tries : 0;
+  if (ROPE) {                       /* rope: metres a session, the ring full at the best session in this range */
+    const per = S.length ? a.metres / S.length : 0, best = Math.max(...S.map(s => s.metres), 1);
+    h += `<div class="card ring">${ringSvg(per / best, S.length ? Math.round(per) + " m" : "–", SCOL[D.sport])}<b>Metres a session</b>${trendLine(mt)}</div>`;
+  } else
+  h += `<div class="card ring">${ringSvg(eff, a && a.sent ? (a.tries / a.sent).toFixed(1) : "–", SCOL[D.sport])}<b>Tries per send</b>${trendLine(tp)}</div>`;
+  h += `</div>`;
+  /* 2 · Strava / Oura: level line and totals */
+  h += `<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:baseline">
+      <div><div class="label">Your level, ${esc(D.start ? D.label : D.label === "All" ? "since " + fmtDate(D.since, {day:"2-digit",month:"short",year:"numeric"}) : "last " + D.label.replace("1 ", ""))}</div>
+      <div class="big">${esc(last && last.level ? last.level : "–")}</div></div><div class="label">${ROPE ? "the hardest grade flashed twice in 10 sessions" : "as JustGoUp calculates it: the hardest grade flashed twice in 10 sessions"}</div></div>
+      ${levelChart(S)}
+      <div class="grid g4" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)">
+      ${[["Sessions", a ? a.sessions : 0], [ROPE ? "Routes" : "Boulders", a ? a.boulders : 0], ["Sent", a ? `${a.sent} <span class="label">(${a.rate} %)</span>` : 0],
+         ["Hardest send", a ? a.hardest : "–"]].concat(ROPE ? [["Metres climbed", a ? a.metres + " m" : "–"], ["Falls", a ? a.falls : 0],
+         ["Takes", a ? a.takes : 0], ["Climbs", a ? a.tries : 0]] : []).map(([k, v]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v}</div></div>`).join("")}
+      </div></div></section>`;
+  /* 3 · Apple: trend badges */
+  h += `<section id="trends"><h2>Trends</h2><p class="sub">${esc(D.trend_text)}.</p>`;
+  h += D.trends.length ? `<div class="grid g2">${D.trends.map(trendTile).join("")}</div>`
+     : D.custom ? `<div class="card"><p class="sub" style="margin:0">Trends compare two stretches of the same length: pick 1M, 3M, 6M, 1Y or All to see them.</p></div>`
+                       : `<div class="card"><p class="sub" style="margin:0">Not enough sessions to compare: trends need at least 2 sessions in each stretch. Try a longer time range.</p></div>`;
+  h += `</section>`;
+  /* 4 · climbing: pyramid, calendar, climb times */
+  h += `<section id="grades"><h2>Grades</h2><p class="sub">Your grade pyramid and your climbing days.</p><div class="grid g2">
+    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${pyramidChart(D.pyramid)}</div>
+    <div class="card" style="display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Climbing days · darker: more ${ROPE ? "routes" : "boulders"} sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></div>
+    <div class="card" style="margin-top:14px"><div class="label">Climb time per ${ROPE ? "climb" : "try"} · box: the middle half, line: the median, whiskers: 10 % to 90 % · number: ${ROPE ? "climbs" : "tries"}</div>${spreadChart(D.spreads)}</div></section>`;
+  /* time on the wall */
+  const wall = S.reduce((t, s) => t + s.wall, 0), dur = S.reduce((t, s) => t + s.minutes, 0);
+  if (CLIMBING.includes(D.sport)) h += `<section id="wall"><h2>Time on the wall</h2><p class="sub">${ROPE ? "Every climb's time, from leaving the ground to being lowered off" : "Every try's climb time, from leaving the ground to landing"}, against the whole session.</p>
+    <div class="card"><div class="grid g4" style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)">
+      ${[["On the wall", fmtHM(wall)], ["A session", S.length ? fmtHM(wall / S.length) : "–"],
+         ["Share of the session", dur ? `${Math.round(100 * wall / dur)} %` : "–"],
+         [ROPE ? "A climb" : "A try", a && a.tries ? fmtMS(60 * wall / a.tries) : "–"]]
+        .map(([k, v]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v}</div></div>`).join("")}</div>
+    <div class="legend"><span><i style="background:${WEB ? SCOL[D.sport] : "var(--level)"}"></i>On the wall</span><span><i style="background:var(--faint)"></i>Session duration</span></div>
+    <div class="scroll" id="wallscroll">${wallChart(S)}</div></div></section>`;
+  /* heart rate */
+  if (HAS.hr) h += `<section id="heart"><h2>Heart rate</h2><p class="sub">Minutes in each zone, from your highest recorded heart rate (${D.max_hr || "–"} bpm): zone 1 from 50 %, 2 from 60 %, 3 from 70 %, 4 from 80 %, 5 from 90 %.</p>
+    <div class="card"><div class="legend">${[1,2,3,4,5].map(z => `<span><i style="background:var(--z${z})"></i>Zone ${z}</span>`).join("")}<span><i style="background:var(--z5);height:2px;width:14px"></i>Average heart rate</span></div>
+    <div class="scroll" id="hrscroll">${hrChart(S)}</div></div></section>`;
+  /* records and milestones */
+  h += `<section id="records"><h2>Records</h2><p class="sub">From every session, whatever the time range.</p><div class="grid g2">
+    <div class="card">${D.records.map(r => `<div class="row"><span>${esc(r.name)}</span><span><b>${esc(r.value)}</b> <span class="label">${fmtDate(r.date, {day:"2-digit",month:"short",year:"numeric"})}</span></span></div>`).join("")}</div>
+    <div class="card"><div class="label" style="margin-bottom:6px">Milestones: each new hardest grade</div>${D.milestones.map(x => `<div class="row"><span>${esc(x.text)}</span><span class="label">${fmtDate(x.date, {day:"2-digit",month:"short",year:"numeric"})}</span></div>`).join("")}</div></div></section>`;
+  /* projects (JustGoUp only for now) */
+  $("#nav").querySelector('a[href="#projects"]').style.display = ROPE ? "none" : "";
+  if (!ROPE) h += `<section id="projects"><h2>Projects</h2><p class="sub">A project's tries linked across sessions (mark a boulder as a project in the watch's Projects menu, JustGoUp 1.0.7 or newer, or here with Edit session › Project).</p>`;
+  if (!ROPE) h += (D.projects.length ? `<div class="grid g3">${D.projects.map(projectCard).join("")}</div>` : `<div class="card"><p class="sub" style="margin:0">No projects yet.</p></div>`) + `</section>`;
+  /* sessions: stacked bars, then a card per session */
+  h += `<section id="sessions"><h2>Sessions</h2><p class="sub">Each session's ${ROPE ? "routes" : "boulders"}: flashed, sent or tried. Click a session for its details.</p>
+    <div class="card"><div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>
+    <div class="scroll" id="barscroll">${triesChart(S)}</div></div>
+    <div class="card" style="margin-top:14px;padding:12px"><div class="label" style="margin:0 4px 8px">${S.length} session(s), newest first</div>
+    <div class="grid" style="height:520px;overflow-y:auto;padding:2px 4px;align-content:start">${S.slice().reverse().map(sessionCard).join("") || `<p class="sub">No sessions in this time range.</p>`}</div></div></section>`;
+  if (D.off && D.off.length)              /* the web copy says what the user chose not to share */
+    h += `<p class="label" style="text-align:center;margin:24px 0">Not shown: ${esc(D.off.join(", "))}, switched off in Sync2Stuff.</p>`;
+  m.innerHTML = h;
+  for (const id of ["#barscroll", "#hrscroll", "#wallscroll"]) { const el = $(id); if (el) el.scrollLeft = el.scrollWidth; }
+  drawCalendar();
+}
+
+/* ---- the activity list (left): every session, newest first, whatever its sport; a tab filters it ---- */
+/* each sport in its app's ring colour (the JustGoUp, JustGoHigher, JustGoFurther icons) */
+const SCOL = {boulder: "#FFAA55", climb: "#51CF66", run: "#4DABF7"};
+const CLIMBING = ["boulder", "climb"];          /* sports with time on the wall */
+const tint = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a})`;
+let LIMIT = 50;                     /* web: activities shown; Load more adds 25 */
+function drawList() {
+  if (WEB) return drawWebList();
+  const el = $("#alist"), A = (D && D.activities) || oldList();
+  const hh = document.querySelector("body>header").offsetHeight; document.documentElement.style.setProperty("--hh", hh + "px");
+  if (!D || !D.has) { el.innerHTML = ""; return; }
+  const head = CMP ? `<h3 style="display:flex;justify-content:space-between;gap:8px;color:var(--text)">${CMP.length < 2 ? `Pick ${CMP.length ? "a second session" : "two sessions"} to compare` : "Comparing two sessions"}
+      <a href="#" onclick="event.preventDefault();stopCompare()">Cancel</a></h3>`
+    : `<h3 style="display:flex;justify-content:space-between;align-items:center;gap:8px">${WSPORT ? SPORTS[WSPORT] : "All activities"} · ${A.length}
+      ${A.length > 1 && SNAP && SNAP.details ? `<button class="btn2 web-only" style="padding:3px 12px;font-size:12px" onclick="startCompare()">Compare</button>` : ""}</h3>`;
+  el.innerHTML = head + (A.map(x => `
+    <div class="act${x.id === SEL || (CMP && CMP.includes(x.id)) ? " sel" : ""}" onclick="openActivity('${x.sport}','${x.id}')"><i style="background:${SCOL[x.sport] || "var(--muted)"}"></i>
+      <div style="flex:1;min-width:0"><div class="top">${esc(x.type)}<span>${fmtDate(x.date, {weekday:"short",day:"2-digit",month:"short",year:"numeric"})}</span></div>
+      <div class="label">Total routes <b style="color:var(--text)">${x.routes}</b> · Max difficulty <b style="color:var(--text)">${esc(x.hardest)}</b></div>
+      ${HAS_PLACE(x) ? `<div class="label" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.place)}</div>` : ""}</div>
+      ${CMP && CMP.includes(x.id) ? `<b class="n">${CMP.indexOf(x.id) + 1}</b>` : ""}</div>`).join("")
+    || `<p class="sub">No activities in this time range.</p>`);
+}
+const HAS_PLACE = x => !!x.place;
+function drawWebList() {
+  const el = $("#alist"), A = (D && D.activities) || oldList(), old = el.querySelector(".ascroll"), keep = old ? old.scrollTop : 0;
+  if (!D || !D.has) { el.innerHTML = ""; return; }
+  const head = CMP ? `<h3>${CMP.length < 2 ? `Pick ${CMP.length ? "a second session" : "two sessions"} to compare` : "Comparing two sessions"}</h3><button class="btn2" onclick="stopCompare()">Cancel</button>`
+    : `<h3>${WSPORT ? SPORTS[WSPORT] : "All activities"} · ${A.length}</h3>${A.length > 1 && SNAP && SNAP.details ? `<button class="btn2" onclick="startCompare()">Compare</button>` : ""}`;
+  const Y = {weekday: "short", day: "2-digit", month: "short"};
+  el.innerHTML = `<div class="ain"><div class="ahead">${head}</div><div class="ascroll">` + (A.slice(0, LIMIT).map(x => {
+      const on = x.id === SEL || (CMP && CMP.includes(x.id));
+      return `<div class="act${on ? " sel" : ""}" role="button" tabindex="0" aria-pressed="${!!on}" style="--ring:${SCOL[x.sport] || "var(--muted)"}"
+        onclick="openActivity('${x.sport}','${x.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}">
+      <img src="${ICON[x.sport] || "/justdashboards-icon.svg"}" alt="">
+      <div style="flex:1;min-width:0"><div class="top">${esc(x.type)}<span>${fmtDate(x.date, Y)}</span></div>
+      <div class="l1">${x.routes} routes${x.sent != null ? ` · ${x.sent} sent` : ""} · hardest <b>${esc(x.hardest)}</b></div>
+      <div class="l2" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${[x.place && esc(x.place), x.minutes && fmtHM(x.minutes)].filter(Boolean).join(" · ")}</div></div>
+      ${CMP && CMP.includes(x.id) ? `<b class="n">${CMP.indexOf(x.id) + 1}</b>` : ""}</div>`; }).join("")
+    || `<p class="sub">No activities in this time range.</p>`)
+    + (A.length > LIMIT ? `<button class="btn2" style="height:44px;flex:none" onclick="LIMIT+=25;drawList()">Load ${Math.min(25, A.length - LIMIT)} more</button>` : "")
+    + (A.length ? `<p class="shown">Showing ${Math.min(LIMIT, A.length)} of ${A.length}</p>` : "") + `</div></div>`;
+  el.querySelector(".ascroll").scrollTop = keep;
+}
+/* a web backup from JustDashboards before 0.4.0 has no activity list: made from its sessions, newest first */
+function oldList() {
+  const S = (D && D.sessions) || [], k = D && D.sport !== "all" ? D.sport : "boulder";
+  return S.map(x => ({id: x.id, sport: x.sport || k, type: SPORTS[x.sport || k] || "Bouldering", date: x.date,
+                      routes: x.boulders, hardest: x.hardest || "–", place: x.place})).reverse();
+}
+/* an activity in the list: that one session's own summary in the main area (clicked again: back) */
+let SEL = null;
+function openActivity(sport, id) {
+  if (CMP) { const i = CMP.indexOf(id); i >= 0 ? CMP.splice(i, 1) : CMP.length < 2 ? CMP.push(id) : (CMP = [CMP[0], id]); }
+  else SEL = SEL === id ? null : id;
+  PSEL = null;
+  render(); window.scrollTo(0, 0);
+}
+function closeSession() { SEL = null; CMP = null; PSEL = null; render(); window.scrollTo(0, 0); }
+async function showSession(id) {
+  const x = await api().session(id), m = $("#main");
+  for (const a of $("#nav").querySelectorAll("a")) a.style.display = "none";
+  if (!x) { SEL = null; return render(); }
+  if (WEB) { m.innerHTML = webSession(x); return; }
+  const col = SCOL[x.sport] || css("--level"), rope = x.sport === "climb", h0 = x.hr || {};
+  const stat = (k, v) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v ?? "–"}</div></div>`;
+  const word = rope ? "climbs" : "tries";
+  let h = `<section><div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+    <button class="btn2" onclick="closeSession()">← Back</button>
+    ${CMP ? `<span class="label web-only" style="order:9;margin-left:auto">Pick a session in the list to compare with this one</span>`
+          : `<button class="btn2 web-only" style="order:9;margin-left:auto" onclick="startCompare('${x.id}')">Compare with another session</button>`}
+    ${x.sent === false && !WEB ? `<button class="btn" style="order:9;margin-left:auto" onclick="sendToWatch('${x.id}')">Send to watch</button>` : ""}
+    <div style="width:4px;align-self:stretch;border-radius:2px;background:${col}"></div>
+    <div><div style="font-size:22px;font-weight:600">${esc(x.type)}</div>
+    <div class="label">${fmtDate(x.date, {weekday:"long",day:"2-digit",month:"long",year:"numeric"})} · ${esc(x.time)}${x.place ? " · " + esc(x.place) : ""}</div></div></div>
+    <div class="grid g3">
+    <div class="card ring">${ringSvg(x.routes ? x.sent / x.routes : 0, x.rate + "%", col)}<b>Send rate</b><span class="label">${x.sent} of ${x.routes} ${rope ? "routes" : "boulders"} sent</span></div>
+    <div class="card ring">${ringSvg(x.routes ? x.flashes / x.routes : 0, String(x.flashes), col)}<b>Flashed</b><span class="label">hardest flash ${esc(x.flash_grade)}</span></div>
+    <div class="card ring">${ringSvg(x.minutes ? x.wall / x.minutes : 0, fmtHM(x.wall), col)}<b>Time on the wall</b><span class="label">of a ${fmtHM(x.minutes)} session</span></div></div>
+    <div class="card" style="margin-top:14px"><div class="grid g4">
+      ${stat(rope ? "Routes" : "Boulders", x.routes)}${stat("Sent", x.sent)}${stat(rope ? "Climbs" : "Tries", x.tries)}${stat("Hardest send", esc(x.hardest))}
+      ${rope ? stat("Metres climbed", x.metres + " m") + stat("Falls", x.falls) + stat("Takes", x.takes) + stat("Climbs per route", x.routes ? (x.tries / x.routes).toFixed(1) : "–")
+             : stat("Tries per send", x.sent ? (x.tries / x.sent).toFixed(1) : "–")}
+      ${h0.avg ? stat("Average heart rate", h0.avg + " bpm") + stat("Max heart rate", h0.max + " bpm") : ""}
+      ${h0.recovery != null ? stat(`Drop in 60 s after ${rope ? "a climb" : "a try"}`, h0.recovery + " bpm") : ""}
+      ${x.kcal ? stat("Calories", x.kcal + " kcal") : ""}
+      ${h0.ae != null || h0.an != null ? stat("Aerobic / anaerobic", `${h0.ae ?? "–"} / ${h0.an ?? "–"}`) : ""}
+      ${h0.bb && (h0.bb[0] != null || h0.bb[1] != null) ? stat("Body Battery", `${h0.bb[0] ?? "–"} → ${h0.bb[1] ?? "–"}`) : ""}
+    </div></div>`;
+  if (x.hr10.length) h += `<div class="card" style="margin-top:14px"><div class="legend"><span><i style="background:${col}"></i>On the wall</span><span><i style="background:var(--z5);height:2px;width:14px"></i>Heart rate</span></div>${sessionHr(x, col)}</div>`;
+  h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">${rope ? "Routes" : "Boulders"}, in the order climbed</div>
+    <table style="width:100%;border-collapse:collapse;font-size:14px"><tr class="label" style="text-align:left">
+      <th style="padding:4px 6px">#</th><th>Grade</th><th>Result</th><th>${rope ? "Climbs" : "Tries"}</th><th>Time</th>${rope ? "<th>Style</th><th>Height</th><th>Falls</th><th>Takes</th>" : ""}</tr>
+    ${x.list.map((r, i) => `<tr style="border-top:1px solid var(--line)"><td style="padding:6px">${i + 1}</td><td><b>${esc(r.grade)}</b></td>
+      <td><span style="color:${r.result === "Flashed" ? "var(--flash)" : r.result === "Sent" ? "var(--send)" : "var(--muted)"};font-weight:600">${r.result}</span></td>
+      <td>${r.tries}</td><td>${fmtMS(r.climb_s)}</td>${rope ? `<td>${esc(r.style)}</td><td>${r.height.toFixed(1)} m</td><td>${r.falls}</td><td>${r.takes}</td>` : ""}</tr>`).join("")}</table></div></section>`;
+  m.innerHTML = h;
+}
+const TXT = {boulder: ["#C2410C", "#FFAA55"], climb: ["#2F7D3A", "#51CF66"], run: ["#1C6FB8", "#4DABF7"]};
+const sportText = k => (TXT[k] || ["var(--text)", "var(--text)"])[document.documentElement.dataset.theme === "dark" ? 1 : 0];
+const resPill = (r, small) => { const c = r === "Flashed" ? "var(--flash)" : r === "Sent" ? "var(--send)" : "var(--muted)";
+  return `<span class="res" style="color:${c};background:color-mix(in srgb,${c} 18%,transparent)${small ? ";font-size:12px;padding:3px 9px" : ""}">${esc(r)}</span>`; };
+function webSession(x) {
+  const col = SCOL[x.sport] || css("--level"), rope = x.sport === "climb", h0 = x.hr || {};
+  const tile = (k, v) => `<div class="tile2"><span>${k}</span><b>${v ?? "–"}</b></div>`;
+  const ring = (f, v, k, note) => `<div class="card ring">${ringSvg(f, v, col)}<b>${k}</b><span class="label">${note}</span></div>`;
+  const [hh, mm] = (x.time || "0:0").split(":").map(Number), clock = sec => { const t = hh * 60 + mm + Math.floor(sec / 60); return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+  const chev = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>`;
+  let h = `<section><div class="shead"><div class="who"><img src="${ICON[x.sport] || "/justdashboards-icon.svg"}" alt="">
+      <div><p class="cap" style="color:${sportText(x.sport)}">${esc(SPORTS[x.sport] || x.type)}</p>
+      <h2>${fmtDate(x.date, {weekday: "long", day: "numeric", month: "long"})}</h2>
+      <p class="sub" style="margin:0">${esc(x.time)} · ${fmtHM(x.minutes)}${x.place ? " · " + esc(x.place) : ""}</p></div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><button class="btn2" style="height:44px" onclick="closeSession()">← All dashboards</button>
+    ${CMP ? `<span class="label" style="align-self:center">Pick a session in the list to compare with this one</span>`
+          : `<button class="btn2" style="height:44px" onclick="startCompare('${x.id}')">Compare with another session</button>`}</div></div>
+    <div class="grid g3">${ring(x.routes ? x.sent / x.routes : 0, x.rate + "%", "Send rate", `${x.sent} of ${x.routes} ${rope ? "routes" : "boulders"} sent`)}
+      ${ring(x.routes ? x.flashes / x.routes : 0, String(x.flashes), "Flashed", `hardest flash ${esc(x.flash_grade)}`)}
+      ${ring(x.minutes ? x.wall / x.minutes : 0, fmtHM(x.wall), "Time on the wall", `of a ${fmtHM(x.minutes)} session`)}</div>
+    <div class="card tiles" style="margin-top:16px">
+      ${tile(rope ? "Routes" : "Boulders", x.routes)}${tile("Sent", x.sent)}${tile(rope ? "Climbs" : "Tries", x.tries)}${tile("Hardest send", esc(x.hardest))}
+      ${rope ? tile("Metres climbed", x.metres + " m") + tile("Falls", x.falls) + tile("Takes", x.takes) + tile("Climbs per route", x.routes ? (x.tries / x.routes).toFixed(1) : "–")
+             : tile("Tries per send", x.sent ? (x.tries / x.sent).toFixed(1) : "–")}
+      ${h0.avg ? tile("Average heart rate", h0.avg + " bpm") + tile("Max heart rate", h0.max + " bpm") : ""}
+      ${h0.recovery != null ? tile(`Drop in 60 s after ${rope ? "a climb" : "a try"}`, h0.recovery + " bpm") : ""}
+      ${x.kcal ? tile("Calories", x.kcal + " kcal") : ""}
+      ${h0.ae != null || h0.an != null ? tile("Aerobic / anaerobic", `${h0.ae ?? "–"} / ${h0.an ?? "–"}`) : ""}
+      ${h0.bb && (h0.bb[0] != null || h0.bb[1] != null) ? tile("Body Battery", `${h0.bb[0] ?? "–"} → ${h0.bb[1] ?? "–"}`) : ""}</div>`;
+  if (x.hr10 && x.hr10.length) h += `<div class="card" style="margin-top:16px"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:baseline">
+      <div><h2 style="font-size:22px">Session timeline</h2><p class="sub">Heart rate through the session. Shaded: on the wall. Point at the line for the time and bpm.</p></div>
+      <div class="legend"><span><i style="background:${col}"></i>On the wall</span><span><i style="background:var(--z5);height:2px;width:14px"></i>Heart rate</span></div></div>${sessionHr(x, col)}</div>`;
+  const cols = rope ? ["#", "Grade", "Result", "Climbs", "Style", "Height", "Falls", "Takes", "Climb time"] : ["#", "Grade", "Result", "Tries", "Climb time"];
+  h += `<div class="card" style="margin-top:16px"><h2 style="font-size:22px">${rope ? "Routes" : "Boulders"}, in the order climbed</h2><p class="sub">Click a row to see every ${rope ? "climb" : "try"}.</p>
+    <div style="overflow-x:auto"><table class="rtab"><thead><tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>
+    ${x.list.map((r, i) => `<tr onclick="openRow(this)" style="cursor:pointer"><td><button class="exp" aria-expanded="false" aria-label="Show ${rope ? "climbs" : "tries"} for ${esc(r.grade)}">${chev}${i + 1}</button></td>
+      <td><b>${esc(r.grade)}</b></td><td>${resPill(r.result)}</td><td>${r.tries}</td>${rope ? `<td>${esc(r.style)}</td><td>${r.height.toFixed(1)} m</td><td>${r.falls}</td><td>${r.takes}</td>` : ""}<td>${fmtMS(r.climb_s)}</td></tr>
+      ${(r.goes || []).map((g, j) => `<tr class="go" hidden><td></td><td>${rope ? "Climb" : "Try"} ${j + 1}</td><td>${resPill(g.result, true)}</td>
+        <td>at ${clock(g.start)}${rope ? "" : g.ended_by === "Landing" && g.landing_g != null ? ` · landed ${g.landing_g} g` : g.ended_by ? " · " + esc(g.ended_by) : ""}</td>
+        ${rope ? `<td>${esc(g.style)}</td><td>${(+g.height).toFixed(1)} m</td><td>${g.falls}</td><td>${g.takes}</td>` : ""}<td>${fmtMS(g.climb_s)}</td></tr>`).join("")}`).join("")}
+    </tbody></table></div></div></section>`;
+  return h;
+}
+function openRow(tr) {               /* a boulder's or route's row: its tries open (or close) under it */
+  const b = tr.querySelector(".exp"), open = b.getAttribute("aria-expanded") !== "true";
+  b.setAttribute("aria-expanded", String(open));
+  for (let n = tr.nextElementSibling; n && n.classList.contains("go"); n = n.nextElementSibling) n.hidden = !open;
+}
+/* ---- web only (JustDoStuff.eu): two of your own sessions side by side; the older one first, and
+   the change from it to the newer one (green: better, red: worse; no colour where neither is better) ---- */
+let CMP = null;                     /* null: off; the ids picked so far (up to two) */
+function startCompare(id) { CMP = id ? [id] : (SEL ? [SEL] : []); SEL = null; render(); window.scrollTo(0, 0); }
+function stopCompare() { const one = CMP && CMP.length ? CMP[0] : null; CMP = null; SEL = one; render(); }
+const gradeCmp = (a, b) => String(a).localeCompare(String(b), undefined, {numeric: true, sensitivity: "base"});
+async function showCompare(id1, id2) {
+  let [a, b] = await Promise.all([api().session(id1), api().session(id2)]);
+  if (!a || !b) { CMP = null; return render(); }
+  if ((a.date + a.time) > (b.date + b.time)) [a, b] = [b, a];       /* older first */
+  const m = $("#main"), X = [a, b], col = x => SCOL[x.sport] || css("--level");
+  for (const l of $("#nav").querySelectorAll("a")) l.style.display = "none";
+  const rope = X.some(x => x.sport === "climb"), allRope = X.every(x => x.sport === "climb");
+  const what = allRope ? "Routes" : rope ? "Routes / boulders" : "Boulders", tries = allRope ? "Climbs" : rope ? "Tries / climbs" : "Tries";
+  const day = x => fmtDate(x.date, {weekday: "short", day: "2-digit", month: "short", year: "numeric"});
+  const sign = (d, f) => d > 0 ? "+" + f(d) : d < 0 ? "−" + f(-d) : "same";
+  /* one row: label, how to read a value, how to show the change, higher better (true/false) or neither (null) */
+  const rows = [
+    [what, x => x.routes, null],
+    ["Sent", x => x.sent, true],
+    ["Send rate", x => x.routes ? x.rate : null, true, v => v + "%", d => d + " pts"],
+    ["Flashed", x => x.flashes, true],
+    ["Hardest send", x => x.hardest, "grade"],
+    ["Hardest flash", x => x.flash_grade, "grade"],
+    [tries, x => x.tries, null],
+    ["Tries per send", x => x.sent ? x.tries / x.sent : null, false, v => v.toFixed(1), d => d.toFixed(1)],
+    ["Time on the wall", x => x.wall, null, fmtHM, fmtHM],
+    ["Session length", x => x.minutes, null, fmtHM, fmtHM],
+    ...(rope ? [["Metres climbed", x => x.sport === "climb" ? x.metres : null, true, v => v + " m", d => d + " m"],
+                ["Falls", x => x.sport === "climb" ? x.falls : null, false],
+                ["Takes", x => x.sport === "climb" ? x.takes : null, false]] : []),
+    ["Average heart rate", x => x.hr && x.hr.avg, null, v => v + " bpm", d => d + " bpm"],
+    ["Max heart rate", x => x.hr && x.hr.max, null, v => v + " bpm", d => d + " bpm"],
+    ["Heart rate drop in 60 s", x => x.hr && x.hr.recovery, true, v => v + " bpm", d => d + " bpm"],
+    ["Calories", x => x.kcal, null, v => v + " kcal", d => d + " kcal"],
+    ["Body Battery used", x => x.hr && x.hr.bb && x.hr.bb[0] != null && x.hr.bb[1] != null ? x.hr.bb[0] - x.hr.bb[1] : null, null],
+  ];
+  const ok = v => v != null && v !== "" && v !== "–";
+  let tab = "";
+  for (const [label, get, better, show = v => String(v), diff = d => String(Math.round(d * 10) / 10)] of rows) {
+    const [v1, v2] = X.map(get);
+    if (!ok(v1) && !ok(v2)) continue;
+    let ch = "", cls = "same";
+    if (ok(v1) && ok(v2)) {
+      if (better === "grade") {
+        const c = v1.includes("·") || v2.includes("·") ? null : gradeCmp(v2, v1);
+        ch = c == null ? "" : c > 0 ? "harder" : c < 0 ? "easier" : "same"; cls = c > 0 ? "up" : c < 0 ? "down" : "same";
+      } else {
+        const d = v2 - v1; ch = Math.abs(d) < 1e-9 ? "same" : sign(d, diff);
+        cls = !d || better == null ? "same" : (d > 0) === better ? "up" : "down";
+      }
+    }
+    const cell = v => ok(v) ? esc(typeof v === "string" ? v : show(v)) : "–";
+    tab += `<tr><td>${label}</td><td>${cell(v1)}</td><td>${cell(v2)}</td><td class="${cls}" style="font-weight:600">${ch}</td></tr>`;
+  }
+  const head = x => `<div class="card" style="display:flex;gap:12px;align-items:center"><div style="width:4px;align-self:stretch;border-radius:2px;background:${col(x)}"></div>
+    <div><div style="font-size:18px;font-weight:600">${esc(x.type)}</div><div class="label">${day(x)} · ${esc(x.time)}${x.place ? " · " + esc(x.place) : ""}</div></div></div>`;
+  const pair = (f, txt, sub, title) => `<div class="card ring"><div style="display:flex;gap:18px;justify-content:center">${X.map((x, i) =>
+      `<div class="ring">${ringSvg(f(x), txt(x), col(x), 96)}<span class="label">${["Older", "Newer"][i]}</span></div>`).join("")}</div><b>${title}</b><span class="label">${sub}</span></div>`;
+  let h = `<section><div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+    <button class="btn2" onclick="closeSession()">← Back</button><button class="btn2" onclick="CMP=[];render()">Pick other sessions</button></div>
+    <div class="grid g2">${head(a)}${head(b)}</div>
+    <div class="grid g3" style="margin-top:14px">
+    ${pair(x => x.routes ? x.sent / x.routes : 0, x => x.rate + "%", X.map(x => `${x.sent} of ${x.routes}`).join(" · "), "Send rate")}
+    ${pair(x => x.routes ? x.flashes / x.routes : 0, x => String(x.flashes), X.map(x => esc(x.flash_grade)).join(" · "), "Flashed")}
+    ${pair(x => x.minutes ? x.wall / x.minutes : 0, x => fmtHM(x.wall), X.map(x => "of " + fmtHM(x.minutes)).join(" · "), "Time on the wall")}</div>
+    <div class="card" style="margin-top:14px"><table class="ctab"><tr><th></th><th>${day(a)}</th><th>${day(b)}</th><th>Change</th></tr>${tab}</table></div>`;
+  h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Grades: the older session on the left, the newer on the right</div>
+    <div class="legend"><span><i style="background:var(--flash)"></i>Flashed</span><span><i style="background:var(--send)"></i>Sent</span><span><i style="background:var(--tried)"></i>Tried</span></div>${compareGrades(X)}</div>`;
+  for (const x of X) if (x.hr10 && x.hr10.length) h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Heart rate · ${day(x)}</div>
+    <div class="legend"><span><i style="background:${col(x)}"></i>On the wall</span><span><i style="background:var(--z5);height:2px;width:14px"></i>Heart rate</span></div>${sessionHr(x, col(x))}</div>`;
+  h += `<div class="grid g2" style="margin-top:14px">${X.map(x => `<div class="card"><div class="label" style="margin-bottom:6px">${x.sport === "climb" ? "Routes" : "Boulders"} · ${day(x)}</div>
+    <table class="ctab l"><tr><th>#</th><th>Grade</th><th>Result</th><th>${x.sport === "climb" ? "Climbs" : "Tries"}</th><th>Time</th></tr>
+    ${x.list.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.grade)}</b></td>
+      <td style="color:${r.result === "Flashed" ? "var(--flash)" : r.result === "Sent" ? "var(--send)" : "var(--muted)"};font-weight:600">${r.result}</td>
+      <td>${r.tries}</td><td>${fmtMS(r.climb_s)}</td></tr>`).join("")}</table></div>`).join("")}</div></section>`;
+  m.innerHTML = h;
+}
+/* both sessions' routes by grade, hardest on top: the grade in the middle, the older session's bar
+   to its left and the newer one's to its right (flashed nearest the grade, then sent, then tried) */
+function compareGrades(X) {
+  const grades = [...new Set(X.flatMap(x => x.list.map(r => r.grade)))].sort(gradeCmp).reverse();
+  if (!grades.length) return `<p class="sub">No routes in these sessions.</p>`;
+  const count = (x, g) => { const c = {Flashed: 0, Sent: 0, Tried: 0}; for (const r of x.list) if (r.grade === g) c[r.result]++; return c; };
+  const widest = Math.max(1, ...grades.flatMap(g => X.map(x => x.list.filter(r => r.grade === g).length)));
+  const w = 760, mid = w / 2, gap = 30, room = mid - gap - 40, rh = 26, bh = 18, top = 22, ht = top + grades.length * rh + 4;
+  const day = x => esc(fmtDate(x.date, {day: "2-digit", month: "short", year: "numeric"}));
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" style="max-width:${w}px;display:block;margin:0 auto">
+    <text x="${mid - gap}" y="12" text-anchor="end" font-size="11" fill="${css("--muted")}">Older · ${day(X[0])}</text>
+    <text x="${mid + gap}" y="12" font-size="11" fill="${css("--muted")}">Newer · ${day(X[1])}</text>`;
+  grades.forEach((g, i) => {
+    const y = top + i * rh;
+    h += `<text x="${mid}" y="${y + bh - 5}" text-anchor="middle" font-size="12" font-weight="600" fill="${css("--text")}">${esc(g)}</text>`;
+    X.forEach((x, j) => {
+      const c = count(x, g), dir = j ? 1 : -1, x0 = mid + dir * gap; let off = 0;
+      h += `<rect x="${j ? x0 : x0 - room}" y="${y}" width="${room}" height="${bh}" rx="3" fill="${css("--faint")}" opacity=".5"/>`;
+      for (const [k, v] of [["Flashed", "--flash"], ["Sent", "--send"], ["Tried", "--tried"]]) {
+        const ww = room * c[k] / widest;
+        if (ww > 0) h += `<rect x="${j ? x0 + off : x0 - off - ww}" y="${y}" width="${ww}" height="${bh}" rx="3" fill="${css(v)}" data-tip="${day(x)}: ${c[k]} ${k.toLowerCase()}"/>`;
+        off += ww;
+      }
+      const tot = c.Flashed + c.Sent + c.Tried;
+      if (tot) h += `<text x="${x0 + dir * (off + 6)}" y="${y + bh - 5}" text-anchor="${j ? "start" : "end"}" font-size="11" fill="${css("--muted")}">${c.Flashed + c.Sent}/${tot}</text>`;
+    });
+  });
+  return h + "</svg>";
+}
+async function sendToWatch(id) {
+  const r = await api().send_to_watch(id); if (r) return info(r);
+  jobHidden = false; showLog = true; tick();
+}
+/* the session's heart rate (highest every 10 s), climbs shaded in the sport's colour */
+function sessionHr(x, col) {
+  const w = 1000, ht = 160, v = x.hr10, top = Math.max(...v, 100), lo = Math.min(...v.filter(Boolean), top - 20) - 5;
+  const n = Math.max(v.length, 60 * x.minutes / 10, ...x.climbs.map(c => c[1] / 10));     /* 10 s steps across the whole session */
+  const X = i => i * w / Math.max(n - 1, 1), Y = b => ht - 18 - (ht - 30) * (b - lo) / (top - lo);
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" preserveAspectRatio="none">`;
+  for (const [a, b] of x.climbs) h += `<rect x="${X(a / 10)}" y="0" width="${Math.max(2, X(b / 10) - X(a / 10))}" height="${ht - 18}" fill="${col}" opacity=".22"/>`;
+  const pts = v.map((b, i) => b ? `${X(i).toFixed(1)},${Y(b).toFixed(1)}` : null).filter(Boolean);
+  if (pts.length > 1) h += `<polyline points="${pts.join(" ")}" fill="none" stroke="${css("--z5")}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  const [hh, mm] = x.time.split(":").map(Number), clock = sec => { const t = hh * 60 + mm + Math.floor(sec / 60); return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+  const hov = v.map((b, i) => b ? [+X(i).toFixed(1), +Y(b).toFixed(1), `${clock(i * 10)} · ${b} bpm${x.climbs.some(([a, c]) => i * 10 + 10 > a && i * 10 < c) ? " · on the wall" : ""}`, css("--z5")] : null).filter(Boolean);
+  h = h.replace("<svg ", `<svg data-hov='${esc(JSON.stringify(hov)).replace(/'/g, "&#39;")}' `);
+  h += `<text x="4" y="${ht - 4}" font-size="11" fill="${css("--muted")}">${esc(x.time)}</text><text x="${w - 4}" y="${ht - 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">+${fmtHM(x.minutes)}</text>`;
+  return h + "</svg>";
+}
+
+/* ---- no tab selected: every activity together ---- */
+function cmp(now, before, fmt, higherBetter = true) {
+  if (now == null || before == null) return null;
+  const same = before === now || (before && Math.abs(now - before) / Math.abs(before) < .05);
+  return {now: fmt(now), before: fmt(before), change: same ? "same" : now > before ? "up" : "down",
+          better: same || higherBetter == null ? null : (now > before) === higherBetter};
+}
+function renderAll() {
+  const m = $("#main"), S = D.sessions, R = D.rings, v = R.value, n = R.now, b = R.before;
+  ROPE = false;
+  HAS = {hr: S.some(s => s.hr && (s.hr.avg || s.hr.max)), bb: false, place: S.some(s => s.place)};
+  $("#nav").style.visibility = "visible";
+  for (const a of $("#nav").querySelectorAll("a"))
+    a.style.display = ["#overview", "#wall", "#heart"].includes(a.getAttribute("href")) && (a.id !== "navHeart" || HAS.hr)
+      && (a.getAttribute("href") !== "#wall" || S.some(s => CLIMBING.includes(s.sport))) ? "" : "none";
+  const days = cmp(n.days, b && b.days, x => x.toFixed(1)), kcal = cmp(n.kcal, b && b.kcal, x => Math.round(x) + " kcal", null),
+        bb = cmp(n.bb, b && b.bb, x => Math.round(x).toString(), null);
+  let h = `<section id="overview"><p class="sub">${esc(D.trend_text)}.</p><div class="grid g3">`;
+  h += `<div class="card ring">${ringSvg(v.days / 7, v.days.toFixed(1), css("--flash"))}<b>Active days a week</b>${trendLine(days)}</div>`;
+  h += `<div class="card ring">${ringSvg(v.kcal ? v.kcal / Math.max(v.kcal, b && b.kcal || 0) : 0, v.kcal ? Math.round(v.kcal).toString() : "–", css("--send"))}<b>Calories a week</b>${trendLine(kcal)}</div>`;
+  h += `<div class="card ring">${ringSvg((v.bb || 0) / 100, v.bb != null ? Math.round(v.bb).toString() : "–", css("--level"))}<b>Body Battery used a session</b>${trendLine(bb)}</div>`;
+  h += `</div><div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">By activity · click one to see its dashboards</div>
+    <table class="btab"><tr><th>Activity</th><th>Sessions</th><th>Routes</th><th>Sent</th><th>Hardest</th><th>Metres</th><th>Time</th></tr>
+    ${D.by_sport.map(r => `<tr onclick="pickSport('${r.sport}')"><td><i style="background:${SCOL[r.sport]}"></i><b>${esc(r.name)}</b></td>
+      <td>${r.sessions}</td><td>${r.boulders}</td><td>${r.sent} <span class="label">(${r.rate} %)</span></td><td>${esc(r.hardest)}</td>
+      <td>${r.sport === "climb" ? r.metres + " m" : "–"}</td><td>${fmtHM(r.minutes)}</td></tr>`).join("")}</table>
+    <div class="label" style="margin-top:10px">Active days: days with an activity. Calories: every session's, a week; the ring is full at the higher of this stretch and the one before. Body Battery used: start minus end of a session, on average (the ring is full at 100).</div></div>
+    <div class="card" style="margin-top:14px;display:flex;flex-direction:column"><div class="label" style="margin-bottom:8px">Active days · darker: more routes sent</div><div id="cal" style="flex:1;min-height:160px"></div></div></section>`;
+  /* time on the wall: only with climbing (bouldering, rope) in the range, and only those sessions */
+  const CL = S.filter(s => CLIMBING.includes(s.sport));
+  const wall = CL.reduce((t, s) => t + s.wall, 0), dur = CL.reduce((t, s) => t + s.minutes, 0);
+  if (CL.length) h += `<section id="wall"><h2>Time on the wall</h2><p class="sub">Every climb's time against the whole session, bouldering and rope climbing.</p>
+    <div class="card"><div class="grid g4" style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--line)">
+      ${[["On the wall", fmtHM(wall)], ["A session", fmtHM(wall / CL.length)], ["Share of the session", dur ? `${Math.round(100 * wall / dur)} %` : "–"],
+         ["Sessions", CL.length]].map(([k, x]) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${x}</div></div>`).join("")}</div>
+    <div class="legend">${WEB ? [...new Set(CL.map(s => s.sport))].map(k => `<span><i style="background:${SCOL[k]}"></i>${SPORTS[k]} on the wall</span>`).join("") : `<span><i style="background:var(--level)"></i>On the wall</span>`}<span><i style="background:var(--faint)"></i>Session duration</span></div>
+    <div class="scroll" id="wallscroll">${wallChart(CL)}</div></div></section>`;
+  if (HAS.hr) h += `<section id="heart"><h2>Heart rate</h2><p class="sub">Minutes in each zone, from your highest recorded heart rate (${D.max_hr || "–"} bpm), all activities.</p>
+    <div class="card"><div class="legend">${[1,2,3,4,5].map(z => `<span><i style="background:var(--z${z})"></i>Zone ${z}</span>`).join("")}<span><i style="background:var(--z5);height:2px;width:14px"></i>Average heart rate</span></div>
+    <div class="scroll" id="hrscroll">${hrChart(S)}</div></div></section>`;
+  m.innerHTML = h;
+  for (const id of ["#hrscroll", "#wallscroll"]) { const el = $(id); if (el) el.scrollLeft = el.scrollWidth; }
+  drawCalendar();
+}
+
+/* a bar's date under it: on the web slanted, so they never run into each other */
+const LBL = () => WEB ? 30 : 0;
+const dateText = (x, base, iso) => WEB ? `<text x="${x + 4}" y="${base + 14}" text-anchor="end" font-size="11" fill="${css("--muted")}" transform="rotate(-40 ${x + 4} ${base + 14})">${fmtDate(iso)}</text>`
+  : `<text x="${x}" y="${base + 17}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtDate(iso)}</text>`;
+const wallCol = s => WEB ? SCOL[s.sport || D.sport] || css("--level") : css("--level");
+const SLOT = 72;                                       /* px per session; more than 10 scroll */
+function slotW(n) { const w = Math.max(600, ($("#main").clientWidth || 1000) - 90); return n > 10 ? SLOT : w / Math.max(n, 1); }
+
+function levelChart(S) {
+  const pts = S.map((s, i) => [i, s.level_g]).filter(p => p[1] != null);
+  if (pts.length < 2) return `<p class="sub">Your level shows here after a few sessions with flashes.</p>`;
+  const w = 1000, ht = 120, lo = Math.min(...pts.map(p => p[1])) - 1, hi = Math.max(...pts.map(p => p[1])) + 1;
+  const X = i => 10 + i * (w - 20) / Math.max(S.length - 1, 1), Y = g => ht - 14 - (ht - 34) * (g - lo) / (hi - lo);
+  let d = `M${X(pts[0][0])} ${Y(pts[0][1])}`;
+  for (let k = 1; k < pts.length; k++) {                 /* smooth: horizontal tangents */
+    const [i0, g0] = pts[k - 1], [i1, g1] = pts[k], mx = (X(i0) + X(i1)) / 2;
+    d += ` C${mx} ${Y(g0)} ${mx} ${Y(g1)} ${X(i1)} ${Y(g1)}`;
+  }
+  const lvl = SCOL[D.sport] || css("--level"); let labels = "", lastName = null;
+  pts.forEach(([i, g]) => { const n = S[i].level; if (n !== lastName) { labels += `<text x="${X(i)}" y="${Y(g) - 10}" text-anchor="middle" font-size="12" font-weight="600" fill="${lvl}">${esc(n)}</text>`; lastName = n; } });
+  const hov = pts.map(([i, g]) => [+X(i).toFixed(1), +Y(g).toFixed(1), `${fmtDate(S[i].date, {day: "2-digit", month: "short", year: "numeric"})} · level ${S[i].level}`, lvl]);
+  return `<svg data-hov='${esc(JSON.stringify(hov)).replace(/'/g, "&#39;")}' viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" preserveAspectRatio="none" style="overflow:visible;margin-top:6px">
+    <path d="${d} L${X(pts[pts.length-1][0])} ${ht} L${X(pts[0][0])} ${ht} Z" fill="${lvl}" opacity=".10"/>
+    <path d="${d}" fill="none" stroke="${lvl}" stroke-width="3" vector-effect="non-scaling-stroke"/>
+    <circle cx="${X(pts[pts.length-1][0])}" cy="${Y(pts[pts.length-1][1])}" r="5" fill="${lvl}"/>${labels}</svg>`;
+}
+
+/* one bar per session: its whole duration, with the time on the wall inside it */
+function wallChart(S) {          /* per session: its duration (grey) and time on the wall (blue), both as 1h 30m */
+  if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
+  const sw = slotW(S.length), ht = 224 + LBL(), base = ht - 26 - LBL(), room = base - 36, top = Math.max(...S.map(s => s.minutes), 1), bw = Math.min(34, sw * .55);
+  let h = `<svg width="${sw * S.length}" height="${ht}">`;
+  S.forEach((s, i) => {
+    const x = i * sw + sw / 2 - bw / 2, hd = room * s.minutes / top, hw = room * s.wall / top;
+    h += `<rect x="${x}" y="${base - hd}" width="${bw}" height="${hd}" rx="3" fill="${css("--faint")}"><title>${fmtHM(s.minutes)} session</title></rect>
+          <rect x="${x}" y="${base - hw}" width="${bw}" height="${Math.max(hw, 1)}" rx="3" fill="${wallCol(s)}"><title>${fmtHM(s.wall)} on the wall</title></rect>
+          <text x="${x + bw/2}" y="${base - hd - 20}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${fmtHM(s.minutes)}</text>
+          <text x="${x + bw/2}" y="${base - hd - 6}" text-anchor="middle" font-size="11" font-weight="600" fill="${WEB ? css("--text") : css("--level")}">${fmtHM(s.wall)}</text>
+          ${dateText(x + bw/2, base, s.date)}`;
+  });
+  return h + "</svg>";
+}
+function triesChart(S) {
+  if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
+  const sw = slotW(S.length), ht = 210 + LBL(), base = ht - 26 - LBL(), room = base - 22, top = Math.max(...S.map(s => s.boulders), 1), bw = Math.min(34, sw * .55);
+  let h = `<svg width="${sw * S.length}" height="${ht}">`;
+  S.forEach((s, i) => {
+    let y = base; const x = i * sw + sw / 2 - bw / 2;
+    for (const [k, c] of [["flashed", "--flash"], ["sent_late", "--send"], ["tried", "--tried"]]) {
+      const hh = room * s[k] / top; if (hh > 0) h += `<rect x="${x}" y="${y - hh}" width="${bw}" height="${hh}" rx="3" fill="${css(c)}"/>`; y -= hh;
+    }
+    h += `<text x="${x + bw/2}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${s.boulders}</text>
+          ${dateText(x + bw/2, base, s.date)}`;
+  });
+  return h + "</svg>";
+}
+
+let HAS = {hr: true, bb: true, place: true}, ROPE = false;
+function sessionCard(s) {
+  const colour = s.flashed ? "var(--flash)" : s.sent ? "var(--send)" : "var(--tried)", r = s.hr;
+  const det = [["Send rate", s.rate + " %"], ["Flashed", s.flashed], ["Hardest flash", s.flash_grade], ["Your level after it", s.level || "–"]];
+  if (ROPE) det.push(["Metres climbed", s.metres + " m"], ["Falls", s.falls], ["Takes", s.takes]);
+  if (HAS.hr) det.push(["Average heart rate", r && r.avg ? r.avg + " bpm" : "–"], ["Max heart rate", r && r.max ? r.max + " bpm" : "–"],
+    [ROPE ? "Drop in 60 s after a climb" : "Drop in 60 s after a try", r && r.recovery != null ? r.recovery + " bpm" : "–"],
+    ["Aerobic / anaerobic", r && (r.ae != null || r.an != null) ? `${r.ae ?? "–"} / ${r.an ?? "–"}` : "–"]);
+  if (HAS.bb) det.push(["Body Battery", r && (r.bb[0] != null || r.bb[1] != null) ? `${r.bb[0] ?? "–"} → ${r.bb[1] ?? "–"}` : "–"]);
+  return `<div class="card" id="s-${s.id}" onclick="this.classList.toggle('open')"><div class="session"><div class="stripe" style="background:${colour}"></div>
+    <div style="flex:1"><div style="font-weight:600">${fmtDate(s.date, {weekday:"short",day:"2-digit",month:"short",year:"numeric"})}${HAS.place ? " · " + esc(s.place || "no place") : ""}</div>
+    <div class="label">${ROPE ? `${s.boulders} routes · ${s.sent} sent · ${s.tries} climbs · ${s.metres} m` : `${s.boulders} boulders · ${s.sent} sent · ${s.tries} tries`} · hardest ${esc(s.hardest)} · ${fmtHM(s.minutes)} · ${fmtHM(s.wall)} on the wall</div></div>
+    <span class="label">▾</span></div>
+    <div class="details grid g3">${det.map(([k, v]) => `<div><div class="label">${k}</div><div style="font-weight:600">${esc(v)}</div></div>`).join("")}
+      ${ROPE ? "" : `<div style="grid-column:1/-1;display:flex;justify-content:flex-end"><button class="btn2 app-only" onclick="event.stopPropagation();openEdit('${s.id}')">Edit session</button></div>`}</div></div>`;
+}
+
+function trendTile(t) {
+  const arrow = {up: "↑", down: "↓", same: "→"}[t.change];
+  const bg = t.better === true ? "var(--good-bg)" : t.better === false ? "var(--bad-bg)" : "var(--faint)";
+  const fg = t.better === true ? "var(--good)" : t.better === false ? "var(--bad)" : "var(--muted)";
+  return `<div class="card tile"><div class="badge" style="background:${bg};color:${fg}">${arrow}</div>
+    <div><div class="label">${esc(t.name)}</div><div style="font-size:22px;font-weight:600">${esc(t.now)} <span class="label">was ${esc(t.before)}</span></div></div></div>`;
+}
+
+function pyramidChart(P) {
+  if (!P.length) return `<p class="sub">No sessions in this time range.</p>`;
+  const w = 480, rh = 26, ht = P.length * rh + 6, widest = Math.max(...P.map(r => r.flashed + r.sent + r.not_sent), 1), room = w - 50 - 60, mid = 50 + room / 2;
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}">`;
+  P.forEach((r, i) => {
+    const y = 3 + i * rh, tot = r.flashed + r.sent + r.not_sent; let x = mid - room * tot / widest / 2;
+    h += `<text x="40" y="${y + 15}" text-anchor="end" font-size="12" font-weight="600" fill="${css("--text")}">${esc(r.grade)}</text>`;
+    for (const [k, c] of [["flashed", "--flash"], ["sent", "--send"], ["not_sent", "--tried"]]) {
+      const ww = room * r[k] / widest; if (ww > 0) h += `<rect x="${x}" y="${y}" width="${ww}" height="${rh - 6}" fill="${css(c)}"/>`; x += ww;
+    }
+    h += `<text x="${x + 6}" y="${y + 14}" font-size="11" fill="${css("--muted")}">${r.flashed + r.sent}/${tot}</text>`;
+  });
+  return h + "</svg>";
+}
+
+function drawCalendar() {
+  const el = $("#cal"); if (!el) return;
+  el.innerHTML = calendar(D.sessions, el.clientWidth, el.clientHeight);
+  const sc = $("#calScroll"); if (sc) sc.scrollTop = sc.scrollHeight;
+}
+function calendar(S, W, H) {
+  if (!S.length) return `<p class="sub">No sessions in this time range.</p>`;
+  const sent = {}; S.forEach(s => sent[s.date] = (sent[s.date] || 0) + s.sent);
+  const end = new Date(D.today + "T12:00:00"), start = new Date(S[0].date + "T12:00:00");
+  const four = new Date(end); four.setDate(end.getDate() - 27);    /* at least the last 4 weeks */
+  if (four < start) start.setTime(four.getTime());
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));  /* the Monday before */
+  const weeks = Math.floor((end - start) / 864e5 / 7) + 1, g = 4, maxS = Math.max(...Object.values(sent), 1);
+  /* one row a week (oldest at the top), one column a day; cells fill the card: cw wide, c high
+     (rows never under 22 px; more weeks than fit: it scrolls, opened at the newest week) */
+  const L = 40, T = 0, HD = 22, cw = Math.max(10, (W - L) / 7 - g), c = Math.max(22, (H - HD) / weeks - g);
+  let h = `<svg width="${W}" height="${HD}" style="display:block">`;                  /* the day names stay put while the weeks scroll */
+  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d, k) => h += `<text x="${L + k * (cw + g)}" y="14" font-size="11" fill="${css("--muted")}">${d}</text>`);
+  h += `</svg><div id="calScroll" style="overflow-y:auto;max-height:${H - HD}px"><svg width="${W}" height="${weeks * (c + g)}" style="display:block">`;
+  let lastMonth = -1;
+  for (let w = 0; w < weeks; w++) for (let k = 0; k < 7; k++) {
+    const d = new Date(start); d.setDate(start.getDate() + w * 7 + k); if (d > end) continue;
+    const iso = d.toISOString().slice(0, 10), v = sent[iso], x = L + k * (cw + g), y = T + w * (c + g);
+    const fill = v == null ? css("--faint") : WSPORT ? tint(SCOL[WSPORT], (.35 + .65 * v / maxS).toFixed(2)) : `rgba(85,170,85,${(.35 + .65 * v / maxS).toFixed(2)})`;
+    h += `<rect x="${x}" y="${y}" width="${cw}" height="${c}" rx="${Math.max(3, Math.min(cw, c) / 6)}" fill="${fill}"><title>${fmtDate(iso, {day:"2-digit",month:"short"})}${v != null ? ": " + v + " sent" : ""}</title></rect>`;
+    if (cw >= 18 && c >= 14) h += `<text x="${x + 6}" y="${y + Math.min(c / 2, 12) + 4}" font-size="11" fill="${v == null ? css("--muted") : "#fff"}" pointer-events="none">${d.getDate()}</text>`;
+    if (d.getMonth() !== lastMonth && (k === 0 || d.getDate() === 1)) { lastMonth = d.getMonth(); h += `<text x="0" y="${y + Math.min(c / 2, 12) + 4}" font-size="11" fill="${css("--muted")}">${d.toLocaleDateString("en-GB", {month:"short"})}</text>`; }
+  }
+  return h + "</svg></div>";
+}
+
+function spreadChart(B) {
+  if (!B.length) return `<p class="sub">No sessions in this time range.</p>`;
+  const w = 1000, ht = 230, left = 46, base = ht - 40, room = base - 12;
+  let top = Math.max(...B.map(b => b.high), 1); const step = top <= 150 ? 30 : top <= 300 ? 60 : 120; top = (Math.floor(top / step) + 1) * step;
+  const Y = v => base - room * Math.min(v, top) / top, sw = (w - left - 10) / B.length, bw = Math.min(36, sw * .45);
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}">`;
+  for (let t = 0; t <= top; t += step) h += `<line x1="${left}" y1="${Y(t)}" x2="${w}" y2="${Y(t)}" stroke="${css("--line")}"/><text x="${left - 8}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="${css("--muted")}">${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}</text>`;
+  B.forEach((b, i) => {
+    const x = left + i * sw + sw / 2;
+    const tip = `${b.grade} · ${b.n} ${ROPE ? (b.n === 1 ? "climb" : "climbs") : (b.n === 1 ? "try" : "tries")}\nShortest ${fmtMS(b.min)} · longest ${fmtMS(b.max)}\nMedian ${fmtMS(b.median)} · middle half ${fmtMS(b.q1)}–${fmtMS(b.q3)}`;
+    h += `<g data-tip="${esc(tip)}" style="cursor:default"><rect x="${left + i * sw}" y="0" width="${sw}" height="${ht}" fill="transparent"/>
+      <line x1="${x}" y1="${Y(b.low)}" x2="${x}" y2="${Y(b.high)}" stroke="${css("--muted")}"/>
+      <rect x="${x - bw/2}" y="${Y(b.q3)}" width="${bw}" height="${Math.max(2, Y(b.q1) - Y(b.q3))}" rx="4" fill="${css("--tried")}"/>
+      <line x1="${x - bw/2}" y1="${Y(b.median)}" x2="${x + bw/2}" y2="${Y(b.median)}" stroke="${css("--send")}" stroke-width="3"/>
+      <text x="${x}" y="${base + 18}" text-anchor="middle" font-size="12" font-weight="600" fill="${css("--text")}">${esc(b.grade)}</text>
+      <text x="${x}" y="${base + 33}" text-anchor="middle" font-size="11" fill="${css("--muted")}">${b.n}</text></g>`;
+  });
+  return h + "</svg>";
+}
+
+function hrChart(S) {
+  const rows = S.filter(s => s.hr && (s.hr.avg || s.hr.zones.some(Boolean)));
+  if (!rows.length) return `<p class="sub">No heart-rate data in this time range.</p>`;
+  const sw = slotW(rows.length), ht = 240 + LBL(), band = 60, base = ht - 26 - LBL(), room = base - band - 20;
+  const tall = Math.max(...rows.map(s => s.hr.zones.reduce((a, b) => a + b, 0)), 1), bw = Math.min(34, sw * .55);
+  const avgs = rows.map(s => s.hr.avg).filter(Boolean), lo = Math.min(...avgs) - 5, hi = Math.max(...avgs) + 5;
+  const Y = v => band - 12 - (band - 32) * (v - lo) / (hi - lo), red = css("--z5");
+  let h = `<svg width="${sw * rows.length}" height="${ht}">`, pts = [];
+  rows.forEach((s, i) => {
+    const x = i * sw + sw / 2; let y = base, tot = 0;
+    s.hr.zones.forEach((m, z) => { const hh = room * m / tall; tot += m; if (hh > 0) h += `<rect x="${x - bw/2}" y="${y - hh}" width="${bw}" height="${hh}" fill="${css("--z" + (z + 1))}"/>`; y -= hh; });
+    h += `<text x="${x}" y="${y - 6}" text-anchor="middle" font-size="11" fill="${css("--text")}">${fmtHM(tot)}</text>
+          ${dateText(x, base, s.date)}`;
+    if (s.hr.avg) pts.push([x, Y(s.hr.avg), s.hr.avg]);
+  });
+  if (pts.length > 1) h += `<polyline points="${pts.map(p => p[0] + "," + p[1]).join(" ")}" fill="none" stroke="${red}" stroke-width="2" stroke-dasharray="2 4"/>`;
+  pts.forEach(([x, y, v]) => h += `<circle cx="${x}" cy="${y}" r="3.5" fill="${red}"/><text x="${x}" y="${y - 9}" text-anchor="middle" font-size="11" font-weight="600" fill="${red}">${v}</text>`);
+  return h + "</svg>";
+}
+
+/* ---- a project's own page (a project card clicked): every try across the sessions it was tried in ---- */
+let PSEL = null;
+const RCOL = r => r === "Flashed" ? css("--flash") : r === "Sent" ? css("--send") : css("--tried");
+async function deleteProject(id) {
+  const p = await api().project(id); if (!p) return;
+  const ok = await modal(`Delete the ${p.colour} project (${p.grade}) for good?\n\nIts ${p.tries} ${p.tries === 1 ? "try stays" : "tries stay"} in ${p.days.length === 1 ? "its session" : `their ${p.days.length} sessions`} as ordinary climbs, but the project, this page and its history are gone, here, ${WEB ? "in JustDashboards (at its next backup)" : "and on JustDoStuff.eu (at the next Sync2Stuff backup)"}. This can't be undone.`,
+    [["Cancel", false], ["Delete project", true, true]]);
+  if (!ok) return;
+  const err = await api().delete_project(id); if (err) return info(err);
+  PSEL = null; await load(); window.scrollTo(0, 0);
+}
+function openProject(id) { PSEL = id; SEL = null; CMP = null; render(); window.scrollTo(0, 0); }
+async function showProject(id) {
+  const p = await api().project(id), m = $("#main");
+  for (const a of $("#nav").querySelectorAll("a")) a.style.display = "none";
+  if (!p) { PSEL = null; return render(); }
+  for (const d of p.days) for (const t of d.tries) if (t.result === "Flashed") t.result = "Sent";   /* a project: tries and a send */
+  const T = p.days.flatMap(d => d.tries.map(t => Object.assign({date: d.date}, t)));
+  const done = p.sent != null, day = d => fmtDate(d, {weekday: "short", day: "2-digit", month: "short", year: "numeric"});
+  const stat = (k, v) => `<div><div class="label">${k}</div><div style="font-size:20px;font-weight:600">${v ?? "–"}</div></div>`;
+  const avg = v => (v = v.filter(x => x != null)).length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
+  let h = `<section><div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">
+    <button class="btn2" onclick="closeSession()">← Back</button>
+    <button class="btn2" style="order:9;margin-left:auto;color:var(--bad)" onclick="deleteProject('${p.id}')">Delete project</button>
+    <i style="width:14px;height:14px;border-radius:50%;border:1px solid var(--line);background:${PCOL[p.colour] || "var(--faint)"}"></i>
+    <div><div style="font-size:22px;font-weight:600">${esc(p.colour)} project · ${esc(p.grade)}</div>
+    <div class="label">${p.place ? esc(p.place) + " · " : ""}${done ? `sent on ${day(p.sent)}` : "not sent yet"} · first tried ${day(p.first)}</div></div></div>
+    <div class="card"><div class="grid g4">
+      ${stat("Tries", p.tries)}${stat("Sessions", p.days.length)}${stat(done ? "Tries until the send" : "Status", done ? p.to_send : "Open")}
+      ${stat("Best climb time", T.length ? fmtMS(Math.max(...T.map(t => t.climb_s))) : null)}
+      ${stat("Average heart rate on the wall", avg(T.map(t => t.hr_avg)) != null ? avg(T.map(t => t.hr_avg)) + " bpm" : null)}
+      ${stat("Highest heart rate", T.some(t => t.hr_max) ? Math.max(...T.map(t => t.hr_max || 0)) + " bpm" : null)}
+      ${stat("Average drop in 60 s after a try", avg(T.map(t => t.hrr)) != null ? avg(T.map(t => t.hrr)) + " bpm" : null)}
+      ${stat("Average climb time", T.length ? fmtMS(T.reduce((a, t) => a + t.climb_s, 0) / T.length) : null)}</div></div>
+    <div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Every try, in order: how long you stayed on the wall</div>
+      <div class="legend"><span><i style="background:var(--tried)"></i>Try</span><span><i style="background:var(--send)"></i>Send</span></div>${projectTries(T)}</div>`;
+  if (T.some(t => t.hr.length)) h += `<div class="card" style="margin-top:14px"><div class="label" style="margin-bottom:6px">Heart rate in each try, from 10 s before leaving the ground to 60 s after; the shaded band is the time on the wall of the longest try</div>
+      <div class="legend"><span><i style="background:var(--tried)"></i>Try</span><span><i style="background:var(--send)"></i>Send</span></div>${projectHr(T)}</div>`;
+  /* every try of the project in one table, numbered as in the chart above; each session's conditions on its first try */
+  const hasHr = T.some(t => t.hr_avg != null), pair = v => v[0] != null || v[1] != null ? `${v[0] ?? "–"} → ${v[1] ?? "–"}` : "–";
+  const cond = {bb: p.days.some(d => d.bb[0] != null || d.bb[1] != null), stress: p.days.some(d => d.stress[0] != null || d.stress[1] != null),
+                skin: p.days.some(d => d.skin != null), air: p.days.some(d => d.air != null)};
+  let n = 0;
+  h += `<div class="card" style="margin-top:14px;overflow-x:auto"><div class="label" style="margin-bottom:6px">All tries on this project</div>
+    <table class="ctab l nw"><tr><th>#</th><th>Day</th><th>Result</th><th>Grade</th><th>Climb time</th>${hasHr ? "<th>Average heart rate</th><th>Max</th><th>Drop in 60 s</th>" : ""}<th>Landing</th>
+      ${cond.bb ? "<th>Body Battery</th>" : ""}${cond.stress ? "<th>Stress</th>" : ""}${cond.skin ? "<th>Skin temp.</th>" : ""}${cond.air ? "<th>Air</th>" : ""}</tr>`;
+  for (const d of p.days) d.tries.forEach((t, i) => {
+    n++;
+    const first = i === 0, rs = `rowspan="${d.tries.length}" style="vertical-align:top"`;
+    h += `<tr${first && n > 1 ? ' style="border-top:2px solid var(--line)"' : ""}><td>${n}</td>
+      ${first ? `<td ${rs}><a href="#" onclick="event.preventDefault();openActivity('','${d.session}')" title="Open this session">${fmtDate(d.date, {day: "2-digit", month: "short", year: "numeric"})}</a><div class="label">${esc(d.time)}</div></td>` : ""}
+      <td style="color:${RCOL(t.result)};font-weight:600">${t.result === "Sent" ? "Send" : "Try"}</td><td>${esc(t.grade)}</td><td>${fmtMS(t.climb_s)}</td>
+      ${hasHr ? `<td>${t.hr_avg != null ? t.hr_avg + " bpm" : "–"}</td><td>${t.hr_max != null ? t.hr_max + " bpm" : "–"}</td><td>${t.hrr != null ? t.hrr + " bpm" : "–"}</td>` : ""}
+      <td>${t.landing_g != null ? t.landing_g.toFixed(1) + " g" : "–"}</td>
+      ${first ? (cond.bb ? `<td ${rs}>${pair(d.bb)}</td>` : "") + (cond.stress ? `<td ${rs}>${pair(d.stress)}</td>` : "")
+        + (cond.skin ? `<td ${rs}>${d.skin != null ? d.skin.toFixed(1) + " °C" : "–"}</td>` : "")
+        + (cond.air ? `<td ${rs}>${d.air != null ? d.air.toFixed(1) + " °C" + (d.humidity != null ? `<div class="label">${d.humidity}% humidity</div>` : "") : "–"}</td>` : "") : ""}</tr>`;
+  });
+  h += `</table><p class="sub" style="margin:10px 0 0">Body Battery and stress: at the start and end of that session. Skin and air temperature: that session's reading.</p></div>`;
+  m.innerHTML = h + "</section>";
+}
+/* the project's tries in order: a bar per try, its climb time, coloured by result; a gap between sessions */
+function projectTries(T) {
+  if (!T.length) return `<p class="sub">No tries.</p>`;
+  const w = 1000, ht = 160, base = ht - 22, top = Math.max(...T.map(t => t.climb_s), 1), bw = Math.min(36, (w - 20) / T.length * .7);
+  let h = `<svg viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}">`, last = null;
+  T.forEach((t, i) => {
+    const x = 10 + (i + .5) * (w - 20) / T.length, hh = (base - 22) * t.climb_s / top;
+    if (t.date !== last) { h += `<text x="${x - bw / 2}" y="${ht - 6}" font-size="11" fill="${css("--muted")}">${fmtDate(t.date)}</text>`; last = t.date; }
+    h += `<text x="${x}" y="${base - hh - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="${css("--text")}">${fmtMS(t.climb_s)}</text>`;
+    h += `<rect x="${x - bw / 2}" y="${base - hh}" width="${bw}" height="${Math.max(hh, 1)}" rx="3" fill="${RCOL(t.result)}" data-tip="${esc(fmtDate(t.date, {day: "2-digit", month: "short", year: "numeric"}))} · try ${i + 1}${t.result === "Sent" ? " (send)" : ""}, ${fmtMS(t.climb_s)}${t.hr_avg ? ` · ${t.hr_avg} bpm` : ""}"/>`;
+  });
+  return h + `</svg>`;
+}
+/* each try's heart rate on one time axis (0 = leaving the ground), one line per try in its result's colour */
+function projectHr(T) {
+  const R = T.filter(t => t.hr.length), w = 1000, ht = 200;
+  const vals = R.flatMap(t => t.hr.filter(Boolean)), lo = Math.min(...vals) - 5, hi = Math.max(...vals) + 5;
+  const t0 = Math.min(...R.map(t => t.hr_from)), t1 = Math.max(...R.map(t => t.hr_from + t.hr.length)), wall = Math.max(...R.map(t => t.climb_s));
+  const X = s => 30 + (s - t0) * (w - 40) / Math.max(t1 - t0, 1), Y = b => ht - 22 - (ht - 34) * (b - lo) / (hi - lo);
+  let h = `<rect x="${X(0)}" y="4" width="${Math.max(2, X(wall) - X(0))}" height="${ht - 26}" fill="var(--faint)" opacity=".6"/>`, hov = [];
+  for (const v of [lo + 5, Math.round((lo + hi) / 2), hi - 5]) h += `<text x="0" y="${Y(v) + 4}" font-size="10" fill="${css("--muted")}">${Math.round(v)}</text>`;
+  R.forEach((t, k) => {
+    const pts = t.hr.map((b, i) => b ? [+X(t.hr_from + i).toFixed(1), +Y(b).toFixed(1), b, t.hr_from + i] : null).filter(Boolean);
+    const n = T.indexOf(t) + 1, c = RCOL(t.result);
+    h += `<polyline points="${pts.map(q => q[0] + "," + q[1]).join(" ")}" fill="none" stroke="${c}" stroke-width="1.6" opacity=".85" vector-effect="non-scaling-stroke"/>`;
+    for (const q of pts.filter((_, i) => i % 2 === 0)) hov.push([q[0], q[1], `Try ${n} (${fmtDate(t.date)}${t.result === "Sent" ? ", send" : ""}) · ${q[3] < 0 ? q[3] + " s" : "+" + q[3] + " s"} · ${q[2]} bpm`, c]);
+  });
+  h += `<text x="${X(0)}" y="${ht - 6}" font-size="11" fill="${css("--muted")}">Leaving the ground</text><text x="${w - 4}" y="${ht - 6}" text-anchor="end" font-size="11" fill="${css("--muted")}">+${t1} s</text>`;
+  return `<svg data-hov-xy data-hov='${esc(JSON.stringify(hov)).replace(/'/g, "&#39;")}' viewBox="0 0 ${w} ${ht}" width="100%" height="${ht}" preserveAspectRatio="none">${h}</svg>`;
+}
+function projectCard(p) {
+  const done = p.sent != null;
+  return `<div class="card pcard" ${p.id ? `onclick="openProject('${p.id}')" title="Open this project"` : ""}><div style="display:flex;justify-content:space-between;align-items:center"><b><i style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;border:1px solid var(--line);background:${PCOL[p.colour] || "var(--faint)"}"></i>${esc(p.colour)} project</b>
+    <span class="label" style="padding:2px 10px;border-radius:999px;background:${done ? "var(--good-bg)" : "var(--faint)"};color:${done ? "var(--good)" : "var(--muted)"}">${done ? "Sent" : "Open"}</span></div>
+    <div class="label">${p.place ? esc(p.place) + " · " : ""}${esc(p.grade)}</div>
+    <div class="grid g3" style="margin-top:12px"><div><div class="label">Tries</div><div class="big" style="font-size:22px">${p.tries}</div></div>
+    <div><div class="label">Days</div><div class="big" style="font-size:22px">${p.days.length}</div></div>
+    <div><div class="label">${done ? "Sent on" : "Since"}</div><div style="font-weight:600;margin-top:4px">${fmtDate(done ? p.sent : p.first)}</div></div></div></div>`;
+}
+window.addEventListener("resize", () => { drawSlider(); if (D) render(); });
+</script>
+</body>
+</html>
