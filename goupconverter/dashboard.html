@@ -482,8 +482,8 @@ function drawSync() {
     <p>While this is on, every session you import or correct is uploaded, so it's safe if this computer isn't, and you can see
     it on the web. Always included: date, times and every try (grade, result, climb time, landing, motion) and the watch model.
     Never the watch's serial number, your name or email. ${SY.on ? "" : "Turning it on means you agree to the <a href='#' onclick='api().open_privacy();return false'>privacy policy</a>."}</p>
-    <h2>Also back up (each off until you turn it on)</h2>
-    ${SY.toggles.map(t => `<div class="row" style="align-items:center"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
+    ${SY.on ? `<h2>Also back up (each off until you turn it on)</h2>` : ""}
+    ${!SY.on ? "" : SY.toggles.map(t => `<div class="row" style="align-items:center"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
       ${sw("sy_" + t.key, t.on, "syncToggle(this)")}</div>`).join("")}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       <button class="btn" onclick="syncWeb()" ${SY.account ? "" : "disabled"}>Open my dashboards on the web</button>
@@ -519,7 +519,8 @@ async function syncRecover() {
     `\n\nYour recovery code has changed, and the old one no longer works. Your new code:\n\n${r.code}\n\nSave it now (Sync2Stuff › Show my recovery code).`);
   syncShowCode();
 }
-const syncShare = () => Object.fromEntries(SY.toggles.map(t => [t.key, $("#sy_" + t.key).checked]));
+/* the switches shown (only while Sync2Stuff is on); hidden, each keeps its saved value */
+const syncShare = () => Object.fromEntries(SY.toggles.map(t => { const el = $("#sy_" + t.key); return [t.key, el ? el.checked : t.on]; }));
 async function refreshSync() { if (view !== "settings") return; SY = await api().sync_info(); drawSync(); }
 async function syncMain(el) {
   if (!el.checked && !await modal("Turn Sync2Stuff off?\n\nNew and corrected sessions are no longer backed up. What is already on JustDoStuff.eu stays until you delete it (or 12 months after the last backup), and everything stays on your computer.", [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
@@ -567,8 +568,8 @@ const TOUR = [
     <p>Sync2Stuff backs up every session you import or correct to JustDoStuff.eu, so it's safe if this computer isn't, and you can see your dashboards on the web.</p>
     <div class="row"><span style="flex:1"><b>Sync2Stuff</b><br><span class="label">${TS.sy.on ? "On." : "Off until you turn it on. Always included: date, times, every try and the watch model; never the watch's serial number, your name or email. Turning it on means you agree to the <a href='#' onclick='api().open_privacy();return false'>privacy policy</a>."}</span></span>
       <label class="sw"><input type="checkbox" id="tSync" ${TS.sy.on ? "checked" : ""} onchange="tourSync(this)"><span></span></label></div>
-    <p style="margin-bottom:0"><b>Also back up</b> <span class="label">(each off until you turn it on)</span></p>
-    ${TS.sy.toggles.map(t => `<div class="row" style="padding:6px 0"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
+    ${TS.sy.on ? `<p style="margin-bottom:0"><b>Also back up</b> <span class="label">(each off until you turn it on)</span></p>` : ""}
+    ${!TS.sy.on ? "" : TS.sy.toggles.map(t => `<div class="row" style="padding:6px 0"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
       <label class="sw"><input type="checkbox" id="ty_${t.key}" ${t.on ? "checked" : ""} onchange="tourShare('${t.key}', this)"><span></span></label></div>`).join("")}
     <p><b>Recovery code.</b> When Sync2Stuff is first turned on you get a recovery code. If this computer is lost, or you reinstall, it brings your backup and sessions back. Keep it somewhere that isn't this computer.</p>
     ${TS.sy.account ? `<button class="btn2" onclick="syncShowCode()">Show my recovery code</button>` : ""}
