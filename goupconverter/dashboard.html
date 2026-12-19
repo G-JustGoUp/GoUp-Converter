@@ -565,8 +565,11 @@ const TOUR = [
     ${tRow("send_to_watch", "Send to the watch automatically", "Copies each activity file to the watch, which passes it on at its next sync. Off: the files wait on this computer until you click Send to watch on a session. Needs Build activity files.")}`},
   {title: "Sync2Stuff and your recovery code", body: () => `
     <p>Sync2Stuff backs up every session you import or correct to JustDoStuff.eu, so it's safe if this computer isn't, and you can see your dashboards on the web.</p>
-    <div class="row"><span style="flex:1"><b>Sync2Stuff</b><br><span class="label">${TS.sy.on ? "On." : "Off until you turn it on. Heart rate, location and the other personal data each have their own switch in Settings › Sync2Stuff, all off at first. Turning it on means you agree to the <a href='#' onclick='api().open_privacy();return false'>privacy policy</a>."}</span></span>
+    <div class="row"><span style="flex:1"><b>Sync2Stuff</b><br><span class="label">${TS.sy.on ? "On." : "Off until you turn it on. Always included: date, times, every try and the watch model; never the watch's serial number, your name or email. Turning it on means you agree to the <a href='#' onclick='api().open_privacy();return false'>privacy policy</a>."}</span></span>
       <label class="sw"><input type="checkbox" id="tSync" ${TS.sy.on ? "checked" : ""} onchange="tourSync(this)"><span></span></label></div>
+    <p style="margin-bottom:0"><b>Also back up</b> <span class="label">(each off until you turn it on)</span></p>
+    ${TS.sy.toggles.map(t => `<div class="row" style="padding:6px 0"><span style="flex:1"><b>${esc(t.name)}</b><br><span class="label">${esc(t.text)}</span></span>
+      <label class="sw"><input type="checkbox" id="ty_${t.key}" ${t.on ? "checked" : ""} onchange="tourShare('${t.key}', this)"><span></span></label></div>`).join("")}
     <p><b>Recovery code.</b> When Sync2Stuff is first turned on you get a recovery code. If this computer is lost, or you reinstall, it brings your backup and sessions back. Keep it somewhere that isn't this computer.</p>
     ${TS.sy.account ? `<button class="btn2" onclick="syncShowCode()">Show my recovery code</button>` : ""}
     <p class="label">You can change all of this later in Settings (•••), and see this tutorial again there.</p>`},
@@ -581,8 +584,9 @@ async function tour() {
 }
 function drawTour() {
   const n = TS.step, last = n === TOUR.length - 1;
+  const keep = TS.drawn === n ? $("#tbody").scrollTop : 0;     /* a switch redraws the step: stay where you were */
   $("#tbody").innerHTML = `<div class="label">Welcome to JustDashboards · ${n + 1} of ${TOUR.length}</div><h2>${TOUR[n].title}</h2>${TOUR[n].body()}`;
-  $("#tbody").scrollTop = 0;
+  $("#tbody").scrollTop = keep; TS.drawn = n;
   $("#tfoot").innerHTML = `<div id="tdots">${TOUR.map((_, i) => `<i class="${i === n ? "on" : ""}"></i>`).join("")}</div>
     ${last ? "" : `<button class="btn2" onclick="tourEnd()">Skip</button>`}
     ${n ? `<button class="btn2" onclick="tourGo(-1)">Back</button>` : ""}
@@ -598,11 +602,24 @@ async function tourSet(key, el) {
 async function tourSync(el) {
   el.disabled = true;
   const first = el.checked && !TS.sy.account;
-  const share = Object.fromEntries(TS.sy.toggles.map(t => [t.key, t.on]));   /* the personal-data switches stay as they are */
+  const share = Object.fromEntries(TS.sy.toggles.map(t => [t.key, t.on]));   /* with the personal-data switches as chosen below */
   const r = el.checked ? await api().sync_turn_on(share) : await api().sync_turn_off();
   if (r) info(r);
   TS.sy = await api().sync_info(); drawTour();
   if (!r && first) syncShowCode(true);          /* the recovery code, once, as the backup is made */
+}
+/* a personal-data switch: before Sync2Stuff is set up it only picks what the first backup includes;
+   after, it changes the backup at once (switching one off deletes it from JustDoStuff.eu, so ask first) */
+async function tourShare(key, el) {
+  const t = TS.sy.toggles.find(t => t.key === key);
+  if (TS.sy.account) {
+    if (!el.checked && !await modal(`Switch off ${t.name}?\n\nSwitching off deletes ${t.name} from all sessions on JustDoStuff.eu. It stays on your computer.`, [["No", false], ["Yes", true, true]])) { el.checked = true; return; }
+    el.disabled = true;
+    const r = await api().sync_set(Object.fromEntries(TS.sy.toggles.map(x => [x.key, x.key === key ? el.checked : x.on])));
+    if (r) { el.checked = !el.checked; el.disabled = false; return info(r); }
+    TS.sy = await api().sync_info(); return drawTour();
+  }
+  t.on = el.checked;
 }
 async function tourEnd() {
   $("#tour").style.display = "none";
