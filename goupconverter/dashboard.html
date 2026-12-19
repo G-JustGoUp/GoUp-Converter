@@ -262,6 +262,7 @@ async function load() {
 }
 /* ---- the window: state polled every second, the watch, jobs, menus, dialogs ---- */
 let ST = {}, view = "dash", jobHidden = true, showLog = false, updAsked = false;
+let seenJob = null;   /* a job the app started by itself (automatic import) shows too */
 async function call(name, ...args) { closeMenu(); return await api()[name](...args); }
 function modal(text, buttons) {
   return new Promise(res => {
@@ -295,6 +296,7 @@ async function tick() {
     "Import from watch: takes JustGoUp's and JustGoHigher's new sessions from the watch, builds each one with its routes (one per boulder, or one per climb) and copies it back to the watch (as set in Settings). Sync the watch afterwards to pass them on to its app.";
   const u = $("#updItem"); u.style.display = ST.update ? "block" : "none"; u.textContent = ST.update ? `Update to ${ST.update}` : "";
   if (ST.update && !updAsked && !ST.busy && view === "dash") { updAsked = true; doUpdate(true); }
+  if (ST.job && ST.job.started !== seenJob) { if (seenJob !== null || !ST.job.done) jobHidden = false; seenJob = ST.job.started; }
   drawJob();
   if (view === "dash" && ST.stamp !== stamp) load();
   if (view === "edit") tickEdit();
