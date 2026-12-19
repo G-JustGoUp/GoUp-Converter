@@ -8,6 +8,7 @@ sessions, an update) with its log, a newer version, and a stamp that changes whe
 imported sessions change. One job uses the watch at a time."""
 import datetime
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -119,7 +120,7 @@ class Api:
             if self._busy():
                 return False
             self._stop = False
-            self._job = {"kind": kind, "lines": [], "done": False, "error": None}
+            self._job = {"kind": kind, "lines": [], "done": False, "error": None, "started": time.time()}
         job = self._job
 
         def go():
@@ -217,8 +218,13 @@ class Api:
                 log("Connecting to the watch...")
                 watch = core.open_watch(log=log, stop=lambda: self._stop)
                 st = app_settings()
-                core.run(watch, log=log, fit=st["build_fit"], send=st["build_fit"] and st["send_to_watch"])
-                if st["share_sessions"]:              # Settings › Share anonymised sessions automatically
+                lines = []
+                core.run(watch, log=lambda t: (lines.append(str(t)), log(t)),
+                         fit=st["build_fit"], send=st["build_fit"] and st["send_to_watch"])
+                new = sum(int(m) for m in re.findall(r"session\(s\) on the watch, (\d+) new", "\n".join(lines)))
+                if not new:
+                    log("No new sessions on the watch.")
+                elif st["share_sessions"]:            # Settings › Share anonymised sessions automatically
                     r = self.share_send()
                     log(r or "Help us with Stuff: the new sessions were shared, anonymised. Thank you!")
             finally:
