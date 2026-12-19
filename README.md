@@ -148,4 +148,10 @@ pip install -r requirements.txt
 python -m goupconverter          # the window
 python -m goupconverter --cli    # in the terminal; --dry-run builds the files without changing the watch
 python tests/test_converter.py
+pip install pytest playwright && python -m playwright install chromium
+python -m pytest tests/test_triggers.py tests/test_page.py   # what starts each feature, by a click and on its own
 ```
+
+`tests/test_triggers.py` and `tests/test_page.py` follow the test plan's IDs (A = automatic, M = manual). The watch
+and JustDoStuff.eu are simulated. To run the Sync2Stuff tests against the real PHP code, serve a copy of `web/public`
+with its database (see `web/README.md`) and set `JDS_TEST_SITE`, e.g. `JDS_TEST_SITE=http://127.0.0.1:8088`.

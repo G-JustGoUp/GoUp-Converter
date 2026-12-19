@@ -13,6 +13,8 @@ NOTES = {
     "0.4.1": [
         ("Automatic import also starts when the watch is already connected as the app opens.",
          "Before, it only reacted to plugging the watch in while the app was open, so a watch connected earlier was skipped."),
+        ("When an automatic import fails (the watch wasn't ready, or another program was using it), it tries again after 1 minute, 3 tries at most, while the watch stays connected.",
+         "Before, a failed automatic import waited until you unplugged the watch and connected it again."),
         ("Small fixes: this window now fits on the screen (a long list scrolls, and OK stays at the bottom).",
          "In 0.4.0 the list could be taller than the window, so OK was out of reach."),
     ],

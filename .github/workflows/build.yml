@@ -25,6 +25,11 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install fitparse==1.2.0
       - run: python tests/test_converter.py
+      - name: What starts each feature, by a click and on its own (the page in headless Chromium)
+        run: |
+          pip install pytest playwright
+          python -m playwright install --with-deps chromium
+          python -m pytest -q tests/test_triggers.py tests/test_page.py
       - name: README names the app's version (goupconverter/__init__.py) and links the latest release's files
         run: |
           v=$(python -c 'import goupconverter; print(goupconverter.__version__)')

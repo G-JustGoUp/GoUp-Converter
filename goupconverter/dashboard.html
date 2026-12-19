@@ -361,7 +361,7 @@ function drawJob() {
      ${j.done ? `<button class="btn2" onclick="jobHidden=true;drawJob()">Close</button>` : ""}</span></div>
     <div class="prog"><div style="width:${Math.round(frac * 100)}%;background:${j.error ? "var(--bad)" : "var(--level)"}"></div></div>
     ${done.map(l => `<div class="label">✓ ${esc(prettyLog(l))}</div>`).join("")}
-    <div style="margin-top:4px">${esc(j.error || last)}</div>
+    <div style="margin-top:4px">${esc(j.error ? j.error + (/^(Trying again|Stopped after)/.test(last) ? " " + last : "") : last)}</div>
     <div class="label" style="margin-top:8px;cursor:pointer" onclick="showLog=!showLog;drawJob()">${showLog ? "Hide details ▴" : "Show details ▾"}</div>
     ${showLog ? `<div class="log" id="joblog">${esc(lines.join("\n"))}</div>` : ""}</div>`;
   const lg = $("#joblog"); if (lg) lg.scrollTop = lg.scrollHeight;
