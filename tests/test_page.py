@@ -106,12 +106,15 @@ def test_M1_import_click_shows_progress(page):
     assert "Importing from the watch: done" in p.page.inner_text("#job")
 
 
-@pytest.mark.xfail(strict=True, reason="known gap: an automatic import never shows its progress card")
 def test_A1_A4_automatic_import_shows_progress(page):
     p = page()
-    p.app.api.start_import()                # what the USB check calls when the watch is plugged in
-    p.app.wait()
-    time.sleep(1.5)                         # the page checks every second
+    gate, real = threading.Event(), dashboard.core.run
+    with mock.patch.object(dashboard.core, "run", lambda *x, **k: (gate.wait(5), real(*x, **k))[1]):
+        p.app.api.start_import()            # what the USB check calls when the watch is plugged in
+        time.sleep(1.5)                     # a real import takes longer than the page's 1 s check
+        gate.set()
+        p.app.wait()
+    p.page.wait_for_function("document.querySelector('#job').innerText.includes('done')", timeout=5000)
     assert p.job_shown()
 
 
