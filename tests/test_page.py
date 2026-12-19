@@ -115,6 +115,15 @@ def test_A1_A4_automatic_import_shows_progress(page):
     assert p.job_shown()
 
 
+def test_A5_retry_shown_in_the_progress_card(page):
+    p = page()
+    p.app.watch.broken = "the watch didn't answer within 30 s"
+    p.app.usb([False, True, True])
+    p.page.evaluate("jobHidden = false")
+    p.page.wait_for_function("document.querySelector('#job').innerText.includes('Trying again in 1 minute')", timeout=5000)
+    assert "try 2 of 3" in p.page.inner_text("#job")
+
+
 def test_A26_new_session_appears_without_a_click(page):
     p = page()
     assert not p.page.evaluate("D && D.has")

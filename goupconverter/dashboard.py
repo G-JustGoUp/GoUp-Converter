@@ -23,6 +23,9 @@ def grade_names(line, circuits):
     return list(sessions.FONT if scale == 0 else sessions.VSCALE if scale == 1 else circuits)
 
 
+AUTO_RETRY_WAIT = 60      # s: a failed automatic import is tried again after this, the watch still plugged in
+AUTO_TRIES = 3            # automatic imports at most for one plug-in (the first one included)
+
 SETTINGS_DEFAULT = {"auto_import": True, "build_fit": True, "send_to_watch": True,
                     "share_sessions": False}      # share: consent, so off until the user turns it on     # Settings page switches, in the data folder (app-settings.json)
 
@@ -53,6 +56,7 @@ class Api:
         self._stop = False                    # asks a job waiting for the watch to give up
         self._update_info = None
         self._ed = {"found": [], "circuits": [], "status": "", "loading": False, "local": False}
+        self._auto = {"job": None, "tries": 0, "failed": None}   # the automatic import of this plug-in
         threading.Thread(target=self._watch_usb, daemon=True).start()
         threading.Thread(target=self._check_update, daemon=True).start()
         self._sync = {"running": False, "error": None}
@@ -67,8 +71,35 @@ class Api:
                 # Settings › Import automatically when the watch is connected; also when it was already
                 # connected as the app started (before is None then), so that connection isn't missed
                 if self._attached is True and before is not True and app_settings().get("auto_import"):
-                    self.start_import()
+                    self._auto.update(tries=0, failed=None)
+                    self._auto_import()
+                elif self._attached is True:
+                    self._auto_retry()
+                elif self._attached is False:
+                    self._auto.update(job=None, tries=0, failed=None)      # unplugged: the next plug-in starts afresh
             time.sleep(2)
+
+    def _auto_import(self):
+        if self.start_import() == "":
+            self._auto["job"], self._auto["tries"] = self._job, self._auto["tries"] + 1
+
+    def _auto_retry(self):
+        """A failed automatic import is tried again after AUTO_RETRY_WAIT, AUTO_TRIES times at most, while the
+        watch stays plugged in. Not after a manual import, nor after Stop waiting."""
+        a, job = self._auto, self._auto["job"]
+        if not job or job is not self._job or not job["done"] or not job["error"] or self._stop:
+            return
+        if a["failed"] is None:
+            a["failed"] = time.time()
+            wait = "1 minute" if AUTO_RETRY_WAIT == 60 else f"{AUTO_RETRY_WAIT} s"
+            job["lines"].append(f"Trying again in {wait} (try {a['tries'] + 1} of {AUTO_TRIES})."
+                                if a["tries"] < AUTO_TRIES else
+                                f"Stopped after {AUTO_TRIES} tries. Unplug the watch and connect it again, "
+                                "or click Import.")
+        if a["tries"] < AUTO_TRIES and time.time() - a["failed"] >= AUTO_RETRY_WAIT \
+                and app_settings().get("auto_import"):
+            a["failed"] = None
+            self._auto_import()
 
     # ---- Settings ----------------------------------------------------------------------
     def settings(self):

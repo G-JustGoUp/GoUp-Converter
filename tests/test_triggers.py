@@ -186,7 +186,7 @@ class App:
             time.sleep(0.02)
         raise TimeoutError("still busy")
 
-    def usb(self, seen):
+    def usb(self, seen, clock=time.time):
         """Runs the app's every-2-s USB check once per value in seen (True plugged in, False not, None can't
         tell), letting each started job finish, as 2 s would. Returns how many imports it started."""
         seen, started = list(seen), []
@@ -202,7 +202,7 @@ class App:
                 raise StopIteration
             self.attached = seen.pop(0)
         with mock.patch.object(self.api, "start_import", counting), \
-                mock.patch.object(dashboard, "time", SimpleNamespace(sleep=tick, time=time.time)):
+                mock.patch.object(dashboard, "time", SimpleNamespace(sleep=tick, time=clock)):
             self.attached = seen.pop(0)
             try:
                 WATCH_USB(self.api)
@@ -270,16 +270,64 @@ def test_A4_auto_import_with_nothing_new(make):
     assert j["done"] and not j["error"] and any("0 new" in x for x in j["lines"]) and a.kept() == []
 
 
-@pytest.mark.xfail(strict=True, reason="known gap: a failed automatic import is not tried again while the watch stays plugged in")
-def test_A5_failed_auto_import_is_tried_again(make):
+def broken_app(make, error="the watch didn't answer within 30 s"):
     w = Watch()
-    w.broken = "the watch didn't answer within 30 s"
-    a = make(watch=w)
-    a.usb([False, True])
-    assert a.job()["error"]
+    w.broken = error
+    return make(watch=w), w
+
+
+def test_A5_failed_auto_import_is_tried_again_after_a_minute(make):
+    a, w = broken_app(make)
+    now = [1000.0]
+    a.usb([False, True, True], clock=lambda: now[0])
+    assert a.job()["error"] and w.opened == 1
+    assert a.job()["lines"][-1] == "Trying again in 1 minute (try 2 of 3)."
+    now[0] += 59
+    a.usb([True, True], clock=lambda: now[0])
+    assert w.opened == 1                                # not before the minute is up
     w.broken = None                                     # the watch is ready now, still plugged in
-    a.usb([True, True, True, True])
-    assert a.kept() == ["6b101ec7"]
+    now[0] += 2
+    a.usb([True, True], clock=lambda: now[0])
+    assert w.opened == 2 and a.kept() == ["6b101ec7"] and not a.job()["error"]
+
+
+def test_A5_three_tries_at_most(make):
+    a, w = broken_app(make)
+    with mock.patch.object(dashboard, "AUTO_RETRY_WAIT", 0):
+        a.usb([False] + [True] * 10)
+    assert w.opened == 3
+    assert a.job()["lines"][-1].startswith("Stopped after 3 tries.")
+
+
+def test_A5_unplugging_starts_the_tries_afresh(make):
+    a, w = broken_app(make)
+    with mock.patch.object(dashboard, "AUTO_RETRY_WAIT", 0):
+        a.usb([False] + [True] * 6 + [False, True])
+    assert w.opened == 4                                # 3, then 1 more for the new plug-in
+
+
+def test_A5_no_retry_after_a_manual_import_or_stop_waiting(make):
+    a, w = broken_app(make)
+    with mock.patch.object(dashboard, "AUTO_RETRY_WAIT", 0):
+        a.api._attached = True
+        a.api.start_import()                            # the Import button
+        a.wait()
+        a.usb([True] * 4)
+        assert w.opened == 1
+        a2, w2 = broken_app(make)
+        a2.usb([False, True])
+        a2.api.cancel_wait()                            # Stop waiting
+        a2.usb([True] * 4)
+        assert w2.opened == 1
+
+
+def test_A5_no_retry_with_the_switch_turned_off(make):
+    a, w = broken_app(make)
+    with mock.patch.object(dashboard, "AUTO_RETRY_WAIT", 0):
+        a.usb([False, True])
+        a.api.set_setting("auto_import", False)
+        a.usb([True] * 4)
+    assert w.opened == 1
 
 
 def test_A7_quick_replug_imports_once(make):
