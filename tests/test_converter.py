@@ -710,7 +710,9 @@ def test_edit_imported_session():
         original, check, attached = core.data_dir, updater.check, core.watch_attached
         core.data_dir, updater.check, core.watch_attached = (lambda: Path(tmp)), (lambda: None), (lambda: None)
         try:
-            api = dashboard.Api()
+            from unittest import mock
+            with mock.patch.object(dashboard.Api, "_watch_usb", lambda self: None):   # no USB check left running
+                api = dashboard.Api()
             assert api.edit_load_local("6b3000aa") == ""
             d = api.edit_do("6b3000aa", "split", [1])
             assert len(d["boulders"]) == 5 and d["unsaved"]
